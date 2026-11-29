@@ -33,6 +33,13 @@ public final class ListIcons {
         extract(graphics, forItem(itemId), x, y, size, alpha);
     }
 
+    public static void extract(final WLGraphics2D graphics, final ListIcon icon, final float x, final float y, final float size, final float alpha, final int layer) {
+        if (icon != null && icon.itemId() != null && ItemModels.extractPlain(graphics, icon.itemId(), x, y, size, layer, alpha)) {
+            return;
+        }
+        extract(graphics, icon, x, y, size, alpha);
+    }
+
     public static void extract(final WLGraphics2D graphics, final ListIcon icon, final float x, final float y, final float size, final float alpha) {
         if (icon == null || alpha <= 0.001f) {
             return;

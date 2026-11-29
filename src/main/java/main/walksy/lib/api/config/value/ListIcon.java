@@ -2,12 +2,17 @@ package main.walksy.lib.api.config.value;
 
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-public record ListIcon(List<Ref> candidates) {
+public record ListIcon(List<Ref> candidates, @Nullable String itemId) {
+
+    public ListIcon(final List<Ref> candidates) {
+        this(candidates, null);
+    }
 
     public sealed interface Ref {
 
@@ -36,6 +41,10 @@ public record ListIcon(List<Ref> candidates) {
     public ListIcon or(final ListIcon other) {
         final List<Ref> merged = new ArrayList<>(this.candidates);
         merged.addAll(other.candidates());
-        return new ListIcon(List.copyOf(merged));
+        return new ListIcon(List.copyOf(merged), this.itemId != null ? this.itemId : other.itemId());
+    }
+
+    public ListIcon withItemModel(final String itemId) {
+        return new ListIcon(this.candidates, itemId);
     }
 }

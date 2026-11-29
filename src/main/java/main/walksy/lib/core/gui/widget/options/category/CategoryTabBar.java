@@ -478,7 +478,7 @@ public class CategoryTabBar extends WLWidget {
             final float textWidth = Fonts.SFPRO_DISPLAY_MEDIUM.width(name, size);
             final float textX = this.segmentX[i] + (this.segmentW[i] - textWidth) / 2f;
             final int color = i == selected ? Theme.get().accent() : LABEL_COLOR();
-            Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, name, textX, top, size, ColorUtils.withAlpha(color, alpha));
+            Fonts.SFPRO_DISPLAY_MEDIUM.extractUnshadowed(graphics, name, textX, top, size, ColorUtils.withAlpha(color, alpha));
         }
     }
 

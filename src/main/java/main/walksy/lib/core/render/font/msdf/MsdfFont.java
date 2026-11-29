@@ -134,10 +134,18 @@ public final class MsdfFont {
     }
 
     public void extract(final WLGraphics2D graphics, final String text, final float x, final float y, final float size, final int color) {
+        this.extract(graphics, text, x, y, size, color, Theme.get().isDark());
+    }
+
+    public void extractUnshadowed(final WLGraphics2D graphics, final String text, final float x, final float y, final float size, final int color) {
+        this.extract(graphics, text, x, y, size, color, false);
+    }
+
+    private void extract(final WLGraphics2D graphics, final String text, final float x, final float y, final float size, final int color, final boolean pixelShadow) {
         if (this.countRenderable(text) == 0) {
             return;
         }
-        if (UiStyle.minecraft() && this.extractPixel(graphics, text, x, y, size, color)) {
+        if (UiStyle.minecraft() && MinecraftFont.draw(graphics, text, x, y, size, color, pixelShadow)) {
             return;
         }
         if (WalksyLibConstants.DEV_BUILD && UiProfiler.isBypassed(UiProfiler.Bypass.TEXT)) {
@@ -269,10 +277,6 @@ public final class MsdfFont {
         }
         final BitmapAtlasKey atlasKey = new BitmapAtlasKey(physicalSize);
         return this.bitmapAtlases.computeIfAbsent(atlasKey, key -> BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, key.physicalSize()));
-    }
-
-    private boolean extractPixel(final WLGraphics2D graphics, final String raw, final float x, final float y, final float size, final int color) {
-        return MinecraftFont.draw(graphics, raw, x, y, size, color, Theme.get().isDark());
     }
 
     public float width(final String text, final float size) {

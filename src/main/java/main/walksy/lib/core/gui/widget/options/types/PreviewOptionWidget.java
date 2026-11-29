@@ -82,11 +82,6 @@ public class PreviewOptionWidget extends OptionRowWidget<Preview> implements Scr
     }
 
     @Override
-    protected float controlFadeY() {
-        return this.getY() + this.getHeight();
-    }
-
-    @Override
     protected float labelAlpha(final float alpha) {
         return alpha * this.headerAlpha;
     }

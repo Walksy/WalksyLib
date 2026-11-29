@@ -328,8 +328,8 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
         }
     }
 
-    private void extractEntryIcon(final WLGraphics2D graphics, final ListIcon icon, final float x, final float y, final float size, final float alpha) {
-        ListIcons.extract(graphics, icon, x, y, size, alpha);
+    private void extractEntryIcon(final WLGraphics2D graphics, final ListIcon icon, final float x, final float y, final float size, final float alpha, final int layer) {
+        ListIcons.extract(graphics, icon, x, y, size, alpha, layer);
     }
 
     @Override
@@ -535,7 +535,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             final ListIcon icon = StringListOptionWidget.this.catalogue.icon(this.value());
             if (icon != null) {
                 final float iconSize = h * 0.7f;
-                StringListOptionWidget.this.extractEntryIcon(graphics, icon, textX, y + (h - iconSize) / 2f, iconSize, alpha);
+                StringListOptionWidget.this.extractEntryIcon(graphics, icon, textX, y + (h - iconSize) / 2f, iconSize, alpha, dragged ? DRAG_LAYER : this.baseLayer);
                 textX += iconSize + CHIP_ICON_GAP * s;
             }
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * s, h * 0.55f);
@@ -860,7 +860,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             final ListIcon icon = StringListOptionWidget.this.catalogue.icon(value);
             if (icon != null) {
                 final float iconSize = h * 0.7f;
-                StringListOptionWidget.this.extractEntryIcon(graphics, icon, textX, y + (h - iconSize) / 2f, iconSize, reveal);
+                StringListOptionWidget.this.extractEntryIcon(graphics, icon, textX, y + (h - iconSize) / 2f, iconSize, reveal, PopoverHost.PANEL_LAYER);
                 textX += iconSize + 5f * s;
             }
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * s, h * 0.55f);

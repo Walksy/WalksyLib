@@ -174,8 +174,6 @@ public final class ShieldStateDataTracker implements ShieldState {
         return this.shieldUseTicks.getOrDefault(player.getUUID(), 0);
     }
 
-    // The used-hand flag comes in the same synced byte as isUsingItem, so it's reliable on modern servers.
-    // ViaVersion on 1.8 backends always reports the main hand for sword blocking, which isHoldingUsableShield covers.
     private boolean isUsingShieldItem(final Player player) {
         return player.isUsingItem()
                 && (player.getItemInHand(player.getUsedItemHand()).is(Items.SHIELD) || this.isHoldingUsableShield(player));

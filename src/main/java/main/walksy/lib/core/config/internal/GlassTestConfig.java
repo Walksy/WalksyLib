@@ -57,7 +57,11 @@ public final class GlassTestConfig {
         Identifier.withDefaultNamespace("textures/block/gold_block.png")
     };
     private static final String[] TEXT_LINES = {
+        "The quick brown fox jumps over the lazy dog",
+        "Liquid glass should keep text readable underneath",
         "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "Small print: lens edges bend the letters near the rim",
+        "WalksyLib glass test page, scrolling text scene",
         "abcdefghijklmnopqrstuvwxyz .,:;!?()[]{}"
     };
     private Config config;

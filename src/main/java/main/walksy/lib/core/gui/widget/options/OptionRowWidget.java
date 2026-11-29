@@ -116,7 +116,8 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     }
 
     protected float controlFadeY() {
-        return this.labelLineY();
+        final float controlBottom = this.getY() + this.baseHeight;
+        return controlBottom > this.getY() + this.rowLabelHeight() + 1f ? controlBottom : this.labelLineY();
     }
 
     @Override

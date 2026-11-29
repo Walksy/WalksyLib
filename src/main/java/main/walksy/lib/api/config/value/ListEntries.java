@@ -100,7 +100,7 @@ public interface ListEntries {
 
     @SuppressWarnings("deprecation")
     private static ListIcon itemIcon(final Identifier id) {
-        return ListIcon.sprite(TextureAtlas.LOCATION_ITEMS, id.withPrefix("item/")).or(blockIcon(id));
+        return ListIcon.sprite(TextureAtlas.LOCATION_ITEMS, id.withPrefix("item/")).or(blockIcon(id)).withItemModel(id.toString());
     }
 
     @SuppressWarnings("deprecation")
