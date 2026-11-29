@@ -23,6 +23,9 @@ public final class HudSpace implements HudPlacement {
     private static final float MIN_SCALE = 0.25f;
     private static final float MAX_SCALE = 8f;
 
+    record State(float anchorX, float anchorY, float offsetX, float offsetY, float scale) {
+    }
+
     public HudSpace(final String id, final String name, final HudElement element) {
         this.id = id;
         this.name = name;
@@ -143,6 +146,39 @@ public final class HudSpace implements HudPlacement {
 
     float legacyY() {
         return this.legacyY;
+    }
+
+    State state() {
+        this.resolveLegacy();
+        return new State(this.anchorX, this.anchorY, this.offsetX, this.offsetY, this.scale);
+    }
+
+    void restore(final State state) {
+        this.legacy = false;
+        this.anchorX = state.anchorX();
+        this.anchorY = state.anchorY();
+        this.offsetX = state.offsetX();
+        this.offsetY = state.offsetY();
+        this.scale = state.scale();
+        WalksyLib.getInstance().getHudSpaces().markDirty();
+    }
+
+    public float clampX(final float screenX) {
+        return onScreen(screenX, this.width(), screenWidth());
+    }
+
+    public float clampY(final float screenY) {
+        return onScreen(screenY, this.height(), screenHeight());
+    }
+
+    public boolean mayOverlap(final HudSpace other) {
+        return this.element.allowsOverlap() && other.element.allowsOverlap();
+    }
+
+    public boolean overlapsAt(final float screenX, final float screenY, final HudSpace other, final float margin) {
+        final float otherX = other.screenX();
+        final float otherY = other.screenY();
+        return screenX - margin < otherX + other.width() && otherX < screenX + this.width() + margin && screenY - margin < otherY + other.height() && otherY < screenY + this.height() + margin;
     }
 
     public void setScreenPosition(final float screenX, final float screenY) {

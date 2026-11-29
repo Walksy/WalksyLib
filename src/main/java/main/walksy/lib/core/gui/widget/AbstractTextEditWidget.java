@@ -59,18 +59,17 @@ public abstract class AbstractTextEditWidget extends WLWidget {
         graphics.glass()
             .dimensions(x, y, width, height)
             .cornerRadius(height * FIELD_CORNER_RATIO)
-            .style(this.fieldMaterial(style, height, uiScale).hoverDarken(this.fieldHoverAnim).scaled(uiScale).opacity(alpha))
+            .style(this.fieldMaterial(style).hoverDarken(this.fieldHoverAnim).scaled(uiScale).opacity(alpha))
             .focus(this.fieldFocusAnim)
             .extract();
     }
 
-    private GlassStyle fieldMaterial(final GlassStyle style, final float height, final float uiScale) {
+    private GlassStyle fieldMaterial(final GlassStyle style) {
         final GlassStyle resting = flatten(style.copy());
         if (this.fieldFocusAnim <= 0.001f) {
             return resting;
         }
-        final GlassStyle focused = SearchBar.chromeStyle().blurRadius(style.getBlurRadius());
-        SearchBar.sizeChromeLens(focused, height, uiScale);
+        final GlassStyle focused = ResetButton.knobStyle(style.getLayer()).blurRadius(style.getBlurRadius());
         if (this.fieldFocusAnim >= 0.999f) {
             return carryOver(focused, style);
         }

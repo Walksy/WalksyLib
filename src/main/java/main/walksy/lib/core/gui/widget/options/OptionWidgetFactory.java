@@ -6,6 +6,7 @@ import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.api.config.value.CroppedTexture;
 import main.walksy.lib.api.config.value.ItemInventory;
+import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.api.config.value.ModLinks;
 import main.walksy.lib.api.config.value.PixelGridAnimation;
 import main.walksy.lib.api.config.value.Preview;
@@ -34,6 +35,7 @@ import main.walksy.lib.core.gui.widget.options.types.ModLinksOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.NumberOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.PageListOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.CroppedTextureOptionWidget;
+import main.walksy.lib.core.gui.widget.options.types.LiquidGlassOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.PixelGridAnimationOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.StringListOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.StringOptionWidget;
@@ -313,6 +315,9 @@ public final class OptionWidgetFactory {
         } else if (type == CroppedTexture.class) {
             final Option<CroppedTexture> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new CroppedTextureOptionWidget(o, ctx, x, y, w, rowHeight));
+        } else if (type == LiquidGlass.class) {
+            final Option<LiquidGlass> o = cast(option);
+            return scroll.addChild(gap, option, (x, y, w) -> new LiquidGlassOptionWidget(o, ctx, x, y, w, rowHeight));
         } else if (type == ItemInventory.class) {
             final Option<ItemInventory> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new InventoryOptionWidget(o, ctx, x, y, w, rowHeight));

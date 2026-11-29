@@ -37,11 +37,14 @@ public final class LiquidGlassUniforms {
     private static final float NANOS_PER_SECOND = 1.0E9f;
     private static final float BLUR_FALLOFF_BIAS = 8.0f;
     private static final float SOFT_LENS_FLAG = 2.0f;
+    private static final float HOLD_TEXT_FLAG = 2.0f;
+    private static final float TEXT_WARP_STEPS = 1000f;
     private static final int MAX_LAYERS = 24;
     private static final Set<Integer> REPORTED_LAYER_OVERFLOW = ConcurrentHashMap.newKeySet();
     private static final AtomicBoolean REPORTED_WIDGET_OVERFLOW = new AtomicBoolean(false);
     private static final int EARLY_TEXT_LAYER = 20;
     private static final int CONTENT_LAYER = 15;
+    private static final float EDGE_BAND_PACK = 32f;
     private final WLUniformBuffer samplerInfo;
     private final WLUniformBuffer[] customUniforms = new WLUniformBuffer[MAX_LAYERS];
     private final WLUniformBuffer[] widgetInfoBySlot = new WLUniformBuffer[MAX_LAYERS];
@@ -91,6 +94,7 @@ public final class LiquidGlassUniforms {
     private final boolean[] contentAtEnd = new boolean[MAX_LAYERS];
     private final boolean[] popoverAtStart = new boolean[MAX_LAYERS];
     private final boolean[] popoverAtEnd = new boolean[MAX_LAYERS];
+    private final boolean[] slotBakesLiftedText = new boolean[MAX_LAYERS];
     private int textCompositePass;
     private int earlyTextBoundary = EARLY_TEXT_LAYER;
     private boolean passHeld;
@@ -108,12 +112,26 @@ public final class LiquidGlassUniforms {
     private final boolean[] slotBoundsEmpty = new boolean[MAX_LAYERS];
     private final float[][] slotWidgetBounds = new float[MAX_LAYERS][];
     private final int[] slotWidgetBoundsCount = new int[MAX_LAYERS];
+    private final int[][] slotWidgetBoundsIndex = new int[MAX_LAYERS][];
+    private static final int MAX_TILES = 8;
+    private final float[][] slotWidgetBlur = new float[MAX_LAYERS][];
+    private final int[] slotWidgetBlurCount = new int[MAX_LAYERS];
+    private final int[][] slotWidgetBlurRadius = new int[MAX_LAYERS][];
+    private final boolean[][] slotWidgetBlurLit = new boolean[MAX_LAYERS][];
     private final float[] slotBlurRegion = new float[MAX_LAYERS * 4];
     private final boolean[] slotBlurRegionEmpty = new boolean[MAX_LAYERS];
     private final float[] slotReadRegion = new float[MAX_LAYERS * 4];
     private final boolean[] slotReadRegionEmpty = new boolean[MAX_LAYERS];
     private final boolean[] slotNeedsScene = new boolean[MAX_LAYERS];
     private final float[] slotFastRect = new float[MAX_LAYERS * 8];
+    private final int[] slotFastIndex = new int[MAX_LAYERS];
+    private final float[] fastCandidates = new float[MAX_WIDGETS * 8];
+    private final boolean[] fastCandidate = new boolean[MAX_WIDGETS];
+    private final float[] fastRects = new float[8];
+    private final float[] fastKept = new float[8];
+    private final float[] fastBodies = new float[MAX_WIDGETS * 4];
+    private final float[] fastDepth = new float[MAX_WIDGETS];
+    private int fastBodyCount;
     private boolean textUsed = true;
     private boolean contentUsed = true;
     private boolean popoverUsed = true;
@@ -185,7 +203,7 @@ public final class LiquidGlassUniforms {
         for (int i = 0; i < MAX_LAYERS; i++) {
             this.customUniforms[i] = WLRenderSystem.uniformBuffer("walksylib CustomUniforms slot " + i, customUniformsSize);
         }
-        this.widgetInfoSize = 16 + MAX_LAYERS * 16 + MAX_WIDGETS * (16 * 16);
+        this.widgetInfoSize = 16 + MAX_LAYERS * 16 + MAX_WIDGETS * (17 * 16);
         for (int i = 0; i < MAX_LAYERS; i++) {
             this.widgetInfoBySlot[i] = WLRenderSystem.uniformBuffer("walksylib WidgetInfo slot " + i, this.widgetInfoSize);
         }
@@ -404,6 +422,11 @@ public final class LiquidGlassUniforms {
         h = h * 31 + Float.floatToIntBits(s.getInnerShadow());
         h = h * 31 + Float.floatToIntBits(s.getLensFold());
         h = h * 31 + Float.floatToIntBits(s.getGlareFactor());
+        h = h * 31 + Float.floatToIntBits(s.getEdgeGlowBand());
+        h = h * 31 + Float.floatToIntBits(s.getEdgeBottomRing());
+        h = h * 31 + Float.floatToIntBits(s.getEdgeBottomGlow());
+        h = h * 31 + Float.floatToIntBits(s.getEdgeTopGlow());
+        h = h * 31 + Float.floatToIntBits(s.getEdgeOutlineCode());
         h = h * 31 + Float.floatToIntBits(s.getRimLightIntensity());
         return h * 31 + (s.getBakesText() ? 1 : 0);
     }
@@ -566,7 +589,7 @@ public final class LiquidGlassUniforms {
                 b.putFloat(this.popoverAtStart[slot] ? 1f : 0f);
                 b.putFloat(this.textAtEnd[slot] ? 1f : 0f);
                 b.putFloat(0f);
-                b.putFloat(0f);
+                b.putFloat(this.popoverCompositesInShader(slot) ? 1f : 0f);
                 final boolean top = slot >= this.mainSlotCount;
                 b.putFloat(top || (this.textCompositePass >= 0 && slot > this.textCompositePass) ? 1f : 0f);
                 b.putFloat(top || (this.contentCompositePass >= 0 && slot > this.contentCompositePass) ? 1f : 0f);
@@ -817,7 +840,7 @@ public final class LiquidGlassUniforms {
                 b.align(16);
                 for (int i = 0; i < MAX_LAYERS; i++) {
                     final boolean mine = i == slotIdx;
-                    b.putVec4(0f, mine ? (float) count : 0f, layerValues[i], mine ? slotFlags(slotWidgets) : 0f);
+                    b.putVec4(0f, mine ? (float) count : 0f, layerValues[i], mine ? slotFlags(slotWidgets) + 256f * this.slotFastIndex[slotIdx] : 0f);
                 }
                 for (int i = 0; i < slotSize; i++) {
                     final var w = slotWidgets.get(i);
@@ -932,8 +955,16 @@ public final class LiquidGlassUniforms {
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
                 for (int i = 0; i < slotSize; i++) {
                     final GlassStyle s = slotWidgets.get(i).style();
-                    final float dirFactor = s.hasDirectionalGlare() ? s.getGlareFactor() : 0f;
-                    b.putVec4(s.getGlareAngleRad(), s.getGlareConvergence(), s.getGlareOppositeFactor(), dirFactor);
+                    if (s.getRimLightIntensity() < 0f) {
+                        if (s.hasEdgeProfile()) {
+                            b.putVec4(Math.min(EDGE_BAND_PACK - 1f, s.getEdgeGlowBand() * scaleY) + EDGE_BAND_PACK * Math.round(s.getEdgeTopGlow() * 1000f), s.getEdgeBottomRing(), s.getEdgeBottomGlow(), s.getEdgeOutlineCode());
+                        } else {
+                            b.putVec4(0f, 0f, 0f, 0f);
+                        }
+                    } else {
+                        final float dirFactor = s.hasDirectionalGlare() ? s.getGlareFactor() : 0f;
+                        b.putVec4(s.getGlareAngleRad(), s.getGlareConvergence(), s.getGlareOppositeFactor(), dirFactor);
+                    }
                 }
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
                 for (int i = 0; i < slotSize; i++) {
@@ -949,14 +980,92 @@ public final class LiquidGlassUniforms {
                     b.putVec4(s.getInnerShadow(), fold, s.getToneFloor(), s.getToneCeiling());
                 }
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
+                boolean bakesLifted = false;
                 for (int i = 0; i < slotSize; i++) {
                     final LiquidGlassGuiElementRenderState w = slotWidgets.get(i);
                     final GlassStyle s = w.style();
-                    b.putVec4(s.getTextScale(), s.getTextRefract(), stretchDeviceX(w, scaleX), stretchDeviceY(w, scaleY));
+                    final float textScale = s.getLayer() > this.earlyTextBoundary ? -s.getTextScale() : s.getTextScale();
+                    if (s.getLayer() > this.earlyTextBoundary && (s.holdsText() || Math.abs(s.getTextScale() - 1f) > 0.0001f) && s.getBakesText() && slotIdx < this.mainSlotCount && this.earlyTextBoundary == EARLY_TEXT_LAYER) {
+                        bakesLifted = true;
+                    }
+                    final float holdCode = s.holdsText() ? 1f + Math.round(s.getTextWarp() * TEXT_WARP_STEPS) : 0f;
+                    final float textRefract = s.getTextRefract() + HOLD_TEXT_FLAG * holdCode;
+                    b.putVec4(textScale, textRefract, stretchDeviceX(w, scaleX), stretchDeviceY(w, scaleY));
+                }
+                this.slotBakesLiftedText[slotIdx] = bakesLifted;
+                skipVec4s(raw, MAX_WIDGETS - slotSize);
+                for (int i = 0; i < slotSize; i++) {
+                    final GlassStyle s = slotWidgets.get(i).style();
+                    final int tc = s.getTextTintColor();
+                    b.putVec4(red(tc), green(tc), blue(tc), s.getTextTintAmount());
                 }
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
+                this.writeTiles(slotIdx, slotWidgets, raw, outW, fbH);
             }
         }
+    }
+
+    private void writeTiles(final int slotIdx, final List<LiquidGlassGuiElementRenderState> slotWidgets, final ByteBuffer raw, final int fbW, final int fbH) {
+        final int ownAt = 16 + slotIdx * 16 + 12;
+        final float flags = raw.getFloat(ownAt);
+        final int count = this.slotWidgetBoundsCount[slotIdx];
+        if (slotWidgets.size() < 2 || count != slotWidgets.size() || ((int) flags & 1) != 0 || WLRenderSystem.glassAnim().debugStep() <= 1.5f) {
+            return;
+        }
+        final float[] bounds = this.slotWidgetBounds[slotIdx];
+        final int[] index = this.slotWidgetBoundsIndex[slotIdx];
+        final List<int[]> boxes = new ArrayList<>(count);
+        int ux0 = Integer.MAX_VALUE;
+        int uy0 = Integer.MAX_VALUE;
+        int ux1 = Integer.MIN_VALUE;
+        int uy1 = Integer.MIN_VALUE;
+        for (int i = 0; i < count; i++) {
+            final int[] box = clampBox(bounds[i * 4], bounds[i * 4 + 1], bounds[i * 4 + 2], bounds[i * 4 + 3], fbW, fbH);
+            if (box == null) {
+                return;
+            }
+            boxes.add(box);
+            ux0 = Math.min(ux0, box[0]);
+            uy0 = Math.min(uy0, box[1]);
+            ux1 = Math.max(ux1, box[0] + box[2]);
+            uy1 = Math.max(uy1, box[1] + box[3]);
+        }
+        final int[][] tiles = mergeBoxes(boxes, new int[] {ux0, uy0, ux1 - ux0, uy1 - uy0});
+        if (tiles.length < 2 || tiles.length > MAX_TILES || this.slotCount + 2 * tiles.length > MAX_LAYERS) {
+            return;
+        }
+        int entry = MAX_LAYERS - 1;
+        for (final int[] tile : tiles) {
+            final float tx0 = tile[0];
+            final float ty0 = tile[1];
+            final float tx1 = tile[0] + tile[2];
+            final float ty1 = tile[1] + tile[3];
+            int lo = Integer.MAX_VALUE;
+            int hi = -1;
+            for (int i = 0; i < count; i++) {
+                final float margin = Math.max(0f, slotWidgets.get(index[i]).style().getSmoothing()) * fbH + 2f;
+                if (bounds[i * 4] - margin <= tx1 && bounds[i * 4 + 2] + margin >= tx0 && bounds[i * 4 + 1] - margin <= ty1 && bounds[i * 4 + 3] + margin >= ty0) {
+                    lo = Math.min(lo, index[i]);
+                    hi = Math.max(hi, index[i]);
+                }
+            }
+            if (hi < 0) {
+                lo = 0;
+            }
+            if (entry == slotIdx) {
+                entry--;
+            }
+            final int rectAt = 16 + entry * 16;
+            entry--;
+            if (entry == slotIdx) {
+                entry--;
+            }
+            final int rangeAt = 16 + entry * 16;
+            entry--;
+            raw.putFloat(rectAt, tx0).putFloat(rectAt + 4, ty0).putFloat(rectAt + 8, tx1).putFloat(rectAt + 12, ty1);
+            raw.putFloat(rangeAt, (float) lo).putFloat(rangeAt + 4, (float) (hi - lo + 1)).putFloat(rangeAt + 8, 0f).putFloat(rangeAt + 12, 0f);
+        }
+        raw.putFloat(ownAt, flags + 16f * tiles.length);
     }
 
     private static float stretchDeviceX(final LiquidGlassGuiElementRenderState w, final float scaleX) {
@@ -1034,6 +1143,9 @@ public final class LiquidGlassUniforms {
         this.slotBlurRegionEmpty[slotIdx] = true;
         this.slotReadRegionEmpty[slotIdx] = true;
         this.slotNeedsScene[slotIdx] = false;
+        this.slotFastIndex[slotIdx] = 0;
+        Arrays.fill(this.fastCandidate, false);
+        this.fastBodyCount = 0;
         for (int rect = 0; rect < 2; rect++) {
             final int at = slotIdx * 8 + rect * 4;
             this.slotFastRect[at] = 1f;
@@ -1080,6 +1192,15 @@ public final class LiquidGlassUniforms {
             this.slotWidgetBounds[slotIdx] = new float[MAX_WIDGETS * 4];
         }
         this.slotWidgetBoundsCount[slotIdx] = 0;
+        if (this.slotWidgetBoundsIndex[slotIdx] == null) {
+            this.slotWidgetBoundsIndex[slotIdx] = new int[MAX_WIDGETS];
+        }
+        if (this.slotWidgetBlur[slotIdx] == null) {
+            this.slotWidgetBlur[slotIdx] = new float[MAX_WIDGETS * 4];
+            this.slotWidgetBlurRadius[slotIdx] = new int[MAX_WIDGETS];
+            this.slotWidgetBlurLit[slotIdx] = new boolean[MAX_WIDGETS];
+        }
+        this.slotWidgetBlurCount[slotIdx] = 0;
         for (int i = 0; i < slotWidgets.size(); i++) {
             final LiquidGlassGuiElementRenderState w = slotWidgets.get(i);
             final GlassStyle s = w.style();
@@ -1124,8 +1245,16 @@ public final class LiquidGlassUniforms {
             final float focusReach = Math.max(Math.max(0f, Math.min(1f, w.focus())), fade != null ? fade.focus : 0f);
             final float inflate = hoverInflate * hoverReach + focusInflate * focusReach;
             final float bodySlack = (ringed ? 0.01f : 0.001f) * fbH + smoothSlack + inflate;
-            if (slotWidgets.size() == 1 && hoverReach <= 0f && focusReach <= 0f && stretchReach <= 0f && this.fastInteriorAllowed(s, blurRadius)) {
+            if (i < MAX_WIDGETS) {
+                this.fastBodies[i * 4] = rx0 - inflate;
+                this.fastBodies[i * 4 + 1] = ry0 - inflate;
+                this.fastBodies[i * 4 + 2] = rx1 + inflate;
+                this.fastBodies[i * 4 + 3] = ry1 + inflate;
+                this.fastBodyCount++;
+            }
+            if (i < MAX_WIDGETS && hoverReach <= 0f && focusReach <= 0f && stretchReach <= 0f && this.fastInteriorAllowed(s, blurRadius)) {
                 final float depth = fastInteriorDepth(s, scaleY, ry1 - ry0);
+                this.fastDepth[i] = depth;
                 final float corner = Math.max(depth, w.cornerRadius() * scaleY + 2f);
                 for (int rect = 0; rect < 2; rect++) {
                     final float insetX = rect == 0 ? corner : depth;
@@ -1134,12 +1263,18 @@ public final class LiquidGlassUniforms {
                     final float fy0 = Math.max(ry0 + insetY, scY0 + 1f);
                     final float fx1 = Math.min(rx1 - insetX, scX1 - 1f);
                     final float fy1 = Math.min(ry1 - insetY, scY1 - 1f);
+                    final int ct = i * 8 + rect * 4;
                     if (fx1 > fx0 && fy1 > fy0) {
-                        final int at = slotIdx * 8 + rect * 4;
-                        this.slotFastRect[at] = fx0;
-                        this.slotFastRect[at + 1] = fy0;
-                        this.slotFastRect[at + 2] = fx1;
-                        this.slotFastRect[at + 3] = fy1;
+                        this.fastCandidates[ct] = fx0;
+                        this.fastCandidates[ct + 1] = fy0;
+                        this.fastCandidates[ct + 2] = fx1;
+                        this.fastCandidates[ct + 3] = fy1;
+                        this.fastCandidate[i] = true;
+                    } else {
+                        this.fastCandidates[ct] = 1f;
+                        this.fastCandidates[ct + 1] = 1f;
+                        this.fastCandidates[ct + 2] = 0f;
+                        this.fastCandidates[ct + 3] = 0f;
                     }
                 }
             }
@@ -1169,6 +1304,15 @@ public final class LiquidGlassUniforms {
                     qx1 = Math.max(qx1, bodyX1 + reach);
                     qy1 = Math.max(qy1, bodyY1 + reach);
                     this.slotBlurRegionEmpty[slotIdx] = false;
+                    if (this.slotWidgetBlurCount[slotIdx] < MAX_WIDGETS) {
+                        this.slotWidgetBlurRadius[slotIdx][this.slotWidgetBlurCount[slotIdx]] = blurRadius;
+                        this.slotWidgetBlurLit[slotIdx][this.slotWidgetBlurCount[slotIdx]] = s.getShadowExpand() < 0f && s.getShadowFactor() < 0f && s.getShadowColorAlpha() > 0f;
+                        final int qb = this.slotWidgetBlurCount[slotIdx]++ * 4;
+                        this.slotWidgetBlur[slotIdx][qb] = bodyX0 - reach;
+                        this.slotWidgetBlur[slotIdx][qb + 1] = bodyY0 - reach;
+                        this.slotWidgetBlur[slotIdx][qb + 2] = bodyX1 + reach;
+                        this.slotWidgetBlur[slotIdx][qb + 3] = bodyY1 + reach;
+                    }
                 }
             }
             final float rawExpand = s.getShadowExpand();
@@ -1204,6 +1348,7 @@ public final class LiquidGlassUniforms {
                 }
             }
             if (wx1 > wx0 && wy1 > wy0 && this.slotWidgetBoundsCount[slotIdx] < MAX_WIDGETS) {
+                this.slotWidgetBoundsIndex[slotIdx][this.slotWidgetBoundsCount[slotIdx]] = i;
                 final int wb = this.slotWidgetBoundsCount[slotIdx]++ * 4;
                 this.slotWidgetBounds[slotIdx][wb] = wx0;
                 this.slotWidgetBounds[slotIdx][wb + 1] = wy0;
@@ -1211,6 +1356,7 @@ public final class LiquidGlassUniforms {
                 this.slotWidgetBounds[slotIdx][wb + 3] = wy1;
             }
         }
+        this.pickFastInterior(slotIdx, slotWidgets.size(), repulsion, kSum * fbH);
         final int base = slotIdx * 4;
         this.slotBounds[base] = bx0;
         this.slotBounds[base + 1] = by0;
@@ -1224,6 +1370,67 @@ public final class LiquidGlassUniforms {
         this.slotReadRegion[base + 1] = ty0;
         this.slotReadRegion[base + 2] = tx1;
         this.slotReadRegion[base + 3] = ty1;
+    }
+
+    private void pickFastInterior(final int slotIdx, final int size, final boolean repulsion, final float kSumPx) {
+        if (size == 1) {
+            if (this.fastCandidate[0]) {
+                System.arraycopy(this.fastCandidates, 0, this.slotFastRect, slotIdx * 8, 8);
+            }
+            return;
+        }
+        if (repulsion || size > MAX_WIDGETS || this.fastBodyCount != size) {
+            return;
+        }
+        final float[] kept = this.fastKept;
+        final float[] rects = this.fastRects;
+        int best = -1;
+        float bestArea = 0f;
+        for (int i = 0; i < size; i++) {
+            if (!this.fastCandidate[i]) {
+                continue;
+            }
+            final float gap = Math.max(1f, 1.25f * kSumPx + 1f - this.fastDepth[i]);
+            float area = 0f;
+            for (int rect = 0; rect < 2; rect++) {
+                final int ct = i * 8 + rect * 4;
+                final float fx0 = this.fastCandidates[ct];
+                final float fy0 = this.fastCandidates[ct + 1];
+                final float fx1 = this.fastCandidates[ct + 2];
+                final float fy1 = this.fastCandidates[ct + 3];
+                boolean clear = fx1 > fx0 && fy1 > fy0;
+                for (int j = 0; j < size && clear; j++) {
+                    if (j == i) {
+                        continue;
+                    }
+                    final int wb = j * 4;
+                    if (this.fastBodies[wb] - gap <= fx1 && this.fastBodies[wb + 2] + gap >= fx0 && this.fastBodies[wb + 1] - gap <= fy1 && this.fastBodies[wb + 3] + gap >= fy0) {
+                        clear = false;
+                    }
+                }
+                if (clear) {
+                    rects[rect * 4] = fx0;
+                    rects[rect * 4 + 1] = fy0;
+                    rects[rect * 4 + 2] = fx1;
+                    rects[rect * 4 + 3] = fy1;
+                    area += (fx1 - fx0) * (fy1 - fy0);
+                } else {
+                    rects[rect * 4] = 1f;
+                    rects[rect * 4 + 1] = 1f;
+                    rects[rect * 4 + 2] = 0f;
+                    rects[rect * 4 + 3] = 0f;
+                }
+            }
+            if (area > bestArea) {
+                bestArea = area;
+                best = i;
+                System.arraycopy(rects, 0, kept, 0, 8);
+            }
+        }
+        if (best >= 0) {
+            System.arraycopy(kept, 0, this.slotFastRect, slotIdx * 8, 8);
+            this.slotFastIndex[slotIdx] = best;
+        }
     }
 
     private boolean fastInteriorAllowed(final GlassStyle s, final int blurRadius) {
@@ -1244,9 +1451,13 @@ public final class LiquidGlassUniforms {
         final float lensZone = Math.abs(s.getRefractionReach()) > 1e-4f && s.getBevelHeight() * scaleY <= 1e-4f ? LENS_ZONE : 1f;
         depth = Math.max(depth, s.getRefThickness() * scaleY * lensZone + 2f);
         if (s.getInnerShadow() > 0.0001f) {
-            final float inset = Math.min(7f, 0.5f * heightPx * 0.45f);
-            final float width = Math.max(1f, inset * (4f / 7f));
-            depth = Math.max(depth, inset + 6f * width + 2f);
+            final boolean outlineMode = s.getShadowExpand() < 0f;
+            final float softExpand = Math.max(outlineMode ? s.getShadowOffsetX() * scaleY : s.getShadowExpand() * scaleY, 0f);
+            final float peak = Math.max(0f, s.getShadowColorAlpha()) * 0.6f * Math.abs(s.getShadowFactor()) * s.getInnerShadow();
+            if (softExpand > 0f && peak > INVISIBLE) {
+                final float offset = Math.max(Math.abs(s.getShadowOffsetY() * scaleY), outlineMode ? 0f : Math.abs(s.getShadowOffsetX() * scaleY));
+                depth = Math.max(depth, offset + shadowReach(softExpand, peak) + 2f);
+            }
         }
         if (s.getBevelHeight() * scaleY <= 0.0001f) {
             final float fresnelRange = s.getRefFresnelRange() * scaleY;
@@ -1314,7 +1525,7 @@ public final class LiquidGlassUniforms {
             final float[] stratum = switch (which) {
                 case 0 -> (this.textAtStart[slot] || this.textAtEnd[slot]) ? this.textStratumBounds : null;
                 case 1 -> this.contentAtStart[slot] ? this.contentStratumBounds : null;
-                default -> this.popoverAtStart[slot] ? this.popoverStratumBounds : null;
+                default -> (this.popoverAtStart[slot] || this.popoverCompositesInShader(slot)) ? this.popoverStratumBounds : null;
             };
             if (stratum == null) {
                 continue;
@@ -1372,7 +1583,7 @@ public final class LiquidGlassUniforms {
             final float[] stratum = switch (which) {
                 case 0 -> (this.textAtStart[slot] || this.textAtEnd[slot]) ? this.textStratumBounds : null;
                 case 1 -> this.contentAtStart[slot] ? this.contentStratumBounds : null;
-                default -> this.popoverAtStart[slot] ? this.popoverStratumBounds : null;
+                default -> (this.popoverAtStart[slot] || this.popoverCompositesInShader(slot)) ? this.popoverStratumBounds : null;
             };
             if (stratum != null) {
                 final int[] box = clampBox(stratum[0], stratum[1], stratum[2], stratum[3], fbW, fbH);
@@ -1384,6 +1595,59 @@ public final class LiquidGlassUniforms {
         if (boxes.isEmpty()) {
             return new int[][] {union};
         }
+        return mergeBoxes(boxes, union);
+    }
+
+    public int[] @org.jetbrains.annotations.Nullable [] getBlurRegions(final int slot, final int fbW, final int fbH) {
+        final int[] union = this.getBlurRegion(slot, fbW, fbH);
+        if (union == null || union[2] <= 0 || union[3] <= 0 || slot < 0 || slot >= this.slotCount || this.slotWidgetBlur[slot] == null) {
+            return null;
+        }
+        final int count = this.slotWidgetBlurCount[slot];
+        if (count <= 1) {
+            return null;
+        }
+        final List<int[]> boxes = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            final int b = i * 4;
+            final int[] box = clampBox(this.slotWidgetBlur[slot][b], this.slotWidgetBlur[slot][b + 1], this.slotWidgetBlur[slot][b + 2], this.slotWidgetBlur[slot][b + 3], fbW, fbH);
+            if (box != null) {
+                boxes.add(box);
+            }
+        }
+        if (boxes.isEmpty()) {
+            return null;
+        }
+        final int[][] merged = mergeBoxes(boxes, union);
+        return merged.length <= 1 ? null : merged;
+    }
+
+    public int[][] getBlurRegionsForRadius(final int slot, final int radius, final int fbW, final int fbH) {
+        final int[] union = this.getBlurRegion(slot, fbW, fbH);
+        if (union == null || slot < 0 || slot >= this.slotCount || this.slotWidgetBlur[slot] == null) {
+            return null;
+        }
+        final List<Integer> radii = this.getBlurRadiiForSlot(slot);
+        final boolean first = !radii.isEmpty() && radii.get(0) == radius;
+        final int count = this.slotWidgetBlurCount[slot];
+        final List<int[]> boxes = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            if (this.slotWidgetBlurRadius[slot][i] != radius && !(first && this.slotWidgetBlurLit[slot][i])) {
+                continue;
+            }
+            final int b = i * 4;
+            final int[] box = clampBox(this.slotWidgetBlur[slot][b], this.slotWidgetBlur[slot][b + 1], this.slotWidgetBlur[slot][b + 2], this.slotWidgetBlur[slot][b + 3], fbW, fbH);
+            if (box != null) {
+                boxes.add(box);
+            }
+        }
+        if (boxes.isEmpty()) {
+            return new int[0][];
+        }
+        return mergeBoxes(boxes, union);
+    }
+
+    private static int[][] mergeBoxes(final List<int[]> boxes, final int[] union) {
         boolean merged = true;
         while (merged && boxes.size() > 1) {
             merged = false;
@@ -1431,7 +1695,11 @@ public final class LiquidGlassUniforms {
     }
 
     public boolean popoverCompositesAfter(final int slot) {
-        return slot >= 0 && slot < this.slotCount && this.popoverAtEnd[slot];
+        return slot >= 0 && slot < this.slotCount && this.popoverAtEnd[slot] && !this.popoverCompositesInShader(slot);
+    }
+
+    private boolean popoverCompositesInShader(final int slot) {
+        return slot >= 0 && slot < this.slotCount && this.popoverAtEnd[slot] && this.slotBakesLiftedText[slot];
     }
 
     public int[] getOverlayCompositeScissor(final boolean content, final int fbW, final int fbH) {

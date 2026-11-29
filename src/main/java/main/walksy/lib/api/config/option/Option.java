@@ -1,5 +1,7 @@
 package main.walksy.lib.api.config.option;
 
+import main.walksy.lib.api.config.value.LiquidGlass;
+import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.api.config.option.builder.OptionBuilder;
 import main.walksy.lib.api.config.value.CopyableValue;
@@ -43,6 +45,11 @@ public final class Option<T> {
     private final boolean alphaEditable;
     private final boolean chromaEditable;
     private final float cropAspect;
+    private final boolean glassCornersEditable;
+    private final boolean glassBlurEditable;
+    private final float glassPreviewWidth;
+    private final float glassPreviewHeight;
+    private final Function<LiquidGlass, GlassStyle> glassPreview;
     private final ListEntries listEntries;
     private final boolean reorderable;
     private final boolean allowDuplicates;
@@ -87,6 +94,11 @@ public final class Option<T> {
         this.alphaEditable = builder.alphaEditable();
         this.chromaEditable = builder.chromaEditable();
         this.cropAspect = builder.cropAspect();
+        this.glassCornersEditable = builder.glassCornersEditable();
+        this.glassBlurEditable = builder.glassBlurEditable();
+        this.glassPreviewWidth = builder.glassPreviewWidth();
+        this.glassPreviewHeight = builder.glassPreviewHeight();
+        this.glassPreview = builder.glassPreview();
         this.listEntries = builder.listEntries();
         this.reorderable = builder.isReorderable();
         this.allowDuplicates = builder.allowsDuplicates();
@@ -170,6 +182,26 @@ public final class Option<T> {
 
     public float getCropAspect() {
         return this.cropAspect;
+    }
+
+    public boolean isGlassCornersEditable() {
+        return this.glassCornersEditable;
+    }
+
+    public boolean isGlassBlurEditable() {
+        return this.glassBlurEditable;
+    }
+
+    public float getGlassPreviewWidth() {
+        return this.glassPreviewWidth;
+    }
+
+    public float getGlassPreviewHeight() {
+        return this.glassPreviewHeight;
+    }
+
+    public Function<LiquidGlass, GlassStyle> getGlassPreview() {
+        return this.glassPreview;
     }
 
     public ListEntries getListEntries() {

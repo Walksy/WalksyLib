@@ -1,4 +1,5 @@
 package main.walksy.lib.core.gui.widget;
+import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.render.TextQueueMark;
@@ -8,7 +9,6 @@ import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
 import main.walksy.lib.core.gui.WLScreen;
-import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.texture.Icons;
 import main.walksy.lib.core.render.font.Fonts;
@@ -30,12 +30,8 @@ public class SearchBar extends AbstractTextEditWidget {
     private static final float FOCUS_SPEED = 12f;
     private static final float CAP_HEIGHT_RATIO = 0.70f;
     private static final int FIELD_LAYER = 6;
-    private static final float LENS_THICKNESS_RATIO = 0.85f;
-    private static final float LENS_REACH = 0.42f;
-    private static final float LENS_DISPERSION = 1.5f;
-    private static final float LENS_STRENGTH = 1.6f;
-    private static final float LENS_FACTOR = 1.35f;
-    private static final float DEEP_LENS_REACH = 0.225f;
+    public static final float DEEP_LENS_REACH = 0.3f;
+    public static final float DEEP_LENS_FOLD = 1f;
     private String placeholder = "Search";
     private Consumer<String> onChanged;
     private Runnable onSubmit;
@@ -57,21 +53,11 @@ public class SearchBar extends AbstractTextEditWidget {
         this.uiScale = WLScreen.uiScaleFactor();
         this.cornerRadius = 0.5f * Math.min(width, height);
         this.textSize = Mth.clamp(height * 0.50f, Type.CAPTION1.size() * this.uiScale, Type.TITLE3.size() * this.uiScale);
-        this.style = LiquidKnob.bevelKnobStyle(FIELD_LAYER).fadeKey(FADE_KEYS.incrementAndGet());
+        this.style = barStyle(FIELD_LAYER).fadeKey(FADE_KEYS.incrementAndGet());
     }
 
-    public static GlassStyle chromeStyle() {
-        return WalksyLibPanelScreen.floatingChromeStyle()
-            .layer(FIELD_LAYER)
-            .tint(WalksyLibPanelScreen.fieldTintColor(), WalksyLibPanelScreen.fieldTintAlpha());
-    }
-
-    public static void sizeChromeLens(final GlassStyle style, final float height, final float uiScale) {
-        style.refractionThickness(height / Math.max(0.01f, uiScale) * LENS_THICKNESS_RATIO)
-            .refractionReach(LENS_REACH)
-            .refractionDispersion(LENS_DISPERSION)
-            .refractionStrength(LENS_STRENGTH)
-            .refractionFactor(LENS_FACTOR);
+    public static GlassStyle barStyle(final int layer) {
+        return LiquidKnob.bevelKnobStyle(layer).innerShadow(Theme.get().innerShadow()).labelled();
     }
 
     public static GlassStyle defaultStyle() {
@@ -105,7 +91,7 @@ public class SearchBar extends AbstractTextEditWidget {
         if (alpha <= 0.001f) {
             return;
         }
-        final GlassStyle base = (this.active ? this.style.hoverDarken(this.hoverAnim) : GlassStyle.inactive(this.style)).scaled(this.uiScale);
+        final GlassStyle base = (this.active ? this.style : GlassStyle.inactive(this.style)).scaled(this.uiScale);
         if (this.deepLens) {
             base.refractionThickness(GlassStyle.centreLensBand(graphics.pose(), this.getHeight(), LiquidGlassConstants.FOCUS_SCALE_PX * this.focusAnim))
                 .refractionDispersion(0f);
@@ -115,6 +101,7 @@ public class SearchBar extends AbstractTextEditWidget {
             .dimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight())
             .cornerRadius(this.cornerRadius)
             .style(drawStyle)
+            .hover(this.active ? this.hoverAnim : 0f)
             .focus(this.focusAnim)
             .extract();
         final float h = this.getHeight();
@@ -266,7 +253,7 @@ public class SearchBar extends AbstractTextEditWidget {
 
     public SearchBar deepLens() {
         this.deepLens = true;
-        this.style.softLens(true).refractionReach(DEEP_LENS_REACH);
+        this.style.softLens(true).refractionReach(DEEP_LENS_REACH).lensFold(DEEP_LENS_FOLD);
         return this;
     }
 

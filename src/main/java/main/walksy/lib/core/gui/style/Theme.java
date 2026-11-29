@@ -1,6 +1,7 @@
 package main.walksy.lib.core.gui.style;
 
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
+import main.walksy.lib.core.utils.ColorUtils;
 
 public final class Theme {
     public static final int GRAY_DARK = 0x98989D;
@@ -20,6 +21,9 @@ public final class Theme {
     private int flatSurface;
     private float materialOpacity;
     private float menuOpacity;
+    private int controlGlass;
+    private float controlGlassOpacity;
+    private float glassOutlineAlpha;
     private int fillColor;
     private float fillPrimary;
     private float fillSecondary;
@@ -34,6 +38,7 @@ public final class Theme {
     private float toneFloor;
     private float toneCeiling;
     private float chroma;
+    private float panelChroma;
     private int sidebarTint;
     private int fieldTint;
     private int pillTint;
@@ -44,6 +49,8 @@ public final class Theme {
     private float pillOpacity;
     private float selectedRowOpacity;
     private float cardFillAlpha;
+    private int cardEdge;
+    private float cardEdgeAlpha;
     private int rimLight;
     private int edgeDarkenColor;
     private int shadow;
@@ -76,6 +83,10 @@ public final class Theme {
     private int[] systemPalette;
     private static Integer accentOverride;
     public static final float SURFACE_OPACITY = 0.90f;
+    private static final float DARK_ACCENT_MIN_LUMINANCE = 0.25f;
+    private static final int LUMINANCE_STEPS = 10;
+    private int liftedFrom;
+    private int liftedTo;
 
     public static Theme get() {
         return WalksyLibPanelScreen.THEME;
@@ -94,13 +105,17 @@ public final class Theme {
         t.separator = 0x24FFFFFF;
         t.accent = 0xFF0091FF;
         t.destructive = 0xFFFF4F44;
-        t.material = 0x595959;
-        t.materialOpacity = 0.61f;
-        t.toneFloor = 0f;
-        t.toneCeiling = 0f;
+        t.material = 0x15171D;
+        t.materialOpacity = 0.55f;
+        t.controlGlass = 0x999999;
+        t.controlGlassOpacity = 0.08f;
+        t.glassOutlineAlpha = 0.74f;
+        t.toneFloor = 0.02f;
+        t.toneCeiling = 0.32f;
         t.chroma = 1.00f;
-        t.menuMaterial = 0xFFFFFF;
-        t.menuOpacity = 0.12f;
+        t.panelChroma = 1.30f;
+        t.menuMaterial = 0x17191F;
+        t.menuOpacity = 0.55f;
         t.flatSurface = 0x1E1E1E;
         t.fillColor = 0xFFFFFF;
         t.fillPrimary = 0.10f;
@@ -113,7 +128,7 @@ public final class Theme {
         t.trackFillSolid = 0x646469;
         t.fieldFillSolid = 0x333338;
         t.cardSurface = 0x464648;
-        t.sidebarTint = 0xFFFFFF;
+        t.sidebarTint = 0xC8D0E6;
         t.sidebarOpacity = 0.10f;
         t.fieldTint = 0xFFFFFF;
         t.fieldOpacity = 0.14f;
@@ -122,17 +137,19 @@ public final class Theme {
         t.selectedRowTint = 0xFFFFFF;
         t.selectedRowOpacity = 0.14f;
         t.cardFill = 0xFFFFFF;
-        t.cardFillAlpha = 0.09f;
+        t.cardFillAlpha = 0.06f;
+        t.cardEdge = 0xFFFFFF;
+        t.cardEdgeAlpha = 0.14f;
         t.rimLight = 0xFFFFFF;
         t.rimLightPanel = 0.40f;
         t.rimLightChrome = 0.40f;
-        t.innerShadow = 0.32f;
+        t.innerShadow = 0.5f;
         t.edgeDarkenColor = 0x000000;
         t.edgeDarken = 0f;
         t.outlineAlpha = 0.70f;
         t.outlineWidth = 0.6f;
         t.shadow = 0x000000;
-        t.shadowAlpha = 0.38f;
+        t.shadowAlpha = 0.24f;
         t.shadowExpand = 8f;
         t.shadowFactor = 0.90f;
         t.shadowOffsetY = 6f;
@@ -140,7 +157,7 @@ public final class Theme {
         t.popoverShadowExpand = 10f;
         t.popoverShadowFactor = 1.60f;
         t.popoverShadowOffsetY = 1.4f;
-        t.chromeShadowAlpha = 0.34f;
+        t.chromeShadowAlpha = 0.22f;
         t.chromeShadowExpand = 10f;
         t.chromeShadowFactor = 1.20f;
         t.chromeShadowOffsetY = 2.5f;
@@ -158,20 +175,24 @@ public final class Theme {
 
     private static Theme light() {
         final Theme t = new Theme(false);
-        t.label = 0xD9000000;
-        t.secondaryLabel = 0x80000000;
-        t.tertiaryLabel = 0x40000000;
-        t.quaternaryLabel = 0x1A000000;
-        t.separator = 0x2E3C3C43;
+        t.label = 0xE6101018;
+        t.secondaryLabel = 0x8C101018;
+        t.tertiaryLabel = 0x47101018;
+        t.quaternaryLabel = 0x1A101018;
+        t.separator = 0x2B2A3048;
         t.accent = 0xFF0088FF;
         t.destructive = 0xFFFF3B30;
-        t.material = 0xF3EEEB;
-        t.materialOpacity = 0.70f;
-        t.toneFloor = 0f;
-        t.toneCeiling = 0f;
+        t.material = 0xF6F7FB;
+        t.materialOpacity = 0.48f;
+        t.controlGlass = 0xF4F6FB;
+        t.controlGlassOpacity = 0.25f;
+        t.glassOutlineAlpha = 0.28f;
+        t.toneFloor = 0.70f;
+        t.toneCeiling = 0.97f;
         t.chroma = 1.00f;
-        t.menuMaterial = 0xFFFFFF;
-        t.menuOpacity = 0.12f;
+        t.panelChroma = 1.30f;
+        t.menuMaterial = 0xF2F4FA;
+        t.menuOpacity = 0.40f;
         t.flatSurface = 0xFFFFFF;
         t.fillColor = 0x000000;
         t.fillPrimary = 0.10f;
@@ -181,37 +202,39 @@ public final class Theme {
         t.fillQuinary = 0.02f;
         t.trackFill = 0x000000;
         t.trackOpacity = 0.10f;
-        t.trackFillSolid = 0xADA399;
-        t.fieldFillSolid = 0xA99F95;
-        t.cardSurface = 0xC4C0BD;
-        t.sidebarTint = 0x32261E;
-        t.sidebarOpacity = 0.10f;
-        t.fieldTint = 0x32261E;
-        t.fieldOpacity = 0.14f;
+        t.trackFillSolid = 0xB4B9C8;
+        t.fieldFillSolid = 0xA9AEBE;
+        t.cardSurface = 0xCDD1DC;
+        t.sidebarTint = 0x1C2033;
+        t.sidebarOpacity = 0.04f;
+        t.fieldTint = 0x1C2033;
+        t.fieldOpacity = 0.10f;
         t.pillTint = 0xFFFFFF;
-        t.pillOpacity = 0.18f;
-        t.selectedRowTint = 0x000000;
-        t.selectedRowOpacity = 0.14f;
-        t.cardFill = 0x000000;
-        t.cardFillAlpha = 0.09f;
+        t.pillOpacity = 0.30f;
+        t.selectedRowTint = 0x1C2033;
+        t.selectedRowOpacity = 0.11f;
+        t.cardFill = 0xFFFFFF;
+        t.cardFillAlpha = 0.30f;
+        t.cardEdge = 0xFFFFFF;
+        t.cardEdgeAlpha = 0.80f;
         t.rimLight = 0xFFFFFF;
-        t.rimLightPanel = 0.58f;
-        t.rimLightChrome = 0.58f;
-        t.innerShadow = 0.32f;
+        t.rimLightPanel = 0.80f;
+        t.rimLightChrome = 0.75f;
+        t.innerShadow = 0.5f;
         t.edgeDarkenColor = 0x000000;
         t.edgeDarken = 0f;
-        t.outlineAlpha = 0.70f;
+        t.outlineAlpha = 0.55f;
         t.outlineWidth = 0.6f;
         t.shadow = 0x000000;
-        t.shadowAlpha = 0.28f;
+        t.shadowAlpha = 0.16f;
         t.shadowExpand = 5f;
         t.shadowFactor = 0.90f;
         t.shadowOffsetY = 2.5f;
-        t.popoverShadowAlpha = 0.25f;
+        t.popoverShadowAlpha = 0.20f;
         t.popoverShadowExpand = 10f;
         t.popoverShadowFactor = 1.60f;
         t.popoverShadowOffsetY = 1.4f;
-        t.chromeShadowAlpha = 0.28f;
+        t.chromeShadowAlpha = 0.16f;
         t.chromeShadowExpand = 10f;
         t.chromeShadowFactor = 1.45f;
         t.chromeShadowOffsetY = 2.5f;
@@ -264,7 +287,41 @@ public final class Theme {
     }
 
     public int accent() {
-        return accentOverride != null ? accentOverride : this.accent;
+        final int base = accentOverride != null ? accentOverride : this.accent;
+        return this.dark ? this.readableOnDark(base) : base;
+    }
+
+    private int readableOnDark(final int argb) {
+        if (argb == this.liftedFrom && this.liftedTo != 0) {
+            return this.liftedTo;
+        }
+        int lifted = argb;
+        if (luminance(argb) < DARK_ACCENT_MIN_LUMINANCE) {
+            final int white = (argb & 0xFF000000) | 0x00FFFFFF;
+            float lo = 0f;
+            float hi = 1f;
+            for (int i = 0; i < LUMINANCE_STEPS; i++) {
+                final float mid = (lo + hi) * 0.5f;
+                if (luminance(ColorUtils.lerpColor(argb, white, mid)) < DARK_ACCENT_MIN_LUMINANCE) {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            lifted = ColorUtils.lerpColor(argb, white, hi);
+        }
+        this.liftedFrom = argb;
+        this.liftedTo = lifted;
+        return lifted;
+    }
+
+    private static float luminance(final int argb) {
+        return 0.2126f * linear((argb >> 16) & 0xFF) + 0.7152f * linear((argb >> 8) & 0xFF) + 0.0722f * linear(argb & 0xFF);
+    }
+
+    private static float linear(final int channel) {
+        final float c = channel / 255f;
+        return c <= 0.04045f ? c / 12.92f : (float) Math.pow((c + 0.055f) / 1.055f, 2.4f);
     }
 
     public int accentRgb() {
@@ -305,6 +362,10 @@ public final class Theme {
 
     public float chroma() {
         return this.chroma;
+    }
+
+    public float panelChroma() {
+        return this.panelChroma;
     }
 
     public int fillColor() {
@@ -383,6 +444,14 @@ public final class Theme {
         return this.cardFillAlpha;
     }
 
+    public int cardEdge() {
+        return this.cardEdge;
+    }
+
+    public float cardEdgeAlpha() {
+        return this.cardEdgeAlpha;
+    }
+
     public int selectedRowArgb() {
         return alpha(this.selectedRowTint, this.selectedRowOpacity);
     }
@@ -441,6 +510,18 @@ public final class Theme {
 
     public int cardSurface() {
         return this.cardSurface;
+    }
+
+    public int controlGlassTint() {
+        return this.controlGlass;
+    }
+
+    public float controlGlassAlpha() {
+        return tintAlpha(this.controlGlassOpacity);
+    }
+
+    public float glassOutlineAlpha() {
+        return this.glassOutlineAlpha;
     }
 
     public int knobBody() {

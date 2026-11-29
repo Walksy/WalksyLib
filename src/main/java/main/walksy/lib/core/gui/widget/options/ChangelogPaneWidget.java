@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.widget.options;
 
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.config.internal.ChangelogConfig;
 import main.walksy.lib.core.gui.style.Theme;
@@ -30,6 +31,8 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ChangelogPaneWidget extends WLWidget {
+    private final PressGate gate = new PressGate();
+    private final PressGate pillGate = new PressGate();
     private static final float RAIL_X = 7f;
     private static final float RAIL_WIDTH = 1.5f;
     private static final float DOT_RADIUS = 4.5f;
@@ -104,7 +107,7 @@ public final class ChangelogPaneWidget extends WLWidget {
         filters.add(ChangelogConfig.ALL_VERSIONS);
         filters.addAll(this.gameVersions);
         final boolean filterable = !sinceInstalled && ctx != null && ctx.onOpenPopoverAt() != null && filters.size() > 1;
-        this.filterPill = filterable ? new PillSelectorWidget<>(this::filter, this::applyFilter, filters, ChangelogPaneWidget::filterLabel, PillSelectorWidget.defaultStyle().fadeKey(0xC4A9E104L), this.uiScale, PopoverHost.PANEL_LAYER, ctx.onOpenPopoverAt(), ctx.onClosePopover()).maxVisibleRows(FILTER_VISIBLE_ROWS) : null;
+        this.filterPill = filterable ? new PillSelectorWidget<>(this::filter, this::applyFilter, filters, ChangelogPaneWidget::filterLabel, PillSelectorWidget.defaultStyle().fadeKey(0xC4A9E104L), this.uiScale, PopoverHost.PANEL_LAYER, ctx.onOpenPopoverAt(), ctx.onClosePopover()).maxVisibleRows(FILTER_VISIBLE_ROWS).heldBy(this.pillGate::isArmed) : null;
         final List<Changelog.Release> shown = sinceInstalled ? this.newerThanInstalled(this.releases) : this.filtered();
         if (this.state == Changelog.State.LOADED && !shown.isEmpty()) {
             this.layout(shown);
@@ -455,25 +458,34 @@ public final class ChangelogPaneWidget extends WLWidget {
         final double mx = event.x();
         final double my = event.y();
         if (this.filterPill != null && !this.blocks.isEmpty() && !this.filterPill.isOpen() && this.filterPill.isOverPill(mx, my)) {
-            this.filterPill.open();
-            return true;
+            return this.pillGate.arm(this.filterPill::isOverPill, () -> {
+                if (!this.filterPill.isOpen()) {
+                    this.filterPill.open();
+                }
+            });
         }
         if (this.linkX1 > this.linkX0 && mx >= this.linkX0 && mx < this.linkX1 && my >= this.linkY0 && my < this.linkY1) {
-            if (this.blocks.isEmpty()) {
-                WalksyLib.getInstance().getChangelog().refresh();
-            } else {
-                WLClient.openUri(WalksyLib.getInstance().getChangelog().changelogUrl());
-            }
-            return true;
+            return this.gate.arm((px, py) -> px >= this.linkX0 && px < this.linkX1 && py >= this.linkY0 && py < this.linkY1, () -> {
+                if (this.blocks.isEmpty()) {
+                    WalksyLib.getInstance().getChangelog().refresh();
+                } else {
+                    WLClient.openUri(WalksyLib.getInstance().getChangelog().changelogUrl());
+                }
+            });
         }
         for (final Block block : this.blocks) {
             final float x = this.cardX();
             final float y = this.getY() + block.offset();
             if (mx >= x && mx < x + this.cardW() && my >= y && my < y + block.height()) {
-                WLClient.openUri(WalksyLib.getInstance().getChangelog().versionUrl(block.release()));
-                return true;
+                return this.gate.arm((px, py) -> px >= this.cardX() && px < this.cardX() + this.cardW() && py >= this.getY() + block.offset() && py < this.getY() + block.offset() + block.height(), () -> WLClient.openUri(WalksyLib.getInstance().getChangelog().versionUrl(block.release())));
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        final boolean pill = this.pillGate.release(event.x(), event.y());
+        return this.gate.release(event.x(), event.y()) || pill;
     }
 }

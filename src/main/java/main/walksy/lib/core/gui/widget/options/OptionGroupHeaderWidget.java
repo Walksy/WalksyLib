@@ -3,13 +3,20 @@ import main.walksy.lib.core.gui.style.Type;
 
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.core.gui.style.Theme;
+import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.gui.WalksyLibPanelScreen;
+import main.walksy.lib.core.render.glass.api.GlassStyle;
+import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.widget.ScrollPanel;
 import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.render.WLGraphics2D;
+import main.walksy.lib.core.render.element.WLRect;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.utils.ColorUtils;
 import net.minecraft.client.gui.components.AbstractWidget;
+
+import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +24,10 @@ import java.util.List;
 public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.ExtendedPaint {
     private static final float TEXT_SIZE = Type.HEADLINE.size();
     private static final float CARD_RADIUS = 6f;
+    private static final int CARD_LAYER = WalksyLibPanelScreen.PANEL_LAYER + 1;
     private static final float TITLE_GAP = 3f;
+    private static final float CARD_EDGE_WIDTH = 1f;
+    private static final float CARD_EDGE_ROOM = 3f;
     private final String title;
     private final float uiScale;
     private final List<AbstractWidget> rows = new ArrayList<>();
@@ -25,18 +35,47 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
     private float bandTop;
     private float bandHeight;
 
-    private void extractCard(final WLGraphics2D graphics, final float top, final float bottom, final int fill, final float r) {
+    private void extractCard(final WLGraphics2D graphics, final float top, final float bottom, final int fill, final int edge, final float r) {
+        final WLRect outer = graphics.scissor();
+        if (outer == null) {
+            this.extractClippedCard(graphics, top, bottom, fill, edge, r);
+            return;
+        }
+        final int room = Math.round(CARD_EDGE_ROOM * this.uiScale);
+        graphics.disableScissor();
+        enableScreenScissor(graphics, outer.left() - room, outer.top(), outer.right() + room, outer.bottom());
+        try {
+            this.extractClippedCard(graphics, top, bottom, fill, edge, r);
+        } finally {
+            graphics.disableScissor();
+            enableScreenScissor(graphics, outer.left(), outer.top(), outer.right(), outer.bottom());
+        }
+    }
+
+    private static void enableScreenScissor(final WLGraphics2D graphics, final int x0, final int y0, final int x1, final int y1) {
+        final Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.identity();
+        try {
+            graphics.enableScissor(x0, y0, x1, y1);
+        } finally {
+            pose.popMatrix();
+        }
+    }
+
+    private void extractClippedCard(final WLGraphics2D graphics, final float top, final float bottom, final int fill, final int edge, final float r) {
+        final float room = CARD_EDGE_ROOM * this.uiScale;
         final float x0 = this.getX();
         final float x1 = this.getX() + this.getWidth();
         final float bandBottom = this.bandTop + this.bandHeight;
         if (this.bandHeight <= 0f || top >= bandBottom) {
-            graphics.fillRoundedGradient(x0, top, x1, bottom, fill, fill, fill, fill, r);
+            this.extractCardBody(graphics, x0, top, x1, bottom, fill, edge, r);
             return;
         }
         final int bandBottomEdge = screenEdge(bandBottom);
         if (bottom > bandBottom) {
-            graphics.enableScissor(Math.round(x0), bandBottomEdge, Math.round(x1), (int) Math.ceil(bottom) + 2);
-            graphics.fillRoundedGradient(x0, top, x1, bottom, fill, fill, fill, fill, r);
+            graphics.enableScissor(Math.round(x0 - room), bandBottomEdge, Math.round(x1 + room), (int) Math.ceil(bottom) + 2);
+            this.extractCardBody(graphics, x0, top, x1, bottom, fill, edge, r);
             graphics.disableScissor();
         }
         final float rampTop = Math.max(top, this.bandTop);
@@ -48,9 +87,59 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
         final int botFill = scaleAlpha(fill, this.bandRamp(rampBottom));
         final float rampRadius = top >= this.bandTop ? r : 0f;
         final int rampTopEdge = top >= this.bandTop ? (int) Math.floor(top) - 2 : screenEdge(this.bandTop);
-        graphics.enableScissor(Math.round(x0), rampTopEdge, Math.round(x1), bandBottomEdge);
+        graphics.enableScissor(Math.round(x0 - room), rampTopEdge, Math.round(x1 + room), bandBottomEdge);
         graphics.fillRoundedGradient(x0, rampTop, x1, rampBottom, topFill, topFill, botFill, botFill, rampRadius);
+        final float edgeTop = rampTop + rampRadius;
+        if (UiStyle.minecraft() || rampBottom <= edgeTop) {
+            graphics.disableScissor();
+            return;
+        }
+        final float hair = WLScreen.hairlinePx();
+        final int topEdge = scaleAlpha(edge, this.bandRamp(edgeTop));
+        final int botEdge = scaleAlpha(edge, this.bandRamp(rampBottom));
+        graphics.fillRoundedGradient(x0 - hair, edgeTop, x0, rampBottom, topEdge, topEdge, botEdge, botEdge, 0f);
+        graphics.fillRoundedGradient(x1, edgeTop, x1 + hair, rampBottom, topEdge, topEdge, botEdge, botEdge, 0f);
         graphics.disableScissor();
+    }
+
+    private void extractCardBody(final WLGraphics2D graphics, final float x0, final float y0, final float x1, final float y1, final int fill, final int edge, final float r) {
+        if (UiStyle.minecraft()) {
+            graphics.fillRoundedGradient(x0, y0, x1, y1, fill, fill, fill, fill, r);
+            return;
+        }
+        final float fillAlpha = ((fill >>> 24) & 0xFF) / 255f;
+        graphics.glass()
+            .dimensions(x0, y0, x1 - x0, y1 - y0)
+            .cornerRadius(r)
+            .style(cardGlass(fill & 0xFFFFFF, Theme.tintAlpha(fillAlpha), edge).scaled(this.uiScale))
+            .extract();
+    }
+
+    private static GlassStyle cardGlass(final int rgb, final float tintAlpha, final int edge) {
+        return new GlassStyle()
+            .layer(CARD_LAYER)
+            .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
+            .tint(rgb, tintAlpha)
+            .opacity(1f)
+            .refractionStrength(0f)
+            .refractionThickness(0f)
+            .refractionFactor(1f)
+            .refractionDispersion(0f)
+            .refractionReach(0f)
+            .bevel(0f)
+            .lensFold(0f)
+            .outline(CARD_EDGE_WIDTH, edge & 0xFFFFFF, ((edge >>> 24) & 0xFF) / 255f)
+            .fresnelRange(0f)
+            .fresnelHardness(0f)
+            .fresnelFactor(0f)
+            .glareRange(0f)
+            .glareHardness(0f)
+            .glareFactor(0f)
+            .brightEdge(0f)
+            .edgeDarken(0x000000, 0f)
+            .rimLight(0xFFFFFF, 0f)
+            .innerShadow(0f)
+            .bakesText(false);
     }
 
     private static int screenEdge(final float localY) {
@@ -118,8 +207,9 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
             }
             if (bottom > top) {
                 final int fill = ColorUtils.withAlpha(Theme.get().cardFillArgb(), alpha);
+                final int edge = ColorUtils.withAlpha(Theme.alpha(Theme.get().cardEdge(), Theme.get().cardEdgeAlpha()), alpha);
                 final float r = CARD_RADIUS * this.uiScale;
-                this.extractCard(graphics, top, bottom, fill, r);
+                this.extractCard(graphics, top, bottom, fill, edge, r);
                 final int hairBase = ColorUtils.withAlpha(Theme.get().separator(), alpha);
                 final float hair = WLScreen.hairlinePx();
                 for (int i = 0; i < this.rows.size() - 1; i++) {

@@ -254,6 +254,10 @@ public final class ContentStratum {
         this.popoverContentBoundary = Math.max(this.popoverContentBoundary, panelLayer);
     }
 
+    public void raisePopoverBoundary(final int layer) {
+        this.popoverContentBoundary = Math.max(this.popoverContentBoundary, layer);
+    }
+
     public int popoverContentBoundary() {
         return this.popoverContentBoundary;
     }

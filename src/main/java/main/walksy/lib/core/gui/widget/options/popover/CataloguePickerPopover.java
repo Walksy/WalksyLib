@@ -1,4 +1,5 @@
 package main.walksy.lib.core.gui.widget.options.popover;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.render.TextQueueMark;
@@ -36,6 +37,7 @@ import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.ScrollGlide;
 
 public final class CataloguePickerPopover implements PopoverHost.PopoverContent {
+    private final PressGate gate = new PressGate();
     private static final float PAD = 14f;
     private static final float SEARCH_H = WalksyLibPanelScreen.SEARCH_BAR_HEIGHT;
     private static final float ROW_H = 20f;
@@ -479,11 +481,13 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
         if (index < 0 || index >= this.filtered.size()) {
             return true;
         }
-        this.onPick.accept(this.filtered.get(index));
-        if (this.closeOnPick && this.requestClose != null) {
-            this.requestClose.run();
-        }
-        return true;
+        final float rowH = ROW_H * s;
+        return this.gate.arm((px, py) -> px >= x0 && px < x1 && py >= top && py < bottom && (int) Math.floor((py - top + this.scrollY) / rowH) == index && index < this.filtered.size(), () -> {
+            this.onPick.accept(this.filtered.get(index));
+            if (this.closeOnPick && this.requestClose != null) {
+                this.requestClose.run();
+            }
+        });
     }
 
     @Override
@@ -503,7 +507,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
     public boolean mouseReleased(final MouseButtonEvent event) {
         final boolean was = this.draggingThumb;
         this.draggingThumb = false;
-        return was;
+        return this.gate.release(event.x(), event.y()) || was;
     }
 
     @Override

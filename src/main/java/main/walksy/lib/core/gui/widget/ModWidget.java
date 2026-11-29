@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 import net.minecraft.util.Mth;
 
 public class ModWidget extends WLWidget {
+    private final PressGate gate = new PressGate();
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x3A0D0EL);
     private static final float HOVER_SPEED = 14f;
     private static final float HOVER_HIGHLIGHT = 0.45f;
@@ -213,7 +214,12 @@ public class ModWidget extends WLWidget {
     @Override
     public void onClick(final MouseButtonEvent event, final boolean doubleClick) {
         if (this.onSelect != null) {
-            this.onSelect.accept(this.mod);
+            this.gate.arm(this::isMouseOver, () -> this.onSelect.accept(this.mod));
         }
+    }
+
+    @Override
+    public void onRelease(final MouseButtonEvent event) {
+        this.gate.release(event.x(), event.y());
     }
 }

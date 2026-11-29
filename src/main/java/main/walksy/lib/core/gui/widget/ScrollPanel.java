@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 
 public class ScrollPanel extends WLWidget {
@@ -37,6 +38,7 @@ public class ScrollPanel extends WLWidget {
     private final long edgeFadeKey = FADE_KEYS.incrementAndGet();
     private int topEdgeY = Integer.MIN_VALUE;
     private final List<AbstractWidget> children = new ArrayList<>();
+    private AbstractWidget header;
     private final List<Object> keys = new ArrayList<>();
     private final List<Integer> logicalY = new ArrayList<>();
     private final List<Integer> gaps = new ArrayList<>();
@@ -57,6 +59,7 @@ public class ScrollPanel extends WLWidget {
     private Runnable staleRebuild;
     private int contentInsetTop;
     private int contentInsetBottom;
+    private BiPredicate<Integer, Integer> pointerOccluder;
     private float scrollbarEndInset;
     private float scrollbarRightShift;
 
@@ -72,6 +75,15 @@ public class ScrollPanel extends WLWidget {
 
     public interface ClickInterceptor {
         boolean interceptClick(MouseButtonEvent event);
+
+        default boolean interceptRelease(final MouseButtonEvent event) {
+            return false;
+        }
+    }
+
+    public interface PositionalFade {
+
+        void setFadeBand(float top, float height);
     }
 
     public interface ExtendedPaint {
@@ -99,7 +111,26 @@ public class ScrollPanel extends WLWidget {
             for (final AbstractWidget child : this.children) {
                 child.setX(child.getX() + dx);
             }
+            if (this.header != null) {
+                this.header.setX(this.header.getX() + dx);
+            }
         }
+    }
+
+    public void setHeader(final AbstractWidget header) {
+        this.header = header;
+        if (header != null) {
+            header.setX(this.getX());
+            header.setY(this.getY() - Math.round(this.scrollY));
+        }
+    }
+
+    public int viewTop() {
+        return this.edgeTop();
+    }
+
+    public void scrollTo(final float offset) {
+        this.scrollTarget = this.clampScroll(offset);
     }
 
     public void setContentInsetTop(final int px) {
@@ -110,6 +141,14 @@ public class ScrollPanel extends WLWidget {
     public void setContentInsetBottom(final int px) {
         this.contentInsetBottom = Math.max(0, px);
         this.scrollY = this.clampScroll(this.scrollY);
+    }
+
+    public void setPointerOccluder(final BiPredicate<Integer, Integer> occluder) {
+        this.pointerOccluder = occluder;
+    }
+
+    public float scrollOffset() {
+        return this.scrollY;
     }
 
     public void setScrollbarInsets(final float endInset, final float rightShift) {
@@ -345,6 +384,9 @@ public class ScrollPanel extends WLWidget {
         for (int i = 0; i < this.children.size(); i++) {
             this.children.get(i).setY(this.getY() + this.logicalY.get(i) - offset);
         }
+        if (this.header != null) {
+            this.header.setY(this.getY() - offset);
+        }
     }
 
     private void setFocusedChild(final AbstractWidget child) {
@@ -385,28 +427,18 @@ public class ScrollPanel extends WLWidget {
         final float poseShift = DevicePixels.snapY(Math.round(this.scrollY) - this.scrollY, pose);
         pose.translate(0f, poseShift);
         final float alpha = this.getAlpha();
+        final boolean underOverlay = this.pointerOccluder != null && this.pointerOccluder.test(mouseX, mouseY);
+        final int childMouseX = underOverlay ? WLScreen.POINTER_AWAY : mouseX;
+        final int childMouseY = underOverlay ? WLScreen.POINTER_AWAY : mouseY;
         final TextQueueMark textMark = WLRenderSystem.textMark();
         WLRenderSystem.contentStratum().begin();
         try {
             final float fadeBand = this.edgeBand();
+            if (this.header != null && !this.extractChild(graphics, this.header, y0, y1, fadeBand, poseShift, alpha, childMouseX, childMouseY, a)) {
+                this.header.setAlpha(0f);
+            }
             for (final AbstractWidget child : this.children) {
-                final ExtendedPaint tall = child instanceof ExtendedPaint ep ? ep : null;
-                final float paintBottom = tall != null ? tall.paintBottom() : child.getY() + child.getHeight();
-                if (paintBottom < y0 || child.getY() > y1) {
-                    continue;
-                }
-                final float ownFade = dissolve((child.getY() + child.getHeight() / 2f) - y0, fadeBand);
-                float fade = ownFade;
-                if (tall != null) {
-                    fade = dissolve(paintBottom - y0, fadeBand);
-                    tall.setHeaderAlpha(alpha * ownFade);
-                    tall.setDissolveBand(y0 - poseShift, fadeBand);
-                }
-                if (fade <= 0f) {
-                    continue;
-                }
-                child.setAlpha(alpha * fade);
-                graphics.widget(child, mouseX, mouseY, a);
+                this.extractChild(graphics, child, y0, y1, fadeBand, poseShift, alpha, childMouseX, childMouseY, a);
             }
         } finally {
             WLRenderSystem.contentStratum().end();
@@ -421,6 +453,35 @@ public class ScrollPanel extends WLWidget {
         } finally {
             WLRenderSystem.contentStratum().end();
         }
+    }
+
+    private boolean extractChild(final WLGraphics2D graphics, final AbstractWidget child, final int y0, final int y1, final float fadeBand, final float poseShift, final float alpha, final int mouseX, final int mouseY, final float a) {
+        final ExtendedPaint tall = child instanceof ExtendedPaint ep ? ep : null;
+        final float paintBottom = tall != null ? tall.paintBottom() : child.getY() + child.getHeight();
+        if (paintBottom < y0 || child.getY() > y1) {
+            return false;
+        }
+        final float ownFade = dissolve((child.getY() + child.getHeight() / 2f) - y0, fadeBand);
+        float fade = ownFade;
+        if (child instanceof PositionalFade positional) {
+            fade = dissolve(paintBottom - y0, fadeBand);
+            positional.setFadeBand(y0 - poseShift, fadeBand);
+        }
+        if (tall != null) {
+            fade = dissolve(paintBottom - y0, fadeBand);
+            tall.setHeaderAlpha(alpha * ownFade);
+            tall.setDissolveBand(y0 - poseShift, fadeBand);
+        }
+        if (fade <= 0f) {
+            return false;
+        }
+        child.setAlpha(alpha * fade);
+        graphics.widget(child, mouseX, mouseY, a);
+        return true;
+    }
+
+    public static float fadeAt(final float y, final float bandTop, final float bandHeight) {
+        return dissolve(y - bandTop, bandHeight);
     }
 
     private static float dissolve(final float leaving, final float fadeBand) {
@@ -483,17 +544,28 @@ public class ScrollPanel extends WLWidget {
             this.thumbDragGrabOffset = (float) event.y() - this.thumbTop();
             return true;
         }
-        for (final AbstractWidget child : this.children) {
-            if (child.isMouseOver(event.x(), event.y())) {
-                this.setFocusedChild(child);
-                if (child instanceof final ClickInterceptor interceptor && interceptor.interceptClick(event)) {
-                    return true;
-                }
-                return WLInput.mouseClicked(child, event, doubleClick);
+        final AbstractWidget hit = this.childAt(event.x(), event.y());
+        if (hit != null) {
+            this.setFocusedChild(hit);
+            if (hit instanceof final ClickInterceptor interceptor && interceptor.interceptClick(event)) {
+                return true;
             }
+            return WLInput.mouseClicked(hit, event, doubleClick);
         }
         this.setFocusedChild(null);
         return false;
+    }
+
+    private AbstractWidget childAt(final double mouseX, final double mouseY) {
+        if (this.header != null && this.header.isMouseOver(mouseX, mouseY)) {
+            return this.header;
+        }
+        for (final AbstractWidget child : this.children) {
+            if (child.isMouseOver(mouseX, mouseY)) {
+                return child;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -514,6 +586,9 @@ public class ScrollPanel extends WLWidget {
     @Override
     public boolean mouseReleased(final MouseButtonEvent event) {
         this.draggingThumb = false;
+        if (this.focusedChild instanceof final ClickInterceptor interceptor && interceptor.interceptRelease(event)) {
+            return true;
+        }
         if (this.focusedChild != null) {
             return WLInput.mouseReleased(this.focusedChild, event);
         }

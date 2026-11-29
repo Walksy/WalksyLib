@@ -1,5 +1,6 @@
 package main.walksy.lib.core.render.glass.api;
 
+import java.util.function.UnaryOperator;
 import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLRenderSystem;
@@ -19,6 +20,7 @@ public final class GlassStyle {
     private int blurRadius;
     private boolean blurFalloff;
     private boolean hasLayer;
+    private int appearanceLayer = Integer.MIN_VALUE;
     private int layer;
     private boolean hasFadeKey;
     private long fadeKey;
@@ -76,36 +78,94 @@ public final class GlassStyle {
     private boolean softLens;
     private float textScale = 1f;
     private float textRefract = 1f;
+    private boolean holdText;
+    private float textWarp = 0f;
+    private int textTintColor = 0xFFFFFF;
+    private float textTintAmount = 0f;
     private float toneFloor = 0f;
     private float toneCeiling = 0f;
     private float chroma = 1f;
     private boolean scaleApplied;
+    private boolean appearanceExempt;
+    private boolean appearanceThemed;
+    private boolean cornerThemed;
+    private static UnaryOperator<GlassStyle> restyler;
+    private boolean labelled;
+    private boolean hasEdgeProfile;
+    private float edgeGlowBand;
+    private float edgeBottomRing;
+    private float edgeBottomGlow;
+    private float edgeTopGlow;
+    private float edgeOutlineTop = 1f;
+    private float edgeOutlineBottom = 1f;
     private static final float HOVER_DARKEN_MIX = 0.5f;
     private static final float HOVER_DARKEN_ALPHA = 0.02f;
     private static final float HOVER_REFERENCE_ALPHA = 0.175f;
     private static final float TINT_ALPHA_CEILING = 1.25f;
+    private static final float MAX_INNER_RIM = 0.99f;
+    private static final float MIN_INSET_RIM = 0.0001f;
+    private static final float SHADOW_HIDDEN_ALPHA = 0.001f;
+    private static final float MAX_CHROMA = 2f;
+    private static final float MIN_SHADOW_SCALE = 0.0001f;
+    private static final float MAX_EDGE_GLOW = 0.5f;
 
     public static GlassStyle create() {
         return new GlassStyle();
     }
 
-    public static GlassStyle lerp(final GlassStyle a, final GlassStyle b, float t) {
+    public static void restyler(final UnaryOperator<GlassStyle> value) {
+        restyler = value;
+    }
+
+    public GlassStyle restyled() {
+        return this.appearanceThemed && restyler != null ? restyler.apply(this) : this;
+    }
+
+    public static GlassStyle lerp(final GlassStyle from, final GlassStyle to, float t) {
         t = Math.max(0f, Math.min(1f, t));
+        final GlassStyle a = from.appearanceThemed && restyler != null ? restyler.apply(from) : from;
+        final GlassStyle b = to.appearanceThemed && restyler != null ? restyler.apply(to) : to;
         final GlassStyle s = new GlassStyle();
         s.scaleApplied = a.scaleApplied && b.scaleApplied;
+        s.appearanceExempt = a.appearanceExempt && b.appearanceExempt;
+        s.cornerThemed = a.appearanceThemed || b.appearanceThemed || a.cornerThemed || b.cornerThemed;
+        s.labelled = a.labelled || b.labelled;
+        s.hasEdgeProfile = a.hasEdgeProfile || b.hasEdgeProfile;
+        s.edgeGlowBand = Mth.lerp(t, a.edgeGlowBand, b.edgeGlowBand);
+        s.edgeBottomRing = Mth.lerp(t, a.edgeBottomRing, b.edgeBottomRing);
+        s.edgeBottomGlow = Mth.lerp(t, a.edgeBottomGlow, b.edgeBottomGlow);
+        s.edgeTopGlow = Mth.lerp(t, a.edgeTopGlow, b.edgeTopGlow);
+        s.edgeOutlineTop = Mth.lerp(t, a.edgeOutlineTop, b.edgeOutlineTop);
+        s.edgeOutlineBottom = Mth.lerp(t, a.edgeOutlineBottom, b.edgeOutlineBottom);
         s.tint(lerpColor(a.getTintColor(), b.getTintColor(), t), Mth.lerp(t, a.getTintAlpha(), b.getTintAlpha()));
         s.smoothing(Mth.lerp(t, a.getSmoothing(), b.getSmoothing()));
         s.blurRadius(Math.round(Mth.lerp(t, a.getBlurRadius(), b.getBlurRadius())));
         s.blurFalloff(t < 0.5f ? a.hasBlurFalloff() : b.hasBlurFalloff());
         s.layer(t < 0.5f ? a.getLayer() : b.getLayer());
+        s.appearanceLayer = t < 0.5f ? a.appearanceLayer : b.appearanceLayer;
         final float ea = a.getShadowExpand();
         final float eb = b.getShadowExpand();
         final float fa = a.getShadowFactor();
         final float fb = b.getShadowFactor();
-        final boolean modeSwap = (ea < 0f) != (eb < 0f) || (fa < 0f) != (fb < 0f);
-        final float expand = (ea < 0f) == (eb < 0f) ? Mth.lerp(t, ea, eb) : (t < 0.5f ? ea : eb);
-        final float factor = (fa < 0f) == (fb < 0f) ? Mth.lerp(t, fa, fb) : (t < 0.5f ? fa : fb);
-        s.shadow(expand, factor, Mth.lerp(t, a.getShadowOffsetX(), b.getShadowOffsetX()), Mth.lerp(t, a.getShadowOffsetY(), b.getShadowOffsetY()));
+        final boolean aHidden = a.getShadowColorAlpha() <= SHADOW_HIDDEN_ALPHA;
+        final boolean bHidden = b.getShadowColorAlpha() <= SHADOW_HIDDEN_ALPHA;
+        final boolean modeSwap = ((ea < 0f) != (eb < 0f) || (fa < 0f) != (fb < 0f)) && aHidden == bHidden;
+        final float expand;
+        final float factor;
+        final float offsetX;
+        if ((ea < 0f) != (eb < 0f) && aHidden != bHidden) {
+            expand = aHidden ? eb : ea;
+            offsetX = aHidden ? b.getShadowOffsetX() : a.getShadowOffsetX();
+        } else {
+            expand = (ea < 0f) == (eb < 0f) ? Mth.lerp(t, ea, eb) : (t < 0.5f ? ea : eb);
+            offsetX = Mth.lerp(t, a.getShadowOffsetX(), b.getShadowOffsetX());
+        }
+        if ((fa < 0f) != (fb < 0f) && aHidden != bHidden) {
+            factor = aHidden ? fb : fa;
+        } else {
+            factor = (fa < 0f) == (fb < 0f) ? Mth.lerp(t, fa, fb) : (t < 0.5f ? fa : fb);
+        }
+        s.shadow(expand, factor, offsetX, Mth.lerp(t, a.getShadowOffsetY(), b.getShadowOffsetY()));
         float shadowAlpha = Mth.lerp(t, a.getShadowColorAlpha(), b.getShadowColorAlpha());
         if (modeSwap) {
             shadowAlpha *= Math.abs(2f * t - 1f);
@@ -128,7 +188,9 @@ public final class GlassStyle {
         s.edgeDarkenColor = lerpColor(a.getEdgeDarkenColor(), b.getEdgeDarkenColor(), t);
         s.edgeDarken = Mth.lerp(t, a.getEdgeDarken(), b.getEdgeDarken());
         s.brightEdge(Mth.lerp(t, a.getBrightEdge(), b.getBrightEdge()));
-        s.rimLight(lerpColor(a.getRimLightColor(), b.getRimLightColor(), t), Mth.lerp(t, a.getRimLightIntensity(), b.getRimLightIntensity()));
+        s.hasRimLight = true;
+        s.rimLightColor = lerpColor(a.getRimLightColor(), b.getRimLightColor(), t);
+        s.rimLightIntensity = lerpRim(a.getRimLightIntensity(), b.getRimLightIntensity(), t);
         s.opacity(Mth.lerp(t, a.getOpacity(), b.getOpacity()));
         s.refractionReach(Mth.lerp(t, a.getRefractionReach(), b.getRefractionReach()));
         s.bevel(Mth.lerp(t, a.getBevelHeight(), b.getBevelHeight()));
@@ -139,7 +201,18 @@ public final class GlassStyle {
         s.softLens(t < 0.5f ? a.isSoftLens() : b.isSoftLens());
         s.textScale(Mth.lerp(t, a.getTextScale(), b.getTextScale()));
         s.textRefract(Mth.lerp(t, a.getTextRefract(), b.getTextRefract()));
-        s.toneRange(Mth.lerp(t, a.getToneFloor(), b.getToneFloor()), Mth.lerp(t, a.getToneCeiling(), b.getToneCeiling()));
+        s.holdText(t < 0.5f ? a.holdsText() : b.holdsText());
+        s.textWarp(Mth.lerp(t, a.getTextWarp(), b.getTextWarp()));
+        final int tintFrom = a.getTextTintAmount() > 0f ? a.getTextTintColor() : b.getTextTintColor();
+        final int tintTo = b.getTextTintAmount() > 0f ? b.getTextTintColor() : a.getTextTintColor();
+        s.textTint(ColorUtils.lerpColor(tintFrom, tintTo, t), Mth.lerp(t, a.getTextTintAmount(), b.getTextTintAmount()));
+        final boolean aToned = a.getToneCeiling() > a.getToneFloor();
+        final boolean bToned = b.getToneCeiling() > b.getToneFloor();
+        if (aToned || bToned) {
+            s.toneRange(Mth.lerp(t, aToned ? a.getToneFloor() : 0f, bToned ? b.getToneFloor() : 0f), Mth.lerp(t, aToned ? a.getToneCeiling() : 1f, bToned ? b.getToneCeiling() : 1f));
+        } else {
+            s.toneRange(a.getToneFloor(), a.getToneCeiling());
+        }
         s.chroma(Mth.lerp(t, a.getChroma(), b.getChroma()));
         return s;
     }
@@ -149,6 +222,8 @@ public final class GlassStyle {
     }
 
     public GlassStyle flat() {
+        this.appearanceThemed = false;
+        this.cornerThemed = false;
         return this.refractionStrength(0f)
             .refractionThickness(0f)
             .refractionFactor(1f)
@@ -171,6 +246,19 @@ public final class GlassStyle {
             .shadowColor(Theme.get().shadowColor(), 0f);
     }
 
+    private static float lerpRim(final float a, final float b, final float t) {
+        if (a >= 0f && b >= 0f) {
+            return Mth.lerp(t, a, b);
+        }
+        final boolean aRound = a < -1f;
+        final boolean bRound = b < -1f;
+        final float aStrength = a < 0f ? (aRound ? -a - 1f : -a) : 0f;
+        final float bStrength = b < 0f ? (bRound ? -b - 1f : -b) : 0f;
+        final boolean round = a >= 0f ? bRound : b >= 0f ? aRound : t < 0.5f ? aRound : bRound;
+        final float strength = Math.max(MIN_INSET_RIM, Mth.lerp(t, aStrength, bStrength));
+        return -(round ? 1f + strength : strength);
+    }
+
     public static GlassStyle inactive(final GlassStyle source) {
         if (source == null) {
             return INACTIVE.copy();
@@ -188,7 +276,7 @@ public final class GlassStyle {
         s.hasSmoothing = this.hasSmoothing; s.smoothingFactor = this.smoothingFactor;
         s.hasBlurRadius = this.hasBlurRadius; s.blurRadius = this.blurRadius;
         s.blurFalloff = this.blurFalloff;
-        s.hasLayer = this.hasLayer; s.layer = this.layer;
+        s.hasLayer = this.hasLayer; s.layer = this.layer; s.appearanceLayer = this.appearanceLayer;
         s.hasFadeKey = this.hasFadeKey; s.fadeKey = this.fadeKey;
         s.hasShadowExpand = this.hasShadowExpand; s.shadowExpand = this.shadowExpand;
         s.hasShadowFactor = this.hasShadowFactor; s.shadowFactor = this.shadowFactor;
@@ -211,6 +299,17 @@ public final class GlassStyle {
         s.hasBrightEdge = this.hasBrightEdge; s.brightEdgeStrength = this.brightEdgeStrength;
         s.hasRimLight = this.hasRimLight; s.rimLightIntensity = this.rimLightIntensity; s.rimLightColor = this.rimLightColor;
         s.scaleApplied = this.scaleApplied;
+        s.appearanceExempt = this.appearanceExempt;
+        s.appearanceThemed = this.appearanceThemed;
+        s.cornerThemed = this.cornerThemed;
+        s.labelled = this.labelled;
+        s.hasEdgeProfile = this.hasEdgeProfile;
+        s.edgeGlowBand = this.edgeGlowBand;
+        s.edgeBottomRing = this.edgeBottomRing;
+        s.edgeBottomGlow = this.edgeBottomGlow;
+        s.edgeTopGlow = this.edgeTopGlow;
+        s.edgeOutlineTop = this.edgeOutlineTop;
+        s.edgeOutlineBottom = this.edgeOutlineBottom;
         s.opacity = this.opacity;
         s.refractionReach = this.refractionReach;
         s.bevelHeight = this.bevelHeight;
@@ -221,6 +320,10 @@ public final class GlassStyle {
         s.softLens = this.softLens;
         s.textScale = this.textScale;
         s.textRefract = this.textRefract;
+        s.holdText = this.holdText;
+        s.textWarp = this.textWarp;
+        s.textTintColor = this.textTintColor;
+        s.textTintAmount = this.textTintAmount;
         s.toneFloor = this.toneFloor;
         s.toneCeiling = this.toneCeiling;
         s.chroma = this.chroma;
@@ -229,6 +332,80 @@ public final class GlassStyle {
 
     public boolean isScaleResolved() {
         return this.scaleApplied;
+    }
+
+    public GlassStyle exemptFromAppearance() {
+        this.appearanceExempt = true;
+        return this;
+    }
+
+    public boolean isAppearanceExempt() {
+        return this.appearanceExempt;
+    }
+
+    public GlassStyle edgeProfile(final float glowBandPx, final float topGlow, final float bottomRing, final float bottomGlow, final float outlineTop, final float outlineBottom) {
+        this.hasEdgeProfile = true;
+        this.edgeTopGlow = Math.max(0f, Math.min(MAX_EDGE_GLOW, topGlow));
+        this.edgeGlowBand = Math.max(0f, glowBandPx);
+        this.edgeBottomRing = Math.max(0f, bottomRing);
+        this.edgeBottomGlow = Math.max(0f, bottomGlow);
+        this.edgeOutlineTop = Math.max(0f, Math.min(9.99f, outlineTop));
+        this.edgeOutlineBottom = Math.max(0f, Math.min(9.99f, outlineBottom));
+        return this;
+    }
+
+    public boolean hasEdgeProfile() {
+        return this.hasEdgeProfile;
+    }
+
+    public float getEdgeGlowBand() {
+        return this.edgeGlowBand;
+    }
+
+    public float getEdgeBottomRing() {
+        return this.edgeBottomRing;
+    }
+
+    public float getEdgeBottomGlow() {
+        return this.edgeBottomGlow;
+    }
+
+    public float getEdgeTopGlow() {
+        return this.edgeTopGlow;
+    }
+
+    public float getEdgeOutlineTop() {
+        return this.edgeOutlineTop;
+    }
+
+    public float getEdgeOutlineBottom() {
+        return this.edgeOutlineBottom;
+    }
+
+    public float getEdgeOutlineCode() {
+        return Math.round(this.edgeOutlineTop * 100f) + 1000f * Math.round(this.edgeOutlineBottom * 100f);
+    }
+
+    public GlassStyle themed() {
+        this.appearanceThemed = true;
+        return this;
+    }
+
+    public boolean isThemed() {
+        return this.appearanceThemed;
+    }
+
+    public boolean isCornerThemed() {
+        return this.appearanceThemed || this.cornerThemed;
+    }
+
+    public GlassStyle labelled() {
+        this.labelled = true;
+        return this.blurRadius(0);
+    }
+
+    public boolean isLabelled() {
+        return this.labelled;
     }
 
     public GlassStyle nativePixels() {
@@ -473,6 +650,18 @@ public final class GlassStyle {
         return this.hasBrightEdge ? this.brightEdgeStrength : 1f;
     }
 
+    public GlassStyle innerRim(final int color, final float intensity) {
+        return this.innerRim(color, intensity, true);
+    }
+
+    public GlassStyle innerRim(final int color, final float intensity, final boolean allRound) {
+        final float strength = Math.max(0f, Math.min(MAX_INNER_RIM, intensity));
+        this.hasRimLight = true;
+        this.rimLightColor = color;
+        this.rimLightIntensity = -(allRound ? 1f + strength : strength);
+        return this;
+    }
+
     public GlassStyle rimLight(final int color, final float intensity) {
         this.hasRimLight = true;
         this.rimLightColor = color;
@@ -529,6 +718,28 @@ public final class GlassStyle {
         return this;
     }
 
+    public GlassStyle dropShadowStrength(final float scale) {
+        final float k = Math.max(0f, scale);
+        if (this.getShadowExpand() >= 0f) {
+            return this.shadowColor(this.getShadowColor(), Math.min(1f, this.getShadowColorAlpha() * k));
+        }
+        if (k <= MIN_SHADOW_SCALE) {
+            this.shadowFactor(this.getShadowFactor() < 0f ? -1f : 1f);
+            return this.shadowOffset(0f, this.getShadowOffsetY());
+        }
+        return this.shadowFactor(this.getShadowFactor() * k);
+    }
+
+    public GlassStyle withoutShadows() {
+        return this.dropShadowStrength(0f).innerShadow(0f);
+    }
+
+    public GlassStyle innerShadowStrength(final float strength, final float dropShadowScale) {
+        final float k = Math.max(0f, strength);
+        final float wanted = this.innerShadow > 0f ? this.innerShadow * k : Theme.get().innerShadow() * Math.max(0f, k - 1f);
+        return this.innerShadow(dropShadowScale > MIN_SHADOW_SCALE ? wanted / dropShadowScale : 0f);
+    }
+
     public float getInnerShadow() {
         return this.innerShadow;
     }
@@ -582,6 +793,38 @@ public final class GlassStyle {
         return this.textRefract;
     }
 
+    public GlassStyle holdText(final boolean value) {
+        this.holdText = value;
+        return this;
+    }
+
+    public boolean holdsText() {
+        return this.holdText;
+    }
+
+    public GlassStyle textWarp(final float value) {
+        this.textWarp = Math.max(0f, Math.min(1f, value));
+        return this;
+    }
+
+    public float getTextWarp() {
+        return this.textWarp;
+    }
+
+    public GlassStyle textTint(final int rgb, final float amount) {
+        this.textTintColor = rgb & 0xFFFFFF;
+        this.textTintAmount = Math.max(0f, Math.min(1f, amount));
+        return this;
+    }
+
+    public int getTextTintColor() {
+        return this.textTintColor;
+    }
+
+    public float getTextTintAmount() {
+        return this.textTintAmount;
+    }
+
     public GlassStyle toneRange(final float lo, final float hi) {
         this.toneFloor = Math.max(0f, Math.min(1f, lo));
         this.toneCeiling = Math.max(0f, Math.min(1f, hi));
@@ -597,7 +840,7 @@ public final class GlassStyle {
     }
 
     public GlassStyle chroma(final float k) {
-        this.chroma = Math.max(0f, Math.min(1f, k));
+        this.chroma = Math.max(0f, Math.min(MAX_CHROMA, k));
         return this;
     }
 
@@ -619,6 +862,15 @@ public final class GlassStyle {
 
     public int getLayer() {
         return this.hasLayer ? this.layer : LiquidGlassConstants.DEFAULT_LAYER;
+    }
+
+    public GlassStyle appearanceAs(final int layer) {
+        this.appearanceLayer = layer;
+        return this;
+    }
+
+    public int getAppearanceLayer() {
+        return this.appearanceLayer != Integer.MIN_VALUE ? this.appearanceLayer : this.getLayer();
     }
 
     public boolean hasFadeKey() {

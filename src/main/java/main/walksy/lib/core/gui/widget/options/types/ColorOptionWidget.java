@@ -1,5 +1,7 @@
 package main.walksy.lib.core.gui.widget.options.types;
 
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.value.WLColor;
@@ -17,6 +19,7 @@ import main.walksy.lib.core.gui.widget.options.control.ColorPickerBody;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob2D;
 import main.walksy.lib.core.gui.widget.options.control.ToggleControl;
+import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.font.Fonts;
@@ -33,6 +36,8 @@ import java.util.function.Consumer;
 import net.minecraft.util.Mth;
 
 public class ColorOptionWidget extends OptionRowWidget<WLColor> {
+    private final PressGate gate = new PressGate();
+    private final PressFeel feel = new PressFeel();
     private static final AtomicLong FADE_KEYS = new AtomicLong(0xC01000L);
     private static final int PICKER_TRACK_LAYER = PopoverHost.CONTENT_LAYER;
     private static final int PICKER_FILL_LAYER = PopoverHost.CONTENT_LAYER + 1;
@@ -188,14 +193,18 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         final float by0 = this.backingY - pop;
         final float bx1 = this.backingX + this.backingW + pop;
         final float by1 = this.backingY + this.backingH + pop;
-        graphics.glass()
-            .dimensions(bx0, by0, bx1 - bx0, by1 - by0)
-            .cornerRadius((this.backingH + pop * 2f) / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, bx0, by0, bx1 - bx0, by1 - by0, this.uiScale);
+        final float inset = 1f / Math.max(1f, DevicePixels.perLogicalY());
+        final float backingW = Math.max(1f, this.feel.w() - inset * 2f);
+        final float backingH = Math.max(1f, this.feel.h() - inset * 2f);
+        this.feel.glass(graphics, (this.backingH + pop * 2f) / 2f)
+            .dimensions(this.feel.x() + inset, this.feel.y() + inset, backingW, backingH)
+            .cornerRadius(Math.min(backingW, backingH) / 2f)
             .style(this.swatchBackingStyle.scaled(this.uiScale).opacity(opacity))
             .extract();
         this.patternReveal = MathUtils.approach(this.patternReveal, 1f, PATTERN_SPEED, dt);
         final int rgb = ColorUtils.lerpColor(Theme.get().trackFillSolid() | 0xFF000000, color.getRGB() | 0xFF000000, saturation);
-        this.extractCheckerboardCapsule(graphics, bx0, by0, bx1, by1, opacity, rgb, color.getAlpha() / 255f, this.patternReveal);
+        this.feel.content(graphics, () -> this.extractCheckerboardCapsule(graphics, bx0, by0, bx1, by1, opacity, rgb, color.getAlpha() / 255f, this.patternReveal));
     }
 
     private void extractCheckerboardCapsule(final WLGraphics2D graphics, final float x0, final float y0, final float x1, final float y1, final float alpha, final int targetRgb, final float colorAlpha, final float pattern) {
@@ -269,10 +278,16 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         if (!this.isOverSwatch(event.x(), event.y())) {
             return false;
         }
-        this.pickerActive = true;
-        final LiquidRect anchor = new LiquidRect(this.backingX, this.backingY, this.backingW, this.backingH, this.backingH / 2f);
-        this.ctx.onOpenPopover().accept(anchor, new PickerPopover());
-        return true;
+        return this.gate.arm(this::isOverSwatch, () -> {
+            this.pickerActive = true;
+            final LiquidRect anchor = new LiquidRect(this.backingX, this.backingY, this.backingW, this.backingH, this.backingH / 2f);
+            this.ctx.onOpenPopover().accept(anchor, new PickerPopover());
+        });
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 
     private final class PickerPopover implements PopoverHost.PopoverContent {
@@ -723,6 +738,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
 
         @Override
         public boolean mouseReleased(final MouseButtonEvent event) {
+            ColorOptionWidget.this.colorPickerBody.release(event.x(), event.y());
             if (this.drag == Drag.CHROMA) {
                 final boolean value = ColorOptionWidget.this.option.getValue().isRainbow();
                 if (this.chromaDragStarted) {

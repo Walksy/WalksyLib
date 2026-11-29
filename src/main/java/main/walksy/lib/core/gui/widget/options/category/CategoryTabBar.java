@@ -9,8 +9,8 @@ import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.modal.PopoverHost;
-import main.walksy.lib.core.gui.widget.WLButton;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
+import main.walksy.lib.core.gui.widget.SearchBar;
 import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.render.Cursors;
 import main.walksy.lib.core.render.WLGraphics2D;
@@ -26,8 +26,9 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class CategoryTabBar extends WLWidget {
-    static final float SMALL_SURFACE_INNER_SHADOW = 3f;
+    static final float SMALL_SURFACE_INNER_SHADOW = 1f;
     public static final int BAR_LAYER = 19;
+    public static final int HEIGHT = 26;
     private static final int HIGHLIGHT_LAYER = 20;
     private static final float TEXT_SIZE = Type.SUBHEADLINE.size();
     private static final float SEGMENT_PADDING_X = 14f;
@@ -45,34 +46,44 @@ public class CategoryTabBar extends WLWidget {
     private static final float MOULD_BULGE = 0f;
     private static final float MOULD_SMOOTHING = 0.006f;
 
-    private static final float FOLLOW_STIFFNESS = 170f;
-    private static final float FOLLOW_DAMPING = 26.1f;
+    private static final float FOLLOW_STIFFNESS = 260f;
+    private static final float FOLLOW_DAMPING = 32.2f;
     private static final float EDGE_OVERFLOW_ALLOWANCE = 4f;
     private static final float VELOCITY_SAMPLE_WINDOW = 0.03f;
-    private static final float VELOCITY_SMOOTH_SPEED = 7f;
-    private static final float STRETCH_STIFFNESS = 150f;
-    private static final float STRETCH_DAMPING = 9f;
-    private static final float STRETCH_PER_VELOCITY = 0.035f;
-    private static final float MAX_STRETCH = 9f;
+    private static final float VELOCITY_SMOOTH_SPEED = 14f;
+    private static final float STRETCH_STIFFNESS = 90f;
+    private static final float STRETCH_DAMPING = 19f;
+    private static final float STRETCH_DEAD_SPEED = 80f;
+    private static final float STRETCH_REF_SPEED = 900f;
+    private static final float MAX_STRETCH = 4f;
     private static final float STRETCH_OVERSHOOT_CAP = MAX_STRETCH * 1.5f;
-    private static final float MIN_HEIGHT_SCALE = 0.8f;
+    private static final float MIN_HEIGHT_SCALE = 0.85f;
+    private static final float EDGE_STRETCH_MAX = 10f;
+    private static final float EDGE_STRETCH_REACH = 40f;
+    private static final float EDGE_STRETCH_SPEED = 18f;
+    private static final float DRAG_SHRINK = 0.35f;
+    private static final float DRAG_SHRINK_SPEED = 5f;
+    private static final float SIZE_RISE_SPEED = 16f;
+    private static final float BLOB_HEIGHT_SCALE = 0.9f;
 
-    private static final float BAR_LENS_REACH = 0.225f;
 
-    private static final float BLOB_TEXT_SCALE = 0.85f;
-    private static final float TEXT_SCALE_DEAD_ZONE = 0.01f;
+    private static final float BLOB_BEVEL = 5.6f;
+    private static final float BLOB_TEXT_WARP = 0.5f;
+    private static final float BLOB_LENS_BAND = 9f;
+    private static final float BLOB_LENS_FACTOR = 2.1f;
+    private static final float BLOB_LENS_SHIFT = 2f;
 
-    private static final float TEXT_SIZE_DECAY_SPEED = 12f;
 
     private static final float CAP_HEIGHT_RATIO = 0.59043f;
-    private static final float EDGE_BOUNCE_KICK_PER_VELOCITY = 0.25f;
+    private static final float EDGE_BOUNCE_KICK_PER_VELOCITY = 0f;
     private static final float EDGE_BOUNCE_MIN_SPEED = 250f;
     private static final float STOP_VELOCITY_THRESHOLD = 550f;
     private static final float STOP_DECEL_RATIO = 0.2f;
-    private static final float STOP_BOUNCE_KICK = 0.025f;
+    private static final float STOP_BOUNCE_KICK = 0f;
     private final List<Category> categories;
     private final Consumer<Category> onSelect;
     private final Supplier<Category> selectedSupplier;
+    private boolean solidAccent;
     private final float uiScale;
     private final GlassStyle barStyle;
     private final GlassStyle mouldStyle;
@@ -98,8 +109,10 @@ public class CategoryTabBar extends WLWidget {
     private float sizeAmount;
     private float smoothedBaseW;
     private float barHoverAnim;
-    private float textSizeAmount;
     private int prevSelected = Integer.MIN_VALUE;
+    private int fixedWidth = -1;
+    private float dragShrink;
+    private float edgeStretch;
 
     private final PopoverHost activePopover;
 
@@ -139,6 +152,16 @@ public class CategoryTabBar extends WLWidget {
         }
 }
 
+    public static GlassStyle barStyle() {
+        return LiquidKnob.bevelKnobStyle(BAR_LAYER)
+            .refractionReach(SearchBar.DEEP_LENS_REACH)
+            .lensFold(SearchBar.DEEP_LENS_FOLD)
+            .refractionDispersion(0f)
+            .softLens(true)
+            .bakesText(false)
+            .labelled();
+    }
+
     public CategoryTabBar(final List<Category> categories, final Consumer<Category> onSelect, final Supplier<Category> selectedSupplier, final PopoverHost activePopover, final int x, final int y, final int height) {
         super(x, y, 1, height);
         this.categories = categories;
@@ -146,11 +169,7 @@ public class CategoryTabBar extends WLWidget {
         this.selectedSupplier = selectedSupplier;
         this.activePopover = activePopover;
         this.uiScale = WLScreen.uiScaleFactor();
-        this.barStyle = LiquidKnob.bevelKnobStyle(BAR_LAYER)
-            .refractionReach(BAR_LENS_REACH)
-            .refractionDispersion(0f)
-            .softLens(true)
-            .bakesText(false);
+        this.barStyle = barStyle();
         this.mouldStyle = this.barStyle.copy().smoothing(MOULD_SMOOTHING);
         this.restStyle = new GlassStyle()
             .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
@@ -163,7 +182,7 @@ public class CategoryTabBar extends WLWidget {
             .bevel(0f)
             .lensFold(0f)
             .layer(HIGHLIGHT_LAYER)
-            .tint(Theme.get().pillTint(), Theme.get().pillTintAlpha())
+            .tint(Theme.get().fillColor(), Theme.get().fillSecondary())
             .opacity(1f)
             .refractionStrength(0f)
             .fresnelRange(0f)
@@ -177,31 +196,51 @@ public class CategoryTabBar extends WLWidget {
             .rimLight(Theme.get().rimLightColor(), 0f)
             .innerShadow(0f)
             .outline(BLOB_OUTLINE_WIDTH(), Theme.get().shadowColor(), 0f);
-        this.hoverStyle = WLButton.defaultStyle()
-            .layer(HIGHLIGHT_LAYER)
-            .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
-            .opacity(1f)
-            .tint(Theme.get().controlTint(), 0f)
-            .bevel(5.6f)
+        this.hoverStyle = SearchBar.barStyle(HIGHLIGHT_LAYER)
+            .bevel(BLOB_BEVEL)
             .refractionStrength(1f)
-            .refractionThickness(9f)
-            .refractionFactor(2.1f)
+            .refractionThickness(BLOB_LENS_BAND)
+            .refractionFactor(BLOB_LENS_FACTOR)
             .refractionDispersion(0f)
-            .fresnelFactor(0f)
-            .fresnelHardness(26f)
-            .fresnelRange(0f)
-            .glareRange(0f)
-            .glareHardness(0f)
-            .brightEdge(LiquidGlassConstants.CHROME_BRIGHT_EDGE)
-            .rimLight(Theme.get().rimLightColor(), 0f)
-            .edgeDarken(Theme.get().edgeDarkenColor(), 0.40f)
-            .innerShadow(Theme.get().innerShadow() * SMALL_SURFACE_INNER_SHADOW)
             .refractionReach(0f)
-            .refractionShift(2f)
-            .textScale(BLOB_TEXT_SCALE)
-            .outlineWithShadow(BLOB_OUTLINE_WIDTH(), Theme.get().shadowColor(), Theme.get().outlineAlpha(), Theme.get().shadowAlpha() * 0.6f * Theme.get().shadowFactor(), Theme.get().shadowExpand(), Theme.get().shadowOffsetY());
+            .refractionShift(BLOB_LENS_SHIFT);
         this.segmentX = new float[categories.size()];
         this.segmentW = new float[categories.size()];
+        this.layoutSegments();
+    }
+
+    public CategoryTabBar fixedWidth(final int width) {
+        this.fixedWidth = width;
+        this.layoutSegments();
+        return this;
+    }
+
+    public CategoryTabBar layers(final int barLayer) {
+        this.barStyle.layer(barLayer).appearanceAs(BAR_LAYER);
+        this.mouldStyle.layer(barLayer).appearanceAs(BAR_LAYER);
+        this.restStyle.layer(barLayer + 1).appearanceAs(HIGHLIGHT_LAYER);
+        this.hoverStyle.layer(barLayer + 1).appearanceAs(HIGHLIGHT_LAYER);
+        return this;
+    }
+
+    public CategoryTabBar solidAccent(final boolean value) {
+        this.solidAccent = value;
+        return this;
+    }
+
+    public void extractInlineLabels(final WLGraphics2D graphics) {
+        final float alpha = Math.max(0f, Math.min(1f, this.getAlpha()));
+        if (alpha > 0.001f) {
+            this.extractLabels(graphics, alpha);
+        }
+    }
+
+    public void place(final int x, final int y) {
+        if (this.getX() == x && this.getY() == y) {
+            return;
+        }
+        this.setX(x);
+        this.setY(y);
         this.layoutSegments();
     }
 
@@ -220,6 +259,16 @@ public class CategoryTabBar extends WLWidget {
     }
 
     private void layoutSegments() {
+        if (this.fixedWidth > 0 && !this.categories.isEmpty()) {
+            final float pad = OUTER_PADDING_X * this.uiScale;
+            final float segW = (this.fixedWidth - pad * 2f) / this.categories.size();
+            for (int i = 0; i < this.categories.size(); i++) {
+                this.segmentX[i] = this.getX() + pad + segW * i;
+                this.segmentW[i] = segW;
+            }
+            this.setWidth(this.fixedWidth);
+            return;
+        }
         final float size = TEXT_SIZE * this.uiScale;
         float cursor = this.getX() + OUTER_PADDING_X * this.uiScale;
         for (int i = 0; i < this.categories.size(); i++) {
@@ -321,14 +370,13 @@ public class CategoryTabBar extends WLWidget {
             final float glowSpeed = glassTarget > this.clickGlow ? CLICK_GLOW_RISE_SPEED : CLICK_GLOW_DECAY_SPEED;
             this.clickGlow = MathUtils.approach(this.clickGlow, glassTarget, glowSpeed, dt);
             this.materialAmount = this.clickGlow;
-            this.textSizeAmount = this.pressed ? this.materialAmount : MathUtils.approach(this.textSizeAmount, 0f, TEXT_SIZE_DECAY_SPEED, dt);
             this.pressHoldTime = this.pressed ? this.pressHoldTime + dt : 0f;
             if (this.pressed) {
                 final float holdT = Math.min(1f, this.pressHoldTime / HOLD_GROW_TIME);
                 this.earnedSize = TAP_SIZE_AMOUNT + (1f - TAP_SIZE_AMOUNT) * holdT;
             }
             final float sizeTarget = this.pressed || this.completing ? this.earnedSize : 0f;
-            final float sizeSpeed = sizeTarget > this.sizeAmount ? CLICK_GLOW_RISE_SPEED : CLICK_GLOW_DECAY_SPEED;
+            final float sizeSpeed = sizeTarget > this.sizeAmount ? SIZE_RISE_SPEED : CLICK_GLOW_DECAY_SPEED;
             this.sizeAmount = MathUtils.approach(this.sizeAmount, sizeTarget, sizeSpeed, dt);
             if (this.completing && !this.pressed && this.clickGlow >= COMPLETE_THRESHOLD && this.sizeAmount >= this.earnedSize * COMPLETE_THRESHOLD) {
                 this.completing = false;
@@ -337,7 +385,9 @@ public class CategoryTabBar extends WLWidget {
             if (stopKick > 0f) {
                 this.stretchSpring.velocity += stopKick;
             }
-            final float targetStretch = Math.min(MAX_STRETCH * this.uiScale, Math.abs(this.followerX.velocity) * STRETCH_PER_VELOCITY);
+            final float speed = this.pressed ? Math.abs(this.velocitySmoothed) : Math.abs(this.followerX.velocity);
+            final float fast = Math.max(0f, speed - STRETCH_DEAD_SPEED * this.uiScale) / (STRETCH_REF_SPEED * this.uiScale);
+            final float targetStretch = MAX_STRETCH * this.uiScale * (fast / (1f + fast));
             this.stretchSpring.step(targetStretch, STRETCH_STIFFNESS, STRETCH_DAMPING, dt);
             if (!Float.isFinite(this.stretchSpring.value)) {
                 this.stretchSpring.value = 0f;
@@ -345,11 +395,20 @@ public class CategoryTabBar extends WLWidget {
             } else {
                 this.stretchSpring.value = Math.min(this.stretchSpring.value, STRETCH_OVERSHOOT_CAP * this.uiScale);
             }
-            final float inset = (HIGHLIGHT_INSET + (GLASS_INSET - HIGHLIGHT_INSET) * this.sizeAmount) * this.uiScale;
+            final float shrinkTarget = this.pressed ? fast / (1f + fast) : 0f;
+            this.dragShrink = MathUtils.approach(this.dragShrink, shrinkTarget, DRAG_SHRINK_SPEED, dt);
+            final float shownSize = this.sizeAmount * (1f - DRAG_SHRINK * this.dragShrink);
+            final float inset = (HIGHLIGHT_INSET + (GLASS_INSET - HIGHLIGHT_INSET) * shownSize) * this.uiScale;
             final float baseW = this.smoothedBaseW - inset * 2f;
-            final float baseH = this.getHeight() - inset * 2f;
+            final float baseH = (this.getHeight() - inset * 2f) * BLOB_HEIGHT_SCALE;
             final float stretch = Math.max(0f, this.stretchSpring.value);
-            final float w = baseW + stretch;
+            final float pastLeft = this.pressed ? Math.max(0f, this.getX() - mouseX) : 0f;
+            final float pastRight = this.pressed ? Math.max(0f, mouseX - (this.getX() + this.getWidth())) : 0f;
+            final float past = pastRight > 0f ? pastRight : -pastLeft;
+            final float pull = Math.abs(past) / (EDGE_STRETCH_REACH * this.uiScale);
+            final float edgeTarget = Math.signum(past) * EDGE_STRETCH_MAX * this.uiScale * (pull / (1f + pull));
+            this.edgeStretch = MathUtils.approach(this.edgeStretch, edgeTarget, EDGE_STRETCH_SPEED, dt);
+            final float w = baseW + stretch + Math.abs(this.edgeStretch);
             final float heightScale = Math.max(MIN_HEIGHT_SCALE, baseW / w);
             final float h = baseH * heightScale;
             final float cx = this.followerX.value;
@@ -357,8 +416,8 @@ public class CategoryTabBar extends WLWidget {
             float x0 = cx - w / 2f;
             final float y0 = cy - h / 2f;
             final float overflow = EDGE_OVERFLOW_ALLOWANCE * this.uiScale;
-            final float barLeft = this.getX() - overflow;
-            final float barRight = this.getX() + this.getWidth() + overflow;
+            final float barLeft = this.getX() - overflow - Math.max(0f, -this.edgeStretch);
+            final float barRight = this.getX() + this.getWidth() + overflow + Math.max(0f, this.edgeStretch);
             final float edgeOverflowAmt = Math.max(0f, barLeft - x0) + Math.max(0f, x0 - (barRight - w));
             if (edgeOverflowAmt > 0.01f && this.prevEdgeOverflow <= 0.01f) {
                 final float excessSpeed = Math.abs(this.velocitySmoothed) - EDGE_BOUNCE_MIN_SPEED * this.uiScale;
@@ -377,9 +436,10 @@ public class CategoryTabBar extends WLWidget {
             blended.refractionStrength(this.hoverStyle.getRefStrength() * lensEase);
             blended.refractionFactor(1f + (this.hoverStyle.getRefFactor() - 1f) * lensEase);
             blended.refractionDispersion(this.hoverStyle.getRefDispersion() * lensEase);
-            final float textEase = this.textSizeAmount <= TEXT_SCALE_DEAD_ZONE ? 0f : this.textSizeAmount;
             blended.textRefract(this.pressed ? 1f : 0f);
-            blended.textScale(1f + (this.hoverStyle.getTextScale() - 1f) * textEase);
+            blended.holdText(true);
+            blended.textWarp(BLOB_TEXT_WARP * lensEase);
+            blended.textTint(Theme.get().accentRgb(), 1f);
             blended = blended.scaled(this.uiScale).opacity(blended.getOpacity() * alpha);
             blended.refractionThickness(this.hoverStyle.getRefThickness() * this.uiScale * lensEase);
             blended.bevel(this.hoverStyle.getBevelHeight() * this.uiScale * reachEase);
@@ -412,11 +472,13 @@ public class CategoryTabBar extends WLWidget {
         final float capHeight = size * CAP_HEIGHT_RATIO;
         final float centerY = this.getY() + this.getHeight() / 2f;
         final float top = Fonts.SFPRO_DISPLAY_MEDIUM.topForBaseline(centerY + capHeight * 0.5f, size);
+        final int selected = this.solidAccent ? this.selectedIndex() : -1;
         for (int i = 0; i < this.categories.size(); i++) {
             final String name = this.categories.get(i).name();
             final float textWidth = Fonts.SFPRO_DISPLAY_MEDIUM.width(name, size);
             final float textX = this.segmentX[i] + (this.segmentW[i] - textWidth) / 2f;
-            Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, name, textX, top, size, ColorUtils.withAlpha(LABEL_COLOR(), alpha));
+            final int color = i == selected ? Theme.get().accent() : LABEL_COLOR();
+            Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, name, textX, top, size, ColorUtils.withAlpha(color, alpha));
         }
     }
 
@@ -424,12 +486,6 @@ public class CategoryTabBar extends WLWidget {
     public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.isMouseOver(event.x(), event.y())) {
             return false;
-        }
-        if (UiStyle.minecraft()) {
-            if (this.onSelect != null) {
-                this.onSelect.accept(this.categories.get(this.nearestSegmentIndex(event.x())));
-            }
-            return true;
         }
         this.pressed = true;
         return true;
@@ -446,6 +502,9 @@ public class CategoryTabBar extends WLWidget {
             return false;
         }
         this.pressed = false;
+        if (!this.isMouseOver(event.x(), event.y())) {
+            return true;
+        }
         final int landed = this.nearestSegmentIndex(event.x());
         if (this.onSelect != null) {
             this.onSelect.accept(this.categories.get(landed));

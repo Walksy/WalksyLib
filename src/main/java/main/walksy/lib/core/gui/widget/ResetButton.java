@@ -1,4 +1,5 @@
 package main.walksy.lib.core.gui.widget;
+import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.gui.style.UiStyle;
@@ -8,7 +9,6 @@ import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
-import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.render.ContentStretch;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.Fonts;
@@ -72,7 +72,9 @@ public class ResetButton extends WLWidget {
     }
 
     public static GlassStyle knobStyle(final int glassLayer) {
-        return LiquidKnob.bevelKnobStyle(glassLayer).smoothing(0f);
+        return LiquidKnob.bevelKnobStyle(glassLayer).smoothing(0f)
+            .innerShadow(Theme.get().innerShadow())
+            .labelled();
     }
 
     public static void lift(final boolean popover, final Runnable body) {
@@ -81,6 +83,9 @@ public class ResetButton extends WLWidget {
 
     public static void lift(final boolean popover, final int boundaryLayer, final Runnable body) {
         final boolean lift = popover ? !WLRenderSystem.contentStratum().isPopoverActive() : !WLRenderSystem.contentStratum().isActive();
+        if (popover && !lift) {
+            WLRenderSystem.contentStratum().raisePopoverBoundary(boundaryLayer);
+        }
         final TextQueueMark mark = lift ? WLRenderSystem.textMark() : null;
         if (lift && popover) {
             WLRenderSystem.contentStratum().beginPopover(boundaryLayer);
@@ -169,7 +174,7 @@ public class ResetButton extends WLWidget {
         if (hovered && !this.label.isEmpty()) {
             Fonts.SFPRO_DISPLAY.warmStretched(this.textSize);
         }
-        lift(this.popoverContent, () -> {
+        lift(this.popoverContent, this.popoverContent ? this.style.getLayer() : PopoverHost.PANEL_LAYER, () -> {
             if (this.iconItem != null) {
                 this.extractIcon(graphics, alpha);
             }

@@ -1,4 +1,5 @@
 package main.walksy.lib.core.gui.widget.options.types;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.render.TextQueueMark;
@@ -555,6 +556,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
 }
 
     private final class EntryPickerPopover implements PopoverHost.PopoverContent {
+        private final PressGate gate = new PressGate();
         private static final float PAD = 14f;
         private static final float SEARCH_H = OptionWidgetFactory.ROW_HEIGHT_BASE * TextFieldControl.ROW_HEIGHT_RATIO;
         private static final float ROW_H = 20f;
@@ -898,8 +900,8 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             if (index < 0 || index >= this.filtered.size()) {
                 return true;
             }
-            StringListOptionWidget.this.toggleValue(this.filtered.get(index));
-            return true;
+            final String value = this.filtered.get(index);
+            return this.gate.arm((px, py) -> px >= x0 && px < x1 && py >= top && py < bottom && (int) Math.floor((py - top + this.scrollY) / (ROW_H * s)) == index, () -> StringListOptionWidget.this.toggleValue(value));
         }
 
         @Override
@@ -919,7 +921,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
         public boolean mouseReleased(final MouseButtonEvent event) {
             final boolean was = this.draggingThumb;
             this.draggingThumb = false;
-            return was;
+            return this.gate.release(event.x(), event.y()) || was;
         }
 
         @Override

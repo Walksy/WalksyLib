@@ -11,11 +11,13 @@ import main.walksy.lib.core.render.font.msdf.MsdfFont;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.MathUtils;
 
 final class CategoryListView {
+    private final PressGate gate = new PressGate();
     static final float ROW_HEIGHT = 22f;
     static final float TEXT_INSET = 10f;
     static final float PADDING_Y = 5f;
@@ -199,18 +201,38 @@ final class CategoryListView {
     }
 
     boolean click(final double mouseY, final float y, final float h, final float scrollY) {
-        final int row = (int) ((mouseY + scrollY - (y + PADDING_Y * this.uiScale)) / this.rowHeight());
+        return this.click(mouseY, y, h, scrollY, (px, py) -> true, null);
+    }
+
+    boolean click(final double mouseY, final float y, final float h, final float scrollY, final PressGate.Target bounds, final Runnable afterSelect) {
+        final int row = this.rowAt(mouseY, y, h, scrollY);
+        if (row < 0) {
+            return false;
+        }
+        return this.gate.arm((px, py) -> bounds.contains(px, py) && this.rowAt(py, y, h, scrollY) == row, () -> {
+            if (this.onSelect != null && row < this.categories.size()) {
+                this.onSelect.accept(this.categories.get(row));
+            }
+            if (afterSelect != null) {
+                afterSelect.run();
+            }
+        });
+    }
+
+    boolean release(final double mouseX, final double mouseY) {
+        return this.gate.release(mouseX, mouseY);
+    }
+
+    private int rowAt(final double mouseY, final float y, final float h, final float scrollY) {
+        final int row = (int) Math.floor((mouseY + scrollY - (y + PADDING_Y * this.uiScale)) / this.rowHeight());
         final int fits = (int) Math.floor((h - PADDING_Y * this.uiScale * 2f) / this.rowHeight());
         final int shown = this.scrollable ? this.categories.size() : fits < this.categories.size() ? Math.max(0, fits - 1) : this.categories.size();
         if (row < 0 || row >= shown) {
-            return false;
+            return -1;
         }
         if (this.scrollable && (mouseY < y || mouseY >= y + h)) {
-            return false;
+            return -1;
         }
-        if (this.onSelect != null) {
-            this.onSelect.accept(this.categories.get(row));
-        }
-        return true;
+        return row;
     }
 }

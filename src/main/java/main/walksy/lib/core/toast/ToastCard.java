@@ -1,16 +1,12 @@
 package main.walksy.lib.core.toast;
 
+import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.core.WalksyLib;
-import main.walksy.lib.core.config.internal.AppearanceConfig;
-import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.style.UiStyle;
-import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.msdf.MsdfFont;
-import main.walksy.lib.core.render.glass.api.GlassStyle;
-import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.utils.ColorUtils;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -24,7 +20,6 @@ final class ToastCard {
     private static final float PAD_Y = 7f;
     private static final float ICON_SIZE = 22f;
     private static final float ICON_GAP = 10f;
-    private static final float CORNER_RADIUS = 16f;
     private static final float MIN_WIDTH = 148f;
     private static final float MAX_WIDTH = 236f;
     private static final float TITLE_LINE = 14f;
@@ -42,10 +37,6 @@ final class ToastCard {
 
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final float MESSAGE_LABEL_ALPHA = 0.72f;
-    private static final float CARD_TINT_ALPHA = 0.20f;
-    private static final int CARD_BLUR = 2;
-    private static final float CARD_LENS_THICKNESS = 6f;
-    private static final float CARD_LENS_REACH = 0.34f;
 
     private static final float ENTER_OMEGA = 13f;
     private static final float ENTER_ZETA = 0.72f;
@@ -221,10 +212,11 @@ final class ToastCard {
         if (minecraft) {
             extractMinecraftFrame(graphics, x, y, w, h, scale, alpha);
         } else {
+            final LiquidGlass glass = WalksyLib.getInstance().getAppearancePage().toastGlass();
             graphics.glass()
                 .dimensions(x, y, w, h)
-                .cornerRadius(Math.min(CORNER_RADIUS * scale, 0.5f * Math.min(w, h)))
-                .style(cardStyle(scale).fadeKey(this.fadeKey).opacity(alpha))
+                .cornerRadius(glass.cornerRadius(scale, w, h))
+                .style(glass.toastStyle(WLToastManager.PANEL_LAYER, scale).fadeKey(this.fadeKey).opacity(alpha))
                 .extract();
         }
         final float content = smoothstep((reveal - CONTENT_START) / (CONTENT_END - CONTENT_START));
@@ -371,19 +363,6 @@ final class ToastCard {
     private static void extractLine(final WLGraphics2D graphics, final MsdfFont font, final String text, final float x, final float lineTop, final float lineHeight, final float size, final int color) {
         final float baseline = lineTop + lineHeight / 2f + size * CAP_HEIGHT_RATIO * 0.5f;
         font.extract(graphics, text, x, font.topForBaseline(baseline, size), size, color);
-    }
-
-    private static GlassStyle cardStyle(final float scale) {
-        final AppearanceConfig appearance = WalksyLib.getInstance().getAppearancePage();
-        return LiquidKnob.bevelKnobStyle(WLToastManager.PANEL_LAYER)
-            .blurRadius(CARD_BLUR)
-            .tint(appearance.toastTint(), CARD_TINT_ALPHA * appearance.toastOpacityScale())
-            .refractionThickness(CARD_LENS_THICKNESS)
-            .refractionReach(CARD_LENS_REACH)
-            .refractionDispersion(0f)
-            .toneRange(LiquidGlassConstants.OVER_WORLD_TONE_FLOOR, LiquidGlassConstants.OVER_WORLD_TONE_CEILING)
-            .chroma(Theme.get().chroma())
-            .scaled(scale);
     }
 
     private static final class Spring {

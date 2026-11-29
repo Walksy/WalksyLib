@@ -14,6 +14,10 @@ public record LiquidRect(float x, float y, float w, float h, float cornerRadius)
         return Math.min(this.cornerRadius, 0.5f * Math.min(this.w, this.h));
     }
 
+    public LiquidRect offset(final float dx, final float dy) {
+        return new LiquidRect(this.x + dx, this.y + dy, this.w, this.h, this.cornerRadius);
+    }
+
     public static LiquidRect of(final int x, final int y, final int w, final int h, final float cornerRadius) {
         return new LiquidRect(x, y, w, h, cornerRadius);
     }

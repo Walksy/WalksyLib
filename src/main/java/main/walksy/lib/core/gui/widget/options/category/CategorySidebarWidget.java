@@ -157,6 +157,11 @@ public class CategorySidebarWidget extends WLWidget {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.active || presence < 0.999f || !this.isMouseOver(event.x(), event.y())) {
             return false;
         }
-        return this.list.click(event.y(), this.getY(), this.getHeight(), this.scrollY);
+        return this.list.click(event.y(), this.getY(), this.getHeight(), this.scrollY, this::isMouseOver, null);
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.list.release(event.x(), event.y());
     }
 }

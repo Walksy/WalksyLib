@@ -163,17 +163,8 @@ public final class MsdfFont {
             return;
         }
         if (bitmap != null) {
-            if (Theme.get().isDark()) {
-                final float offset = PixelFont.shadowOffset(size);
-                BitmapTextRenderQueue.enqueueShadowed(graphics, bitmap.atlas(), bitmap.layoutScale(), text, pose, x, y, color, offset, offset, PixelFont.shadowColor(color), scissor);
-            } else {
-                BitmapTextRenderQueue.enqueue(graphics, bitmap.atlas(), bitmap.layoutScale(), text, pose, x, y, color, scissor);
-            }
+            BitmapTextRenderQueue.enqueue(graphics, bitmap.atlas(), bitmap.layoutScale(), text, pose, x, y, color, scissor);
             return;
-        }
-        if (Theme.get().isDark()) {
-            final float offset = PixelFont.shadowOffset(size);
-            MsdfRenderQueue.enqueue(this, text, pose, x + offset, y + offset, size, PixelFont.shadowColor(color), scissor);
         }
         MsdfRenderQueue.enqueue(this, text, pose, x, y, size, color, scissor);
     }
@@ -281,24 +272,7 @@ public final class MsdfFont {
     }
 
     private boolean extractPixel(final WLGraphics2D graphics, final String raw, final float x, final float y, final float size, final int color) {
-        final BitmapFontAtlas atlas = PixelFont.atlas();
-        if (atlas == null) {
-            return false;
-        }
-        if (WalksyLibConstants.DEV_BUILD && UiProfiler.isBypassed(UiProfiler.Bypass.TEXT)) {
-            return true;
-        }
-        final String text = PixelFont.normalize(raw);
-        final Matrix3x2f pose = new Matrix3x2f(graphics.pose());
-        final WLRect scissor = graphics.scissor();
-        final float layoutScale = PixelFont.layoutScale(size);
-        if (Theme.get().isDark()) {
-            final float shadow = PixelFont.unit(size);
-            BitmapTextRenderQueue.enqueueShadowed(graphics, atlas, layoutScale, text, pose, x, y, color, shadow, shadow, PixelFont.shadowColor(color), scissor);
-            return true;
-        }
-        BitmapTextRenderQueue.enqueue(graphics, atlas, layoutScale, text, pose, x, y, color, scissor);
-        return true;
+        return MinecraftFont.draw(graphics, raw, x, y, size, color, Theme.get().isDark());
     }
 
     public float width(final String text, final float size) {

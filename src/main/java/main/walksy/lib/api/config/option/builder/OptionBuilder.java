@@ -7,9 +7,11 @@ import main.walksy.lib.api.config.option.OptionDescription;
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.api.config.option.Warning;
 import main.walksy.lib.api.config.value.ListEntries;
+import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.api.hud.HudElement;
 import main.walksy.lib.api.hud.HudElements;
 import main.walksy.lib.core.hud.HudSpace;
+import main.walksy.lib.core.render.glass.api.GlassStyle;
 
 import java.util.List;
 import java.util.Map;
@@ -118,6 +120,26 @@ public abstract class OptionBuilder<T, SELF extends OptionBuilder<T, SELF>> {
 
     public float cropAspect() {
         return 0f;
+    }
+
+    public boolean glassCornersEditable() {
+        return true;
+    }
+
+    public boolean glassBlurEditable() {
+        return true;
+    }
+
+    public float glassPreviewWidth() {
+        return 0f;
+    }
+
+    public float glassPreviewHeight() {
+        return 0f;
+    }
+
+    public Function<LiquidGlass, GlassStyle> glassPreview() {
+        return null;
     }
 
     public ListEntries listEntries() {

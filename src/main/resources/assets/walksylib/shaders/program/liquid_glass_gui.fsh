@@ -70,7 +70,7 @@ layout(std140) uniform CustomUniforms {
 };
 
 #define MAX_WIDGETS 64
-#define WL_WIDGETINFO_ARRAYS LayerRanges[24]; vec4 Rects[MAX_WIDGETS]; vec4 Rads[MAX_WIDGETS]; vec4 Tints[MAX_WIDGETS]; vec4 Optics0[MAX_WIDGETS]; vec4 Optics1[MAX_WIDGETS]; vec4 Optics2[MAX_WIDGETS]; vec4 Smoothings[MAX_WIDGETS]; vec4 ScissorRects[MAX_WIDGETS]; vec4 Shadow0[MAX_WIDGETS]; vec4 ShadowColor[MAX_WIDGETS]; vec4 Extra0[MAX_WIDGETS]; vec4 Extra1[MAX_WIDGETS]; vec4 Extra2[MAX_WIDGETS]; vec4 Extra3[MAX_WIDGETS]; vec4 Extra4[MAX_WIDGETS]; vec4 Extra5[MAX_WIDGETS]; }; struct WidgetInfoVulkanModSize { vec4 arrays
+#define WL_WIDGETINFO_ARRAYS LayerRanges[24]; vec4 Rects[MAX_WIDGETS]; vec4 Rads[MAX_WIDGETS]; vec4 Tints[MAX_WIDGETS]; vec4 Optics0[MAX_WIDGETS]; vec4 Optics1[MAX_WIDGETS]; vec4 Optics2[MAX_WIDGETS]; vec4 Smoothings[MAX_WIDGETS]; vec4 ScissorRects[MAX_WIDGETS]; vec4 Shadow0[MAX_WIDGETS]; vec4 ShadowColor[MAX_WIDGETS]; vec4 Extra0[MAX_WIDGETS]; vec4 Extra1[MAX_WIDGETS]; vec4 Extra2[MAX_WIDGETS]; vec4 Extra3[MAX_WIDGETS]; vec4 Extra4[MAX_WIDGETS]; vec4 Extra5[MAX_WIDGETS]; vec4 TextTint[MAX_WIDGETS]; }; struct WidgetInfoVulkanModSize { vec4 arrays
 layout(std140) uniform WidgetInfo {
     float Count;
     vec4 WL_WIDGETINFO_ARRAYS;
@@ -106,7 +106,10 @@ layout(std140) uniform WidgetInfo {
     mat4 pad232; mat4 pad233; mat4 pad234; mat4 pad235; mat4 pad236; mat4 pad237; mat4 pad238; mat4 pad239;
     mat4 pad240; mat4 pad241; mat4 pad242; mat4 pad243; mat4 pad244; mat4 pad245; mat4 pad246; mat4 pad247;
     mat4 pad248; mat4 pad249; mat4 pad250; mat4 pad251; mat4 pad252; mat4 pad253; mat4 pad254; mat4 pad255;
-    mat4 pad256; mat4 pad257; mat4 pad258; mat4 pad259; mat4 pad260; vec4 pad261; vec4 pad262; vec4 pad263;
+    mat4 pad256; mat4 pad257; mat4 pad258; mat4 pad259; mat4 pad260;
+    mat4 padT0; mat4 padT1; mat4 padT2; mat4 padT3; mat4 padT4; mat4 padT5; mat4 padT6; mat4 padT7;
+    mat4 padT8; mat4 padT9; mat4 padT10; mat4 padT11; mat4 padT12; mat4 padT13; mat4 padT14; mat4 padT15;
+    vec4 pad261; vec4 pad262; vec4 pad263;
 };
 
 const int RIM_TAPS_MAX = 4;
@@ -129,15 +132,22 @@ const float OUTLINE_LIT_EXPOSURE = 0.85;
 const float OUTLINE_LIT_WHITE = 0.25;
 
 const float SIDE_EDGE_WIDTH = 1.1;
+const float INSET_RIM_OFFSET = 0.5;
+const float INSET_RIM_WIDTH = 0.7;
+const float INSET_RIM_SIDE = 0.35;
+const float OUTLINE_SIDE_WEIGHT = 1.0;
+const float OUTLINE_TOP_WEIGHT = 0.35;
+const float OUTLINE_BOTTOM_WEIGHT = 1.4;
+const float INSET_RIM_BOTTOM = 1.2;
+const float BOTTOM_GLOW_FRAC = 0.16;
+const float BOTTOM_GLOW_MIN_PX = 2.0;
+const float BOTTOM_GLOW_MAX_PX = 20.0;
+const float BOTTOM_GLOW_MIX = 0.14;
+const float EDGE_BAND_PACK = 32.0;
+const float BEVEL_BAND_FRAC = 0.045;
+const float LENS_BEVEL_BAND_PX = 2.0;
 const float SIDE_EDGE_DEPTH = 0.30;
 const float SIDE_EDGE_MIX = 0.85;
-
-const float INNER_INSET = 7.0;
-const float INNER_WIDTH = 4.0;
-
-const float INNER_INSET_FRAC = 0.45;
-
-const float INNER_TOP_SCALE = 0.18;
 
 layout(std140) uniform BgConfig {
     float ShadowExpand;
@@ -157,8 +167,23 @@ vec2 screenToUV(vec2 screen, vec2 res) {
     return (screen.xy - 0.5 * res.xy) / res.y;
 }
 
+const float LINE_MIN_WIDTH = 0.6;
+
+float tentCdf(float x) {
+    float c = clamp(x, -1.0, 1.0);
+    return c < 0.0 ? 0.5 * (c + 1.0) * (c + 1.0) : 1.0 - 0.5 * (1.0 - c) * (1.0 - c);
+}
+
+float edgeCoverage(float dPx) {
+    return tentCdf(-dPx);
+}
+
+float bandCoverage(float dPx, float halfWidth) {
+    return tentCdf(halfWidth - dPx) - tentCdf(-halfWidth - dPx);
+}
+
 float lineGaussAA(float dPx, float width) {
-    float w = max(width, 1e-3);
+    float w = max(width, LINE_MIN_WIDTH);
     float a = (dPx - 0.375) / w;
     float b = (dPx - 0.125) / w;
     float c = (dPx + 0.125) / w;
@@ -228,11 +253,20 @@ SDFResult opHardSubtract(SDFResult a, SDFResult b) {
     return SDFResult(d, -b.normal, a.aspect, a.index);
 }
 
+const float FROST_BLUR_END = 0.7;
+const float FROST_CONTENT_END = 0.6;
+const float FROST_CLEAN_START = 0.35;
+const float FROST_CLEAN_GAP_PX = 1.5;
+const float CLIPPED_SHADOW_FADE_MIN_PX = 6.0;
+
 float gFrostRamp = 1.0;
+bool gFrosting = false;
+float gFrostClean = 0.0;
+float gFrostCleanV = 0.0;
 
-bool ramping() { return gFrostRamp < 0.999; }
+bool ramping() { return gFrosting; }
 
-float contentSurvival() { return 1.0 - gFrostRamp; }
+float contentSurvival() { return 1.0 - smoothstep(0.0, FROST_CONTENT_END, gFrostRamp); }
 
 vec4 inlineBlur(vec2 uv) {
     float w0 = InlineBlur.x;
@@ -254,7 +288,10 @@ vec4 sampleBlur(int idx, vec2 uv) {
     else if (idx == 2) b = wlSample(Sampler4, uv);
     else b = wlSample(Sampler5, uv);
 
-    if (ramping()) b = mix(wlSample(Sampler0, uv), b, gFrostRamp);
+    if (ramping()) {
+        b = mix(wlSample(Sampler0, uv), b, gFrostRamp);
+        if (gFrostClean > 0.0) b = mix(b, wlSample(Sampler0, vec2(uv.x, gFrostCleanV)), gFrostClean);
+    }
     return b;
 }
 
@@ -322,6 +359,29 @@ float rimEdgeFactor(float n, float thickness, float refFactor) {
     return -tan(thetaT - thetaI);
 }
 
+ivec2 tileRange(vec2 coord, int own, int tiles, int start, int count) {
+    int e = 23;
+    for (int t = 0; t < 8; t++) {
+        if (t >= tiles) break;
+        if (e == own) e--;
+        int er = e;
+        e--;
+        if (e == own) e--;
+        int eg = e;
+        e--;
+        vec4 r = LayerRanges[er];
+        if (coord.x >= r.x && coord.y >= r.y && coord.x <= r.z && coord.y <= r.w) {
+            return ivec2(int(LayerRanges[eg].x + 0.5), int(LayerRanges[eg].y + 0.5));
+        }
+    }
+    return ivec2(start, count);
+}
+
+float boxOutsidePx(vec2 coord, vec4 rc) {
+    vec2 q = abs(coord - (rc.xy + 0.5 * rc.zw)) - 0.5 * rc.zw;
+    return (q.x > 0.0 || q.y > 0.0) ? length(max(q, 0.0)) : -1.0;
+}
+
 SDFResult fieldWidgets(vec2 p, vec2 inSize, vec2 fragCoord, float layer) {
     int n = int(Count + 0.5);
     if (n == 0) return SDFResult(1e6, vec2(0.0), 1.0, -1);
@@ -331,6 +391,11 @@ SDFResult fieldWidgets(vec2 p, vec2 inSize, vec2 fragCoord, float layer) {
     vec4 layerRange = LayerRanges[layerIndex];
     int start = int(layerRange.x + 0.5);
     int count = int(layerRange.y + 0.5);
+    if (layerIndex == int(ActiveSlot + 0.5)) {
+        ivec2 tr = tileRange(fragCoord, layerIndex, (int(layerRange.w + 0.5) >> 4) & 15, start, count);
+        start = tr.x;
+        count = tr.y;
+    }
     if (count <= 0) return SDFResult(1e6, vec2(0.0), 1.0, -1);
 
     SDFResult pos = SDFResult(1e6, vec2(0.0), 1.0, -1);
@@ -346,6 +411,12 @@ SDFResult fieldWidgets(vec2 p, vec2 inSize, vec2 fragCoord, float layer) {
         if (fragCoord.x < sc.x || fragCoord.y < sc.y || fragCoord.x > sc.z || fragCoord.y > sc.w) continue;
 
         vec4 rc = Rects[wi];
+        vec4 extra = Extra0[wi];
+        float scaleOff = (HoverScalePx * extra.y + FocusScalePx * extra.z) / inSize.y;
+        if (hasPos && Extra5[wi].z == 0.0 && Extra5[wi].w == 0.0) {
+            float outPx = boxOutsidePx(fragCoord, rc);
+            if (outPx > 0.0 && outPx / inSize.y - scaleOff > pos.dist + Smoothings[wi].x) continue;
+        }
         vec4 rr = Rads[wi];
         vec2 cPx = vec2(rc.x + 0.5 * rc.z, rc.y + 0.5 * rc.w);
         vec2 c = screenToUV(cPx, inSize);
@@ -354,8 +425,6 @@ SDFResult fieldWidgets(vec2 p, vec2 inSize, vec2 fragCoord, float layer) {
 
         vec3 g = stretchedBox(p - c, b, rad, Extra5[wi].zw / inSize.y);
 
-        vec4 extra = Extra0[wi];
-        float scaleOff = (HoverScalePx * extra.y + FocusScalePx * extra.z) / inSize.y;
         float dist = g.x - scaleOff;
 
         float aspect = min(rc.z, rc.w) / max(rc.z, rc.w);
@@ -436,13 +505,14 @@ void main() {
     vec2 coord = WL_FRAG_COORD(OutSize.y > 0.0 ? OutSize.y : inSize.y);
     vec2 uv = coord / inSize;
     if ((coord.x >= FastRect.x && coord.y >= FastRect.y && coord.x <= FastRect.z && coord.y <= FastRect.w) || (coord.x >= FastRectCross.x && coord.y >= FastRectCross.y && coord.x <= FastRectCross.z && coord.y <= FastRectCross.w)) {
-        int fi = int(LayerRanges[int(ActiveSlot + 0.5)].x + 0.5);
+        vec4 fRange = LayerRanges[int(ActiveSlot + 0.5)];
+        int fi = int(fRange.x + 0.5) + ((int(fRange.w + 0.5) >> 8) & 63);
         vec4 fTint = Tints[fi];
         vec4 fO1 = Optics1[fi];
         vec4 fEx4 = Extra4[fi];
         float fChroma = Smoothings[fi].z;
         vec4 fOut = mix(vec4(sampleBlur(int(floor(Extra0[fi].x + 0.5)), uv).rgb, 1.0), vec4(fTint.rgb, 1.0), fTint.a * 0.8);
-        if (fEx4.w > fEx4.z || fChroma < 0.999) {
+        if (fEx4.w > fEx4.z || abs(fChroma - 1.0) > 0.001) {
             float fLuma = dot(fOut.rgb, vec3(0.2126, 0.7152, 0.0722));
             float fToned = fLuma;
             if (fEx4.w > fEx4.z) {
@@ -473,6 +543,7 @@ void main() {
     int n = int(Count + 0.5);
 
     float earlyTextConsumed = 0.0;
+    float popoverTextConsumed = 0.0;
 
     int STEP = int(DebugStep + 0.5);
     if (STEP <= 1) {
@@ -491,6 +562,11 @@ void main() {
     vec4 layerRange = LayerRanges[l];
     int start = int(layerRange.x + 0.5);
     int count = int(layerRange.y + 0.5);
+    {
+        ivec2 tr = tileRange(coord, l, (int(layerRange.w + 0.5) >> 4) & 15, start, count);
+        start = tr.x;
+        count = tr.y;
+    }
 
     if (CompositeTextStart > 0.5) {
         vec4 earlyText = wlSample(Sampler6, uv);
@@ -515,7 +591,7 @@ void main() {
         float merged = f.dist;
 
         float focusHere = Extra0[max(f.index, 0)].z;
-        float bodyGate = focusHere > 0.0001 ? 0.01 : 0.001;
+        float bodyGate = focusHere > 0.0001 ? 0.01 : max(0.001, 1.0 / inSize.y);
         bool bodyCovers = f.index >= 0 && merged < bodyGate && merged * inSize.y <= -0.5 && Smoothings[f.index].w >= 1.0;
 
         if (!bodyCovers && (int(layerRange.w + 0.5) & SLOT_HAS_SHADOW) != 0) {
@@ -537,6 +613,17 @@ void main() {
                 float shBleed = bodyClipped ? 0.0 : shFalloff * 3.0 + max(abs(shOffset.x), abs(shOffset.y));
 
                 if (coord.x < sc.x - shBleed || coord.y < sc.y - shBleed || coord.x > sc.z + shBleed || coord.y > sc.w + shBleed) continue;
+
+                if (Extra5[wi].z == 0.0 && Extra5[wi].w == 0.0) {
+                    float scaleOffPx = HoverScalePx * Extra0[wi].y + FocusScalePx * Extra0[wi].z;
+                    float peakSoft = 0.6 * abs(Shadow0[wi].y) * ShadowColor[wi].a * clamp(Smoothings[wi].w, 0.0, 1.0);
+                    float softLen = outlineMode ? Shadow0[wi].z : expandRaw;
+                    float softReach = (softLen > 0.0 && peakSoft > 1e-4) ? softLen * log(peakSoft / 1e-4) + 1.0 : -1.0;
+                    float shiftedOut = boxOutsidePx(coord + shOffset, rc) - scaleOffPx;
+                    bool softGone = softReach < 0.0 || shiftedOut > softReach;
+                    bool outlineGone = !outlineMode || boxOutsidePx(coord, rc) - scaleOffPx > -expandRaw + 1.5;
+                    if (softGone && outlineGone) continue;
+                }
 
                 vec4 rr = Rads[wi];
                 vec2 cPx = vec2(rc.x + 0.5 * rc.z, rc.y + 0.5 * rc.w);
@@ -560,10 +647,24 @@ void main() {
                     float w = max(-expandRaw, 1e-4);
                     vec3 gOutline = stretchedBox(screenToUV(coord, inSize) - c, b, rad, shPull);
                     float dOutline = abs(gOutline.x - shScaleOff) * inSize.y;
-                    float outline = clamp(w - dOutline + 0.5, 0.0, 1.0);
+                    float outline = bandCoverage(dOutline, w);
+                    if (factor >= 0.0 && Extra1[wi].w < -0.0001) {
+                        float outlineCode = Extra2[wi].w;
+                        bool outlineProfiled = outlineCode > 0.5;
+                        float signedOutline = (gOutline.x - shScaleOff) * inSize.y;
+                        if (outlineProfiled) {
+                            outline = bandCoverage(abs(signedOutline - 0.5 * w), 0.5 * w);
+                        }
+                        float topWeight = outlineProfiled ? mod(outlineCode, 1000.0) / 100.0 : OUTLINE_TOP_WEIGHT;
+                        float bottomWeight = outlineProfiled ? floor(outlineCode / 1000.0) / 100.0 : OUTLINE_BOTTOM_WEIGHT;
+                        vec2 nSide = normalize(gOutline.yz + vec2(1e-6));
+                        float upFace = max(nSide.y, 0.0);
+                        float downFace = max(-nSide.y, 0.0);
+                        outline *= nSide.x * nSide.x * OUTLINE_SIDE_WEIGHT + upFace * upFace * topWeight + downFace * downFace * bottomWeight;
+                    }
 
                     vec3 outlineCol = scol;
-                    if (factor < 0.0) {
+                    if (factor < 0.0 && outline > 0.0) {
 
                         vec2 nOutline = normalize(gOutline.yz + vec2(1e-6));
 
@@ -585,6 +686,11 @@ void main() {
                 } else {
                     float expand = max(expandRaw, 1e-4);
                     sh = exp(-dPx / expand) * 0.6 * factor;
+                }
+                float clipFade = max(shFalloff * 2.0, CLIPPED_SHADOW_FADE_MIN_PX);
+                float nearClip = 1.0 - smoothstep(0.0, clipFade, sc.w - (rc.y + rc.w));
+                if (nearClip > 0.0 && sc.w < inSize.y - 0.5) {
+                    sh *= mix(1.0, smoothstep(0.0, clipFade, sc.w - coord.y), nearClip);
                 }
                 float opaShadow = clamp(Smoothings[wi].w, 0.0, 1.0);
                 float sa = clamp(ShadowColor[wi].a * sh, 0.0, 1.0) * opaShadow;
@@ -636,11 +742,15 @@ void main() {
             int blurIndex = int(floor(blurCode + 0.5));
 
             gFrostRamp = 1.0;
+            gFrosting = frostFalloff;
+            gFrostClean = 0.0;
             if (frostFalloff) {
                 vec4 rcF = rcW;
                 float tTop = clamp((coord.y - rcF.y) / max(rcF.w, 1.0), 0.0, 1.0);
 
-                gFrostRamp = smoothstep(0.0, 1.0, tTop);
+                gFrostRamp = smoothstep(0.0, FROST_BLUR_END, tTop);
+                gFrostClean = smoothstep(FROST_CLEAN_START, 1.0, tTop);
+                gFrostCleanV = (rcF.y + rcF.w + FROST_CLEAN_GAP_PX) / inSize.y;
             }
 
             vec2 normal = f.normal;
@@ -649,9 +759,12 @@ void main() {
 
             float nmerged = -merged * inSize.y;
 
-            float edgeFactor = rimEdgeFactor(nmerged, refThickness, refFactor);
-
-            float warpSlope = (rimEdgeFactor(nmerged + 1.0, refThickness, refFactor) - edgeFactor) * 0.08 * inSize.y;
+            float edgeFactor = 0.0;
+            float warpSlope = 0.0;
+            if (abs(ex3.y) <= 0.0001 && ex3.x <= 0.0001) {
+                edgeFactor = rimEdgeFactor(nmerged, refThickness, refFactor);
+                warpSlope = (rimEdgeFactor(nmerged + 1.0, refThickness, refFactor) - edgeFactor) * 0.08 * inSize.y;
+            }
 
             bool overText = layerRange.z > float(EARLY_TEXT_LAYER) + 0.5;
             bool overContent = layerRange.z > float(CONTENT_LAYER) + 0.5;
@@ -673,10 +786,14 @@ void main() {
             bool softLens = lensFoldAmount > 1.5;
             if (softLens) lensFoldAmount -= 2.0;
 
-            float textScale = ex5.x;
-            bool scalesText = textScale > 0.0 && abs(textScale - 1.0) > 0.0001;
+            float textScale = abs(ex5.x);
+            float holdCode = floor(max(ex5.y, 0.0) * 0.5);
+            bool holdText = holdCode >= 1.0;
+            float textWarp = holdText ? (holdCode - 1.0) / 1000.0 : 0.0;
+            bool scalesText = (textScale > 0.0 && abs(textScale - 1.0) > 0.0001) || holdText;
+            bool popoverBake = ex5.x < 0.0 && scalesText && bakesTextAllowed && CompositePopoverEnd > 0.5;
 
-            bool lensBakesText = ((lensMode && reachFrac > 0.0) || bevelHint > 0.0001 || scalesText) && bakesTextAllowed && TextLive > 0.5;
+            bool lensBakesText = popoverBake || (((lensMode && reachFrac > 0.0) || bevelHint > 0.0001 || scalesText) && bakesTextAllowed && TextLive > 0.5);
 
             float lensTextFade = 0.0;
             if (lensMode) {
@@ -701,7 +818,10 @@ void main() {
             bool bevelMode = bevelH > 0.0001;
             float bevelSpec = 0.0;
             if (bevelMode) {
-                float bandB = max(refThickness, 1e-4);
+                float bandCap = BEVEL_BAND_FRAC * min(rcW.z, rcW.w);
+                float bandTarget = lensMode ? min(refThickness, LENS_BEVEL_BAND_PX) : refThickness;
+                float bandB = max(scalesText ? bandTarget : min(bandTarget, bandCap), 1e-4);
+                bevelH *= bandB / max(refThickness, 1e-4);
                 float bt = clamp(nmerged / bandB, 0.0, 1.0);
                 float bu = 1.0 - bt;
                 float broot = sqrt(max(1.0 - bu * bu, 1e-6));
@@ -714,14 +834,16 @@ void main() {
 
                 float rimBite = clamp(glareHard, 0.0, 1.0);
                 float localH = mix(bevelH * broot, bevelH, rimBite) * bevelOptic;
-                vec3 Iw = vec3(0.0, 0.0, -1.0);
-                vec3 Rw = refract(Iw, Nw, 1.0 / max(refFactor, 1.0001));
-                if (abs(Rw.z) > 1e-4) {
-                    refrOffset = Rw.xy * (localH / abs(Rw.z)) * vec2(1.0 / inSize.x, 1.0 / inSize.y);
-                } else {
-                    refrOffset = vec2(0.0);
+                if (!lensMode) {
+                    vec3 Iw = vec3(0.0, 0.0, -1.0);
+                    vec3 Rw = refract(Iw, Nw, 1.0 / max(refFactor, 1.0001));
+                    if (abs(Rw.z) > 1e-4) {
+                        refrOffset = Rw.xy * (localH / abs(Rw.z)) * vec2(1.0 / inSize.x, 1.0 / inSize.y);
+                    } else {
+                        refrOffset = vec2(0.0);
+                    }
+                    warpSlope = 0.0;
                 }
-                warpSlope = 0.0;
 
                 const float BEVEL_FILL = 0.7;
                 vec3 Lw = normalize(vec3(-0.18, 0.62, 0.76));
@@ -730,7 +852,9 @@ void main() {
                 bevelSpec = pow(max(dot(Nw, Lw), 0.0), shin) * refFresFac;
                 bevelSpec += pow(max(dot(Nw, Lfill), 0.0), shin) * refFresFac * BEVEL_FILL;
 
-                lensTextFade = 1.0;
+                if (!lensMode) {
+                    lensTextFade = 1.0;
+                }
             }
 
             const float NR = 0.985;
@@ -742,7 +866,7 @@ void main() {
             if (blurIndex < 0) {
                 float maxReachPx = max(refThickness, 1.0);
                 float reachPx = length(refrOffset * inSize);
-                if (reachPx > maxReachPx && !(lensMode && !bevelMode)) {
+                if (reachPx > maxReachPx && !lensMode) {
                     refrOffset *= maxReachPx / reachPx;
                     warpSlope *= maxReachPx / reachPx;
                 }
@@ -815,13 +939,31 @@ void main() {
 
                 float textFade = scalesText ? 1.0 : lensTextFade;
 
-                float textRefract = clamp(ex5.y, 0.0, 1.0);
+                float textRefract = clamp(ex5.y - 2.0 * holdCode, 0.0, 1.0);
                 vec2 textOffset = rimOffset * textRefract;
+                if (textWarp > 0.0 && !lensMode) {
+                    const float TEXT_LENS_FOLD = 2.0;
+                    float tZone = lensZonePx(max(refThickness, 1e-4), rcW);
+                    float tPeak = min(textWarp * min(rcW.z, rcW.w), TEXT_LENS_FOLD * tZone / LENS_POWER);
+                    float tFold = tPeak * LENS_POWER / tZone;
+                    float tDepth = max(nmerged, 0.0);
+                    if (tFold > 1.0) tDepth = max(tDepth, tZone * (1.0 - pow(1.0 / tFold, 1.0 / (LENS_POWER - 1.0))));
+                    float tu = 1.0 - clamp(tDepth / tZone, 0.0, 1.0);
+                    float tShift = tDepth + tPeak * pow(tu, LENS_POWER) - max(nmerged, 0.0);
+                    vec2 tN = lensNormal(idx, screenToUV(coord, inSize), inSize, tZone, merged, normal);
+                    textOffset = -tN * (tShift * textRefract) * vec2(1.0 / inSize.x, 1.0 / inSize.y);
+                }
                 vec2 textDisp = dispDelta * textRefract;
 
-                vec4 tR = wlSample(Sampler6, textUv + textOffset + textDisp) * textFade;
-                vec4 tG = wlSample(Sampler6, textUv + textOffset) * textFade;
-                vec4 tB = wlSample(Sampler6, textUv + textOffset - textDisp) * textFade;
+                vec4 tR = (popoverBake ? wlSample(Sampler9, textUv + textOffset + textDisp) : wlSample(Sampler6, textUv + textOffset + textDisp)) * textFade;
+                vec4 tG = (popoverBake ? wlSample(Sampler9, textUv + textOffset) : wlSample(Sampler6, textUv + textOffset)) * textFade;
+                vec4 tB = (popoverBake ? wlSample(Sampler9, textUv + textOffset - textDisp) : wlSample(Sampler6, textUv + textOffset - textDisp)) * textFade;
+                vec4 textTint = TextTint[idx];
+                if (textTint.a > 0.0001) {
+                    tR.rgb = mix(tR.rgb, textTint.rgb * tR.a, textTint.a);
+                    tG.rgb = mix(tG.rgb, textTint.rgb * tG.a, textTint.a);
+                    tB.rgb = mix(tB.rgb, textTint.rgb * tB.a, textTint.a);
+                }
                 if (scalesText) {
                     heldTextRgb = vec3(tR.r, tG.g, tB.b);
                     heldTextA = vec3(tR.a, tG.a, tB.a);
@@ -837,7 +979,7 @@ void main() {
             float toneLo = ex4.z;
             float toneHi = ex4.w;
             float chromaK = smW.z;
-            if (toneHi > toneLo || chromaK < 0.999) {
+            if (toneHi > toneLo || abs(chromaK - 1.0) > 0.001) {
                 float bodyLuma = dot(outColor.rgb, vec3(0.2126, 0.7152, 0.0722));
                 float toned = bodyLuma;
                 if (toneHi > toneLo) {
@@ -870,7 +1012,7 @@ void main() {
                 glareGeo = clamp(glareBase2 * glareBase2 * glareBase, 0.0, 1.0);
 
                 vec4 e2 = ex2;
-                float dirGlareFactor = clamp(e2.w / 100.0, 0.0, 1.0);
+                float dirGlareFactor = ex1.w < -0.0001 ? 0.0 : clamp(e2.w / 100.0, 0.0, 1.0);
                 if (dirGlareFactor > 0.0001) {
                     vec2 glareDir = vec2(cos(e2.x), sin(e2.x));
                     float mainAlign = clamp(dot(normal, glareDir), 0.0, 1.0);
@@ -889,20 +1031,20 @@ void main() {
             float mergedPxAbs = abs(merged) * inSize.y;
 
             float innerSh = ex4.x;
-            if (innerSh > 0.0001) {
-
-                vec3 innerCol = shcW.rgb;
-                float innerOpa = clamp(smW.w, 0.0, 1.0);
-
-                float halfH = 0.5 * rcW.w;
-                float inset = min(INNER_INSET, halfH * INNER_INSET_FRAC);
-                float width = max(1.0, inset * (INNER_WIDTH / INNER_INSET));
-                float upFace = clamp(normal.y, 0.0, 1.0);
-                float t = (max(nmerged, 0.0) - inset) / width;
-                float band = exp(-t * t);
-
-                float innerAmt = clamp(innerSh * INNER_TOP_SCALE * band * upFace * nlen * innerOpa, 0.0, 1.0);
-                outColor.rgb = mix(outColor.rgb, innerCol, innerAmt);
+            vec4 innerSh0 = Shadow0[idx];
+            bool innerOutline = innerSh0.x < 0.0;
+            float innerSoft = innerOutline ? innerSh0.z : innerSh0.x;
+            float innerPeak = 0.6 * abs(innerSh0.y) * shcW.a;
+            if (innerSh > 0.0001 && innerSoft > 0.0 && innerPeak > 0.0001) {
+                vec2 innerOff = innerOutline ? vec2(0.0, innerSh0.w) : innerSh0.zw;
+                vec2 innerC = screenToUV(vec2(rcW.x + 0.5 * rcW.z, rcW.y + 0.5 * rcW.w), inSize);
+                vec2 innerB = 0.5 * vec2(rcW.z, rcW.w) / inSize.y;
+                float innerScaleOff = (HoverScalePx * extra.y + FocusScalePx * extra.z) / inSize.y;
+                vec3 innerG = stretchedBox(screenToUV(coord + innerOff, inSize) - innerC, innerB, Rads[idx] / inSize.y, ex5.zw / inSize.y);
+                float innerSigned = (innerG.x - innerScaleOff) * inSize.y;
+                float innerCast = innerSigned >= 0.0 ? 1.0 : exp(innerSigned / innerSoft);
+                float innerAmt = clamp(innerSh * innerPeak * innerCast * clamp(smW.w, 0.0, 1.0), 0.0, 1.0);
+                outColor.rgb = mix(outColor.rgb, shcW.rgb, innerAmt);
             }
 
             float edgeDarkenRaw = o2.x;
@@ -977,7 +1119,27 @@ void main() {
 
             vec3 rimGlow = vec3(0.0);
             float rimIntensity = ex1.w;
-            if (rimIntensity > 0.0001 && mergedPxAbs < EDGE_REACH) {
+            if (rimIntensity < -0.0001 && mergedPxAbs < EDGE_REACH) {
+                float insetRaw = -rimIntensity;
+                bool insetAllRound = insetRaw > 1.0;
+                float insetStrength = insetAllRound ? insetRaw - 1.0 : insetRaw;
+                bool profiled = ex2.w > 0.5;
+                float bottomStrength = profiled ? ex2.y : insetStrength * INSET_RIM_BOTTOM;
+                float insetLine = lineGaussAA(merged * inSize.y + INSET_RIM_OFFSET, INSET_RIM_WIDTH);
+                float upFace = clamp(normal.y, 0.0, 1.0);
+                float downFace = clamp(-normal.y, 0.0, 1.0);
+                float sideStrength = insetAllRound ? insetStrength * INSET_RIM_SIDE : 0.0;
+                float ringStrength = sideStrength + (insetStrength - sideStrength) * upFace + (bottomStrength - sideStrength) * downFace;
+                rimGlow = ex1.xyz * (insetLine * max(ringStrength, 0.0) * nlen);
+                float topGlow = floor(ex2.x / EDGE_BAND_PACK) / 1000.0;
+                float glowBand = profiled ? max(mod(ex2.x, EDGE_BAND_PACK), 1.0) : clamp(BOTTOM_GLOW_FRAC * min(rcW.z, rcW.w), BOTTOM_GLOW_MIN_PX, BOTTOM_GLOW_MAX_PX);
+                float glowT = 1.0 - clamp(max(-merged * inSize.y, 0.0) / glowBand, 0.0, 1.0);
+                float glowShape = glowT * glowT * downFace * nlen;
+                rimGlow += profiled ? vec3(ex2.z * glowShape) : (vec3(1.0) - outColor.rgb) * (glowShape * BOTTOM_GLOW_MIX);
+                if (profiled) {
+                    rimGlow += vec3(topGlow * glowT * glowT * upFace * nlen);
+                }
+            } else if (rimIntensity > 0.0001 && mergedPxAbs < EDGE_REACH) {
                 vec3 rimColor = ex1.xyz;
                 float mergedPx = merged * inSize.y;
                 float rimLine = lineGaussAA(mergedPx, 0.9);
@@ -995,11 +1157,12 @@ void main() {
             outColor.rgb = outColor.rgb * (1.0 - heldTextA) + heldTextRgb;
 
             float opaBody = clamp(smW.w, 0.0, 1.0);
-            float aa = clamp(0.5 - merged * inSize.y, 0.0, 1.0) * opaBody;
+            float aa = edgeCoverage(merged * inSize.y) * opaBody;
             currentColor = mix(currentColor, outColor.rgb, aa);
             transmit *= 1.0 - aa;
 
-            if (lensBakesText) earlyTextConsumed = max(earlyTextConsumed, aa * (scalesText ? 1.0 : lensTextFade));
+            if (popoverBake) popoverTextConsumed = max(popoverTextConsumed, aa);
+            else if (lensBakesText) earlyTextConsumed = max(earlyTextConsumed, aa * (scalesText ? 1.0 : lensTextFade));
 
             currentColor.rgb = clamp(currentColor.rgb + focusRing * opaBody, 0.0, 1.0);
 
@@ -1018,7 +1181,7 @@ void main() {
         transmit *= 1.0 - rowContent.a;
     }
     if (CompositePopoverEnd > 0.5) {
-        vec4 popoverContent = wlSample(Sampler9, uv);
+        vec4 popoverContent = wlSample(Sampler9, uv) * (1.0 - popoverTextConsumed);
         currentColor = currentColor * (1.0 - popoverContent.a) + popoverContent.rgb;
         transmit *= 1.0 - popoverContent.a;
     }

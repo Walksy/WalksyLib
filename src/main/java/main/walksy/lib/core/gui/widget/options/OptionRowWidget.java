@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.gui.widget.ScrollPanel;
 import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.render.WLGraphics2D;
@@ -24,7 +25,7 @@ import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.List;
 
-public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel.Revalidating, ScrollPanel.ClickInterceptor {
+public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel.Revalidating, ScrollPanel.ClickInterceptor, ScrollPanel.PositionalFade {
     public static final float LABEL_SIZE = Type.SUBHEADLINE.size();
     protected static final float PADDING = 8f;
     protected static final float DESCRIPTION_SIZE = Type.FOOTNOTE.size();
@@ -47,6 +48,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     private List<String> descriptionCache;
     private float descriptionCacheWidth = -1f;
     private String descriptionCacheText;
+    private final PressGate resetGate = new PressGate();
     private float resetAnim;
     private float resetHover;
     private float resetX0, resetY0, resetX1, resetY1;
@@ -56,6 +58,8 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     private float resetRightInset;
 
     private @Nullable Integer labelColorOverride;
+    private float fadeTop;
+    private float fadeHeight;
 
     public void setResetButton(final String label, final float rightInset, final BooleanSupplier changed, final Runnable action) {
         this.resetLabel = label;
@@ -104,7 +108,29 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     }
 
     protected final float bandAlpha() {
-        return Mth.clamp(this.getAlpha(), 0f, 1f);
+        return this.bandAlphaAt(this.labelLineY());
+    }
+
+    protected final float bandAlphaAt(final float y) {
+        return Mth.clamp(this.getAlpha(), 0f, 1f) * this.fadeAt(y);
+    }
+
+    protected float controlFadeY() {
+        return this.labelLineY();
+    }
+
+    @Override
+    public void setFadeBand(final float top, final float height) {
+        this.fadeTop = top;
+        this.fadeHeight = height;
+    }
+
+    private float fadeAt(final float y) {
+        return ScrollPanel.fadeAt(y, this.fadeTop, this.fadeHeight);
+    }
+
+    private float labelLineY() {
+        return this.getY() + this.rowLabelHeight() / 2f;
     }
 
     protected final float extraBandTop() {
@@ -195,10 +221,13 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         }
         final float size = DESCRIPTION_SIZE * this.uiScale;
         final float lineHeight = size * DESCRIPTION_LINE_SPACING;
-        final int color = ColorUtils.withAlpha(Theme.get().secondaryLabel(), this.bandAlpha() * (this.dimsDescription() ? this.availAnim : 1f));
+        final float baseAlpha = Mth.clamp(this.getAlpha(), 0f, 1f) * (this.dimsDescription() ? this.availAnim : 1f);
         float y = top;
         for (final String line : this.descriptionLines()) {
-            Fonts.SFPRO_DISPLAY.extract(graphics, line, x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size * 0.8f, size), size, color);
+            final float lineAlpha = baseAlpha * this.fadeAt(y + lineHeight / 2f);
+            if (lineAlpha > 0.001f) {
+                Fonts.SFPRO_DISPLAY.extract(graphics, line, x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size * 0.8f, size), size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), lineAlpha));
+            }
             y += lineHeight;
         }
     }
@@ -227,19 +256,24 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         if (hovered && this.ctx != null && this.ctx.onFocusDescription() != null) {
             this.ctx.onFocusDescription().accept(this.option);
         }
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f) * this.availAnim;
-        if (alpha <= 0.001f) {
+        if (Mth.clamp(this.getAlpha(), 0f, 1f) * this.availAnim <= 0.001f) {
             return;
         }
-        final float labelSize = LABEL_SIZE * this.uiScale;
-        final float capHeight = labelSize * 0.59043f;
-        final float baseline = this.getY() + this.rowLabelHeight() / 2f + capHeight * 0.5f;
-        final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, labelSize);
-        final int labelColor = available ? (this.labelColorOverride == null ? LABEL_COLOR() : this.labelColorOverride) : LABEL_COLOR_DISABLED();
-        Fonts.SFPRO_DISPLAY.extract(graphics, this.option.getName(), this.getX() + PADDING * this.uiScale, textTop, labelSize, ColorUtils.withAlpha(labelColor, this.labelAlpha(alpha)));
-        final float labelRight = this.getX() + PADDING * this.uiScale + Fonts.SFPRO_DISPLAY.width(this.option.getName(), labelSize);
-        this.extractResetMark(graphics, labelRight, baseline - capHeight * 0.5f, labelSize, mouseX, mouseY, dt, alpha, available);
-        this.extractControl(graphics, mouseX, mouseY, dt, alpha, available);
+        final float alpha = this.bandAlpha() * this.availAnim;
+        final float controlAlpha = this.bandAlphaAt(this.controlFadeY()) * this.availAnim;
+        if (alpha > 0.001f) {
+            final float labelSize = LABEL_SIZE * this.uiScale;
+            final float capHeight = labelSize * 0.59043f;
+            final float baseline = this.getY() + this.rowLabelHeight() / 2f + capHeight * 0.5f;
+            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, labelSize);
+            final int labelColor = available ? (this.labelColorOverride == null ? LABEL_COLOR() : this.labelColorOverride) : LABEL_COLOR_DISABLED();
+            Fonts.SFPRO_DISPLAY.extract(graphics, this.option.getName(), this.getX() + PADDING * this.uiScale, textTop, labelSize, ColorUtils.withAlpha(labelColor, this.labelAlpha(alpha)));
+            final float labelRight = this.getX() + PADDING * this.uiScale + Fonts.SFPRO_DISPLAY.width(this.option.getName(), labelSize);
+            this.extractResetMark(graphics, labelRight, baseline - capHeight * 0.5f, labelSize, mouseX, mouseY, dt, alpha, available);
+        }
+        if (controlAlpha > 0.001f) {
+            this.extractControl(graphics, mouseX, mouseY, dt, controlAlpha, available);
+        }
         this.extractDescription(graphics);
     }
 
@@ -309,13 +343,23 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         if (event.x() < this.resetX0 || event.x() >= this.resetX1 || event.y() < this.resetY0 || event.y() >= this.resetY1) {
             return false;
         }
-        if (this.resetAction != null) {
-            this.resetAction.run();
-            return true;
-        }
-        this.option.reset();
-        this.option.runChange();
-        return true;
+        final float x0 = this.resetX0;
+        final float y0 = this.resetY0;
+        final float x1 = this.resetX1;
+        final float y1 = this.resetY1;
+        return this.resetGate.arm((x, y) -> x >= x0 && x < x1 && y >= y0 && y < y1, () -> {
+            if (this.resetAction != null) {
+                this.resetAction.run();
+                return;
+            }
+            this.option.reset();
+            this.option.runChange();
+        });
+    }
+
+    @Override
+    public boolean interceptRelease(final MouseButtonEvent event) {
+        return this.resetGate.release(event.x(), event.y());
     }
 
     protected boolean dimsDescription() {

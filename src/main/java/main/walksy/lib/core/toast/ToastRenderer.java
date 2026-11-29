@@ -55,8 +55,9 @@ public final class ToastRenderer {
         final ToastCorner corner = WalksyLib.getInstance().getAppearancePage().toastCorner();
         final float panelDrop = WLClient.screen() instanceof WalksyLibPanelScreen ? PANEL_DROP * scale : 0f;
         float y = (corner.isRight() ? topInset : 0f) + margin + panelDrop;
+        final float cardScale = scale * WalksyLib.getInstance().getAppearancePage().toastSizeScale();
         for (final ToastCard card : cards) {
-            card.measure(scale, available);
+            card.measure(cardScale, available);
             card.update(dt, y);
             y += (card.height() + gap) * card.occupancy();
         }

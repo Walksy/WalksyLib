@@ -1,5 +1,7 @@
 package main.walksy.lib.core.gui.widget.options.types;
 
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.api.config.option.Option;
@@ -33,6 +35,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> {
+    private final PressGate gate = new PressGate();
+    private final PressFeel feel = new PressFeel();
     private static final AtomicLong FADE_KEYS = new AtomicLong(0xC20770L);
     private static final float PREVIEW_CORNER_RATIO = 0.3f;
     private static final float HOVER_SPEED = 14f;
@@ -98,14 +102,13 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
         final boolean overPill = this.isOverControl(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY);
         WLRenderSystem.cursors().requestControl(overPill, available);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, available && overPill ? 1f : 0f, HOVER_SPEED, dt);
-        graphics.glass()
-            .dimensions(this.pillX0, this.pillY0, this.pillW, this.pillH)
-            .cornerRadius(this.pillH / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, this.pillX0, this.pillY0, this.pillW, this.pillH, this.uiScale);
+        this.feel.glass(graphics, this.pillH / 2f)
             .style(this.editPillStyle.scaled(this.uiScale)
                 .opacity(alpha))
             .hover(this.hoverAnim)
             .extract();
-        ResetButton.lift(false, () -> this.extractPillLabel(graphics, alpha));
+        ResetButton.lift(false, () -> this.feel.content(graphics, () -> this.extractPillLabel(graphics, alpha)));
     }
 
     private void extractPreviewContent(final WLGraphics2D graphics, final float x0, final float y0, final float w, final float h, final float alpha) {
@@ -140,13 +143,21 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.isInteractive() || !this.isOverControl(event.x(), event.y())) {
             return false;
         }
-        final LiquidRect anchor = new LiquidRect(this.pillX0, this.pillY0, this.pillW, this.pillH, this.pillH / 2f);
-        if (!this.openPopover(anchor, new CropEditorPopover())) {
-            return false;
-        }
-        this.popoverActive = true;
-        dropTarget = this;
-        return true;
+        return this.gate.arm(this::isOverControl, () -> {
+            if (this.popoverActive || !this.isInteractive()) {
+                return;
+            }
+            final LiquidRect anchor = new LiquidRect(this.pillX0, this.pillY0, this.pillW, this.pillH, this.pillH / 2f);
+            if (this.openPopover(anchor, new CropEditorPopover())) {
+                this.popoverActive = true;
+                dropTarget = this;
+            }
+        });
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 
     private void openFileDialog() {

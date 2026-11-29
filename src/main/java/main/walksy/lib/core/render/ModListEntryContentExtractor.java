@@ -3,25 +3,11 @@ package main.walksy.lib.core.render;
 import com.terraformersmc.modmenu.config.ModMenuConfig;
 import com.terraformersmc.modmenu.gui.widget.ModListWidget;
 import com.terraformersmc.modmenu.util.mod.Mod;
+import main.walksy.lib.core.config.internal.AppearanceConfig;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
-import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
-
-import java.awt.Color;
 
 public final class ModListEntryContentExtractor {
-    public static final GlassStyle STYLE = new GlassStyle()
-        .layer(0)
-        .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
-        .tint(0xFFFFFF, 0.05f)
-        .refractionStrength(2f)
-        .refractionThickness(9f)
-        .refractionFactor(3f)
-        .refractionDispersion(3f)
-        .edgeDarken(Color.WHITE.getRGB(), 2f)
-        .shadow(22f, 0.16f, 0f, 4f)
-        .shadowColor(0x000000, 0.5f)
-        .nativePixels();
     private static final int FULL_ICON_SIZE = 32;
     private static final int COMPACT_ICON_SIZE = 19;
     private static final int ICON_PADDING = 4;
@@ -30,6 +16,10 @@ public final class ModListEntryContentExtractor {
     private boolean settled = false;
 
     public ModListEntryContentExtractor(final Mod mod, final ModListWidget list) {
+    }
+
+    public static GlassStyle style() {
+        return AppearanceConfig.defaultToastGlass().toastStyle(0, 1f);
     }
 
     private static int iconSize() {
@@ -61,7 +51,7 @@ public final class ModListEntryContentExtractor {
         drawContext.glass()
             .dimensions(Math.round(r.x()), Math.round(r.y()), Math.round(r.w()), Math.round(r.h()))
             .cornerRadius(r.cornerRadius())
-            .style(STYLE.copy().opacity(this.opacity))
+            .style(style().opacity(this.opacity))
             .extract();
     }
 

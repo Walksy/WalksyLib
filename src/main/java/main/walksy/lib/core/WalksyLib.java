@@ -8,6 +8,7 @@ import main.walksy.lib.core.config.internal.AppearanceConfig;
 import main.walksy.lib.core.commands.WalksyLibCommands;
 import main.walksy.lib.core.config.TickableOptions;
 import main.walksy.lib.core.config.internal.PerformanceConfig;
+import main.walksy.lib.core.config.internal.GlassTestConfig;
 import main.walksy.lib.core.hud.HudSpaces;
 import main.walksy.lib.core.keybinds.KeyBinds;
 import main.walksy.lib.core.mods.Mod;
@@ -59,6 +60,7 @@ public final class WalksyLib {
     private final Changelog changelog;
     private final SuggestedMods suggestedMods;
     private final ChangelogConfig changelogPage;
+    private final GlassTestConfig glassTestPage;
     private final LogsConfig logsPage;
     private final UpdateConfig updatePage;
     private final ShieldStateDataTracker shieldStateData;
@@ -87,6 +89,7 @@ public final class WalksyLib {
         this.changelog = new Changelog();
         this.suggestedMods = new SuggestedMods();
         this.changelogPage = new ChangelogConfig();
+        this.glassTestPage = new GlassTestConfig();
         this.logsPage = new LogsConfig();
         this.updatePage = new UpdateConfig();
         this.shieldStateData = new ShieldStateDataTracker();
@@ -299,6 +302,10 @@ public final class WalksyLib {
 
     public ChangelogConfig getChangelogPage() {
         return this.changelogPage;
+    }
+
+    public GlassTestConfig getGlassTestPage() {
+        return this.glassTestPage;
     }
 
     public LogsConfig getLogsPage() {

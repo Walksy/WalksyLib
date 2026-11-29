@@ -28,6 +28,10 @@ public interface HudElement {
         return true;
     }
 
+    default boolean allowsOverlap() {
+        return true;
+    }
+
     default float defaultAnchorX() {
         return 0.5f;
     }

@@ -59,7 +59,7 @@ public abstract class ModListEntryMixin extends ObjectSelectionList.Entry<ModLis
             return;
         }
         final LiquidRect origin = ModListEntryContentExtractor.highlightRect(this.rowLeft, this.rowContentTop, this.rowRight, this.rowBottom);
-        final WalksyLibPanelScreen screen = new WalksyLibPanelScreen(WLClient.screen(), this.mod.getName(), origin, ModListEntryContentExtractor.STYLE);
+        final WalksyLibPanelScreen screen = new WalksyLibPanelScreen(WLClient.screen(), this.mod.getName(), origin, ModListEntryContentExtractor.style());
         WLClient.setScreen(this.isLibrary ? screen.openOnAllMods() : screen.preselect(this.mod.getId()));
         ci.cancel();
     }

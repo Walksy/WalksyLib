@@ -8,6 +8,8 @@ import main.walksy.lib.core.gui.WalksyLibPanelScreen;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.gui.modal.PopoverHost;
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.render.texture.Icons;
 import main.walksy.lib.core.render.WLGraphics2D;
@@ -42,6 +44,8 @@ public class CategoryOverflowButton extends WLWidget {
     private final float uiScale;
     private final GlassStyle style;
     private float hoverAnim;
+    private final PressGate gate = new PressGate();
+    private final PressFeel feel = new PressFeel();
     private boolean popoverActive;
 
     public CategoryOverflowButton(final List<Category> categories, final Consumer<Category> onSelect, final Supplier<Category> selectedSupplier, final RowContext.OpenAt openAt, final Runnable closePopover, final float panelRight, final int maxListHeight, final float panelCenterY, final int x, final int y, final int size) {
@@ -81,12 +85,15 @@ public class CategoryOverflowButton extends WLWidget {
         final boolean hovered = this.isMouseOver(mouseX, mouseY) && this.active;
         WLRenderSystem.cursors().requestControl(this.isMouseOver(mouseX, mouseY), this.active);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
-        graphics.glass()
-            .dimensions(this.getX(), this.getY(), this.getWidth(), this.getHeight())
-            .cornerRadius(this.getWidth() / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.uiScale);
+        this.feel.glass(graphics, this.getWidth() / 2f)
             .style(this.style.scaled(this.uiScale).opacity(alpha))
             .hover(this.hoverAnim)
             .extract();
+        this.feel.content(graphics, () -> this.extractChevron(graphics, alpha));
+    }
+
+    private void extractChevron(final WLGraphics2D graphics, final float alpha) {
         final float iconSize = this.getWidth() * CHEVRON_RATIO;
         Icons.CHEVRON.extract(graphics, this.getX() + (this.getWidth() - iconSize) / 2f, this.getY() + (this.getHeight() - iconSize) / 2f, iconSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
@@ -99,12 +106,23 @@ public class CategoryOverflowButton extends WLWidget {
         if (this.openAt == null) {
             return false;
         }
+        return this.gate.arm(this::isMouseOver, this::openList);
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
+    }
+
+    private void openList() {
+        if (!this.active || this.popoverActive || this.openAt == null) {
+            return;
+        }
         this.popoverActive = true;
         final LiquidRect anchor = new LiquidRect(this.getX(), this.getY(), this.getWidth(), this.getHeight(), this.getWidth() / 2f);
         final CategoryListPopover content = new CategoryListPopover();
         final float y = this.panelCenterY - content.preferredHeight() / 2f;
         this.openAt.accept(anchor, this.panelRight + PANEL_GAP * this.uiScale, y, content);
-        return true;
     }
 
     private final class CategoryListPopover implements PopoverHost.PopoverContent {
@@ -115,7 +133,7 @@ public class CategoryOverflowButton extends WLWidget {
 
         @Override
         public GlassStyle originStyle() {
-            return WalksyLibPanelScreen.panelStyle().scaled(CategoryOverflowButton.this.uiScale).layer(PopoverHost.PANEL_LAYER);
+            return PopoverHost.panelStyle(PopoverHost.PANEL_LAYER).scaled(CategoryOverflowButton.this.uiScale);
         }
 
         @Override
@@ -131,6 +149,16 @@ public class CategoryOverflowButton extends WLWidget {
         @Override
         public void onClosed() {
             CategoryOverflowButton.this.popoverActive = false;
+        }
+
+        @Override
+        public boolean hasTriggerHandoff() {
+            return true;
+        }
+
+        @Override
+        public void extractTriggerHandoff(final WLGraphics2D graphics, final float handoff) {
+            CategoryOverflowButton.this.extractChevron(graphics, handoff * Mth.clamp(CategoryOverflowButton.this.getAlpha(), 0f, 1f));
         }
 
         @Override
@@ -170,13 +198,16 @@ public class CategoryOverflowButton extends WLWidget {
 
         @Override
         public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick, final int panelX, final int panelY, final int panelW, final int panelH) {
-            if (!this.list.click(event.y(), panelY, panelH, this.scrollY)) {
-                return false;
-            }
-            if (CategoryOverflowButton.this.closePopover != null) {
-                CategoryOverflowButton.this.closePopover.run();
-            }
-            return true;
+            return this.list.click(event.y(), panelY, panelH, this.scrollY, (px, py) -> px >= panelX && px < panelX + panelW && py >= panelY && py < panelY + panelH, () -> {
+                if (CategoryOverflowButton.this.closePopover != null) {
+                    CategoryOverflowButton.this.closePopover.run();
+                }
+            });
+        }
+
+        @Override
+        public boolean mouseReleased(final MouseButtonEvent event) {
+            return this.list.release(event.x(), event.y());
         }
 }
 }

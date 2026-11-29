@@ -545,6 +545,9 @@ public class InventoryOptionWidget extends OptionRowWidget<ItemInventory> {
 
     @Override
     public boolean mouseReleased(final MouseButtonEvent event) {
+        if (WLButton.release(this.clearButton, event)) {
+            return true;
+        }
         if (this.cursor.pressing()) {
             final List<ItemSpec> changed = this.cursor.release(this.slotList(), RULES);
             if (changed != null && this.isInteractive()) {
@@ -559,7 +562,6 @@ public class InventoryOptionWidget extends OptionRowWidget<ItemInventory> {
         final boolean wasDragging = this.dragging;
         this.pressedSlot = -1;
         this.dragging = false;
-        this.clearButton.onRelease(event);
         if (!this.isInteractive()) {
             return true;
         }

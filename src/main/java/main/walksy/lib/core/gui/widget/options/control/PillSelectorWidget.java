@@ -1,5 +1,8 @@
 package main.walksy.lib.core.gui.widget.options.control;
 
+import main.walksy.lib.core.gui.widget.PressGate;
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.WLButton;
 import main.walksy.lib.core.gui.widget.ResetButton;
 import main.walksy.lib.core.gui.widget.ScrollGlide;
 import main.walksy.lib.core.render.WLRenderSystem;
@@ -14,8 +17,8 @@ import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
-import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 
@@ -29,15 +32,16 @@ import main.walksy.lib.core.gui.widget.options.RowContext;
 import net.minecraft.util.Mth;
 
 public final class PillSelectorWidget<T> {
+    private final PressFeel feel = new PressFeel();
+    private java.util.function.BooleanSupplier held;
     private static final float TEXT_INSET = 8f;
     private static final float HOVER_SPEED = 14f;
     private static final float ROW_HOVER_HIGHLIGHT = 0.5f;
     private static final float ROW_INSET_X = 4f;
     private static final float ROW_INSET_Y = 3f;
     private static final float DIM_ALPHA = 0.75f;
-    private static final float MATERIALIZE_IN_SPEED = 20f;
-    private static final float MATERIALIZE_OUT_SPEED = 12f;
-    private static final int GLASS_BLUR = LiquidGlassConstants.BLUR_POPOVER;
+    private static final float MATERIALIZE_IN_SECONDS = 0.24f;
+    private static final float MATERIALIZE_OUT_SECONDS = 0.2f;
     private static final float SCROLL_GLIDE_SPEED = 18f;
     private static final float SCROLL_BAR_W = 1.5f;
     private static final float SCROLL_BAR_INSET = 2.5f;
@@ -126,23 +130,26 @@ public final class PillSelectorWidget<T> {
         WLRenderSystem.cursors().requestIf(hovered, Cursors.Cursor.POINTER);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, delta / 20f);
         if (this.popoverActive) {
+            this.feel.update(false, mouseX, mouseY, pillX0, pillY, pillW, pillH, this.uiScale);
             if (this.landing > 0.001f) {
-                graphics.glass()
-                    .dimensions(pillX0, pillY, pillW, pillH)
-                    .cornerRadius(pillH / 2f)
+                this.feel.glass(graphics, pillH / 2f)
                     .style(this.pillStyle.scaled(this.uiScale).opacity(alpha * this.landing))
                     .hover(this.hoverAnim)
                     .extract();
             }
             return;
         }
-        graphics.glass()
-            .dimensions(pillX0, pillY, pillW, pillH)
-            .cornerRadius(pillH / 2f)
+        this.feel.update(this.held != null && this.held.getAsBoolean() && WLButton.isLeftMouseDown(), mouseX, mouseY, pillX0, pillY, pillW, pillH, this.uiScale);
+        this.feel.glass(graphics, pillH / 2f)
             .style(this.pillStyle.scaled(this.uiScale).opacity(alpha))
             .hover(this.hoverAnim)
             .extract();
-        ResetButton.lift(this.pillStyle.getLayer() > PopoverHost.PANEL_LAYER, this.pillStyle.getLayer(), () -> this.extractPillLabel(graphics, name, size, chevronSize, alpha));
+        ResetButton.lift(this.pillStyle.getLayer() > PopoverHost.PANEL_LAYER, this.pillStyle.getLayer(), () -> this.feel.content(graphics, () -> this.extractPillLabel(graphics, name, size, chevronSize, alpha)));
+    }
+
+    public PillSelectorWidget<T> heldBy(final java.util.function.BooleanSupplier held) {
+        this.held = held;
+        return this;
     }
 
     private void extractPillLabel(final WLGraphics2D graphics, final String name, final float size, final float chevronSize, final float alpha) {
@@ -162,16 +169,29 @@ public final class PillSelectorWidget<T> {
 
     private GlassStyle flatBase() {
         return this.pillStyle.copy()
-            .layer(this.panelLayer)
-            .outlineDirectional(Theme.get().outlineWidth(), Theme.get().shadowColor(), 0f, 0f, 0f, 0f);
+            .layer(this.panelLayer);
     }
 
     private GlassStyle glassBase() {
-        return LiquidKnob.bevelKnobStyle(this.panelLayer).blurRadius(GLASS_BLUR).fadeKey(this.pillStyle.getFadeKey());
+        final GlassStyle pill = this.pillStyle;
+        return PopoverHost.panelStyle(this.panelLayer)
+            .fadeKey(pill.getFadeKey())
+            .shadow(pill.getShadowExpand(), pill.getShadowFactor(), pill.getShadowOffsetX(), pill.getShadowOffsetY())
+            .shadowColor(pill.getShadowColor(), pill.getShadowColorAlpha());
     }
 
     private LiquidRect screenRect() {
         return new LiquidRect(this.screenX0, this.screenY0, this.screenW, this.screenH, this.screenH / 2f);
+    }
+
+    private LiquidRect pressedScreenRect() {
+        if (this.pillW <= 0f || this.pillH <= 0f || this.feel.w() <= 0f || this.feel.h() <= 0f) {
+            return new LiquidRect(this.screenX0, this.screenY0, this.screenW, this.screenH, this.screenH / 2f);
+        }
+        final float sx = this.screenW / this.pillW;
+        final float sy = this.screenH / this.pillH;
+        final float h = this.feel.h() * sy;
+        return new LiquidRect(this.screenX0 + (this.feel.x() - this.pillX0) * sx, this.screenY0 + (this.feel.y() - this.pillY0) * sy, this.feel.w() * sx, h, h / 2f);
     }
 
     public boolean isOpen() {
@@ -200,6 +220,7 @@ public final class PillSelectorWidget<T> {
     }
 
     private final class ValueListPopover implements PopoverHost.PopoverContent {
+        private final PressGate gate = new PressGate();
         private static final MorphProfile DROPDOWN_MORPH = MorphProfile.dropdown();
         private final List<T> constants;
         private final float rowHeight;
@@ -207,7 +228,6 @@ public final class PillSelectorWidget<T> {
         private final float[] hoverAnim;
         private final GlassStyle flatBase;
         private final GlassStyle glassBase;
-        private final GlassStyle hoverShade;
         private final ScrollGlide glide = new ScrollGlide();
         private float scrollY;
         private float scrollTarget;
@@ -215,6 +235,7 @@ public final class PillSelectorWidget<T> {
         private float hostAlpha = 1f;
         private boolean closing;
         private T confirmedForClose;
+        private final LiquidRect start = PillSelectorWidget.this.pressedScreenRect();
 
         ValueListPopover(final List<T> constants, final float rowHeight, final float textSize) {
             this.constants = constants;
@@ -223,17 +244,18 @@ public final class PillSelectorWidget<T> {
             this.hoverAnim = new float[constants.size()];
             this.flatBase = PillSelectorWidget.this.flatBase();
             this.glassBase = PillSelectorWidget.this.glassBase();
-            this.hoverShade = ModWidget.rowStyle()
-                .layer(PillSelectorWidget.this.panelLayer + 1)
-                .fadeKey(PillSelectorWidget.this.pillStyle.getFadeKey() ^ 0x54ADEL);
         }
 
         @Override
         public GlassStyle originStyle() {
-            final float m = Mth.clamp(this.materialize, 0f, 1f);
-            final GlassStyle s = GlassStyle.lerp(this.flatBase, this.glassBase, m);
-            s.blurRadius(m < 0.5f ? this.flatBase.getBlurRadius() : GLASS_BLUR);
-            return s.scaled(PillSelectorWidget.this.uiScale);
+            final float lin = Mth.clamp(this.materialize, 0f, 1f);
+            final float m = lin * lin * (3f - 2f * lin);
+            return GlassStyle.lerp(this.flatBase, this.glassBase, m).scaled(PillSelectorWidget.this.uiScale);
+        }
+
+        @Override
+        public LiquidRect morphStart() {
+            return this.start;
         }
 
         @Override
@@ -344,7 +366,7 @@ public final class PillSelectorWidget<T> {
 
         private void extractRows(final WLGraphics2D graphics, final int panelX, final int panelY, final int panelW, final int panelH, final int mouseX, final int mouseY, final float dtSeconds, final float reveal, final float scroll) {
             final float uiScale = PillSelectorWidget.this.uiScale;
-            this.materialize = MathUtils.approach(this.materialize, this.closing ? 0f : 1f, this.closing ? MATERIALIZE_OUT_SPEED : MATERIALIZE_IN_SPEED, dtSeconds);
+            this.materialize = UiStyle.minecraft() ? (this.closing ? 0f : 1f) : Mth.clamp(this.materialize + (this.closing ? -dtSeconds / MATERIALIZE_OUT_SECONDS : dtSeconds / MATERIALIZE_IN_SECONDS), 0f, 1f);
             final float capHeight = this.textSize * 0.59043f;
             final float rowInsetX = ROW_INSET_X * uiScale;
             final float rowInsetY = ROW_INSET_Y * uiScale;
@@ -362,12 +384,7 @@ public final class PillSelectorWidget<T> {
                 WLRenderSystem.cursors().requestIf(hovered, Cursors.Cursor.POINTER);
                 this.hoverAnim[i] = MathUtils.approach(this.hoverAnim[i], hovered ? 1f : 0f, HOVER_SPEED, dtSeconds);
                 if (!selected && this.hoverAnim[i] > 0.001f) {
-                    final float shadeAlpha = this.hoverShade.getOpacity() * reveal * this.hoverAnim[i] * ROW_HOVER_HIGHLIGHT;
-                    graphics.glass()
-                        .dimensions(panelX + rowInsetX, ry0 + rowInsetY, panelW - rowInsetX * 2f, this.rowHeight - rowInsetY * 2f)
-                        .cornerRadius(rowRadius)
-                        .style(this.hoverShade.scaled(uiScale).opacity(shadeAlpha))
-                        .extract();
+                    ModWidget.extractHighlight(graphics, panelX + rowInsetX, ry0 + rowInsetY, panelW - rowInsetX * 2f, this.rowHeight - rowInsetY * 2f, rowRadius, reveal * this.hoverAnim[i] * ROW_HOVER_HIGHLIGHT);
                 }
                 final String text = selected && this.confirmedForClose != null ? PillSelectorWidget.this.label.apply(this.confirmedForClose) : PillSelectorWidget.this.label.apply(this.constants.get(i));
                 final float baseline = selected ? PillSelectorWidget.this.screenY0 + PillSelectorWidget.this.screenH / 2f + capHeight * 0.5f - scroll : ry0 + this.rowHeight / 2f + capHeight * 0.5f;
@@ -409,11 +426,17 @@ public final class PillSelectorWidget<T> {
             if (row < 0 || row >= this.constants.size()) {
                 return false;
             }
-            PillSelectorWidget.this.onChange.accept(this.constants.get(row));
-            if (PillSelectorWidget.this.closePopover != null) {
-                PillSelectorWidget.this.closePopover.run();
-            }
-            return true;
+            return this.gate.arm((px, py) -> !this.closing && px >= panelX && px < panelX + panelW && py >= panelY && py < panelY + panelH && (int) ((py - panelY + this.scrollY) / this.rowHeight) == row, () -> {
+                PillSelectorWidget.this.onChange.accept(this.constants.get(row));
+                if (PillSelectorWidget.this.closePopover != null) {
+                    PillSelectorWidget.this.closePopover.run();
+                }
+            });
+        }
+
+        @Override
+        public boolean mouseReleased(final MouseButtonEvent event) {
+            return this.gate.release(event.x(), event.y());
         }
 }
 }

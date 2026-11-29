@@ -14,6 +14,7 @@ import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.core.mods.Mod;
 import main.walksy.lib.core.config.internal.AppearanceConfig;
 import main.walksy.lib.core.config.internal.PerformanceConfig;
+import main.walksy.lib.core.config.internal.GlassTestConfig;
 import main.walksy.lib.core.render.perf.PerformanceMonitorWindow;
 import main.walksy.lib.core.config.serialization.SpriteCache;
 import main.walksy.lib.core.teams.GlobalTeams;
@@ -39,6 +40,7 @@ import main.walksy.lib.core.gui.widget.LinkButton;
 import main.walksy.lib.core.gui.widget.ModWidget;
 import main.walksy.lib.core.gui.widget.ResetButton;
 import main.walksy.lib.core.gui.widget.ScrollPanel;
+import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.gui.widget.SearchBar;
 import main.walksy.lib.core.gui.widget.options.category.CategoryTabBar;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
@@ -79,6 +81,19 @@ public class WalksyLibPanelScreen extends WLScreen {
     public static final int PANEL_LAYER = 0;
     private static final float REST_TOLERANCE_PX = 0.25f;
     private static final float PANEL_CORNER_RADIUS = 18f;
+    private static final float PANEL_REFRACTION_REACH = 0.34f;
+    private static final float LARGE_RING = 0.4f;
+    private static final float LARGE_GLOW_PIXELS = 8f;
+    private static final float LARGE_TOP_GLOW = 0.12f;
+    private static final float LARGE_BOTTOM_GLOW = 0.03f;
+    private static final float LARGE_OUTLINE_TOP = 0.6f;
+    private static final float LARGE_OUTLINE_BOTTOM = 1f;
+    private static final float LARGE_OUTLINE_WIDTH = 1f;
+    private static final int LARGE_OUTLINE_COLOR = 0x000000;
+    private static final float LARGE_OUTLINE_ALPHA = 0.8f;
+    private static final float LARGE_SHADOW_ALPHA = 0.15f;
+    private static final float LARGE_SHADOW_EXPAND = 16f;
+    private static final float LARGE_SHADOW_OFFSET_Y = 6f;
 
     private static final boolean FLAT_PANEL_STYLE = false;
     private static final float FLAT_PANEL_OPACITY = 0.8f;
@@ -112,7 +127,7 @@ public class WalksyLibPanelScreen extends WLScreen {
     private static final int ALL_MODS_CONTENT_TOP_INSET = 8;
 
     private static final int TAB_EDGE_LIFT = 4;
-    private static final int TAB_HEIGHT = 26;
+    private static final int TAB_HEIGHT = CategoryTabBar.HEIGHT;
     private static final float SMALL_CHROME_GLARE_RANGE = 11f;
     private final LiquidTransition transition;
     private final LiquidRect origin;
@@ -181,6 +196,7 @@ public class WalksyLibPanelScreen extends WLScreen {
     private Mod keyBindsLibraryMod;
     private Mod logsLibraryMod;
     private Mod changelogLibraryMod;
+    private Mod glassTestLibraryMod;
     private Mod updateLibraryMod;
     private boolean builtWithUpdateRow;
     private boolean builtWithBanner;
@@ -191,23 +207,25 @@ public class WalksyLibPanelScreen extends WLScreen {
         return new GlassStyle()
             .layer(PANEL_LAYER)
             .blurRadius(LiquidGlassConstants.BLUR_PANEL)
-            .tint(WalksyLib.getInstance().getAppearancePage().panelTint(), Theme.get().panelTintAlpha())
+            .tint(Theme.get().panelTint(), Theme.get().panelTintAlpha())
             .toneRange(Theme.get().toneFloor(), Theme.get().toneCeiling())
-            .chroma(Theme.get().chroma())
-            .refractionReach(0.34f)
+            .chroma(Theme.get().panelChroma())
+            .refractionReach(PANEL_REFRACTION_REACH)
             .refractionThickness(6f)
             .refractionFactor(1.6f)
             .refractionDispersion(0f)
             .lensFold(1f)
             .refractionShift(0f)
-            .fresnelFactor(1.5f)
-            .glareFactor(6f)
-            .glareRange(34f)
-            .glareHardness(9f)
+            .fresnelFactor(0f)
+            .glareFactor(0f)
+            .glareRange(0f)
+            .glareHardness(0f)
             .brightEdge(0f)
-            .edgeDarken(Theme.get().edgeDarkenColor(), Theme.get().edgeDarken())
-            .rimLight(Theme.get().rimLightColor(), Theme.get().rimLightPanel())
-            .outline(Theme.get().outlineWidth(), Theme.get().shadowColor(), Theme.get().outlineAlpha());
+            .edgeDarken(0f)
+            .innerRim(LiquidKnob.PANEL_RING_COLOR, LARGE_RING, true)
+            .edgeProfile(LARGE_GLOW_PIXELS / Math.max(1f, DevicePixels.perLogicalY()), LARGE_TOP_GLOW, LARGE_RING, LARGE_BOTTOM_GLOW, LARGE_OUTLINE_TOP, LARGE_OUTLINE_BOTTOM)
+            .outlineWithShadow(LARGE_OUTLINE_WIDTH, LARGE_OUTLINE_COLOR, LARGE_OUTLINE_ALPHA, LARGE_SHADOW_ALPHA, LARGE_SHADOW_EXPAND, LARGE_SHADOW_OFFSET_Y)
+            .themed();
     }
 
     private static GlassStyle flatPanelLook() {
@@ -223,7 +241,8 @@ public class WalksyLibPanelScreen extends WLScreen {
             .glareFactor(0f)
             .brightEdge(0f)
             .shadow(Theme.get().shadowExpand() * 2.5f, Theme.get().shadowFactor(), 0f, Theme.get().shadowOffsetY() * 2f)
-            .shadowColor(Theme.get().shadowColor(), Theme.get().shadowAlpha());
+            .shadowColor(Theme.get().shadowColor(), Theme.get().shadowAlpha())
+            .themed();
     }
 
     public static GlassStyle sidebarStyle() {
@@ -242,17 +261,19 @@ public class WalksyLibPanelScreen extends WLScreen {
             .glareHardness(9f)
             .rimLight(Theme.get().rimLightColor(), Theme.get().rimLightChrome())
             .edgeDarken(Theme.get().edgeDarkenColor(), Theme.get().chromeEdgeDarken())
-            .standardShadow();
+            .standardShadow()
+            .themed();
     }
 
     public static GlassStyle sidebarPanelStyle() {
         return LiquidKnob.bevelKnobStyle(SIDEBAR_LAYER)
-            .blurRadius(sidebarStyle().getBlurRadius())
-            .tint(chromeTintColor(), chromeTintAlpha());
+            .innerShadow(Theme.get().innerShadow())
+            .blurRadius(sidebarStyle().getBlurRadius());
     }
 
     public static GlassStyle floatingChromeStyle() {
-        return sidebarStyle().copy().glareRange(SMALL_CHROME_GLARE_RANGE);
+        return sidebarStyle().copy().glareRange(SMALL_CHROME_GLARE_RANGE)
+            .labelled();
     }
 
     public static GlassStyle panelStyle() {
@@ -345,11 +366,26 @@ public class WalksyLibPanelScreen extends WLScreen {
         this.swapPanelFrom = this.panelShellStyle();
         this.swapSidebarFrom = this.sidebarShellStyle();
         final LiquidRect before = this.getBounds();
+        final ScrollPanel previousScroll = this.detailScroll();
         apply.run();
         this.rebuildWidgets();
+        final ScrollPanel nextScroll = this.detailScroll();
+        if (nextScroll != null && nextScroll != previousScroll) {
+            nextScroll.carryScroll(previousScroll);
+        }
         final LiquidRect after = this.getBounds();
         if (!before.equals(after)) {
             this.transition.reshape(before, after);
+        }
+    }
+
+    private void rebuildInPlace() {
+        this.pendingAppearanceRebuild = -1;
+        final ScrollPanel previous = this.detailScroll();
+        this.rebuildWidgets();
+        final ScrollPanel next = this.detailScroll();
+        if (next != null && next != previous) {
+            next.carryScroll(previous);
         }
     }
 
@@ -402,10 +438,12 @@ public class WalksyLibPanelScreen extends WLScreen {
 
     private GlassStyle panelShellStyle() {
         final GlassStyle basePanelStyle = FLAT_PANEL_STYLE ? flatPanelLook() : panelSheetStyle();
-        final GlassStyle style = this.originStyle == null ? basePanelStyle : GlassStyle.lerp(this.originStyle, basePanelStyle, this.transition.value());
-        if (this.originStyle != null) {
-            style.blurRadius(this.transition.value() < 0.5f ? this.originStyle.getBlurRadius() : basePanelStyle.getBlurRadius());
+        final float t = this.transition.value();
+        if (this.originStyle == null || t >= 1f) {
+            return basePanelStyle.scaled(this.uiScale);
         }
+        final GlassStyle style = GlassStyle.lerp(this.originStyle, basePanelStyle, t);
+        style.blurRadius(t < 0.5f ? this.originStyle.restyled().getBlurRadius() : basePanelStyle.restyled().getBlurRadius());
         return style.scaled(this.uiScale);
     }
 
@@ -477,7 +515,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         this.sidebarH = this.targetH - sidebarMargin * 2;
         final int searchX = this.targetX + this.targetW - sidebarMargin - searchBarWidth;
         final int searchY = this.targetY + sidebarMargin;
-        this.searchBar = new SearchBar(searchX, searchY, searchBarWidth, searchBarHeight, this::applySearch).setLiftedText(true);
+        this.searchBar = new SearchBar(searchX, searchY, searchBarWidth, searchBarHeight, this::applySearch).setLiftedText(true).deepLens();
         this.searchBar.setValue(this.searchQuery);
         this.addRenderableWidget(this.searchBar);
         final int resetButtonWidth = ResetButton.preferredWidth("Reset", searchBarHeight);
@@ -519,6 +557,10 @@ public class WalksyLibPanelScreen extends WLScreen {
             final Mod changelog = this.changelogMod();
             if (changelog != null) {
                 sidebarScroll.addChild(modRowGap, (x, y, w) -> new ModWidget(changelog, this::selectMod, () -> this.selectedMod, ChangelogConfig.PAGE, Icons.CHANGELOG, x, y, w, modRowHeight));
+            }
+            final Mod glassTest = this.glassTestMod();
+            if (glassTest != null) {
+                sidebarScroll.addChild(modRowGap, (x, y, w) -> new ModWidget(glassTest, this::selectMod, () -> this.selectedMod, GlassTestConfig.CATEGORY, Icons.APPEARANCE, x, y, w, modRowHeight));
             }
             sidebarScroll.addChild(modRowGap, (x, y, w) -> new SidebarActionRow(x, y, w, modRowHeight, "All Mods", Icons.ALL_MODS, this::showAllMods, () -> this.showingAllMods));
         }
@@ -585,6 +627,9 @@ public class WalksyLibPanelScreen extends WLScreen {
         }
         if (UpdateConfig.CATEGORY.equals(category)) {
             return this.updateMod();
+        }
+        if (GlassTestConfig.CATEGORY.equals(category)) {
+            return this.glassTestMod();
         }
         return null;
     }
@@ -666,6 +711,19 @@ public class WalksyLibPanelScreen extends WLScreen {
                 .orElse(null);
         }
         return this.changelogLibraryMod;
+    }
+
+    private Mod glassTestMod() {
+        if (!WalksyLibConstants.DEV_BUILD) {
+            return null;
+        }
+        if (this.glassTestLibraryMod == null) {
+            this.glassTestLibraryMod = FabricLoader.getInstance()
+                .getModContainer(WalksyLibConstants.NAMESPACE)
+                .map(container -> new Mod(container, WalksyLib.getInstance().getGlassTestPage().config(), GlassTestConfig.CATEGORY))
+                .orElse(null);
+        }
+        return this.glassTestLibraryMod;
     }
 
     private Mod devMod() {
@@ -948,7 +1006,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         return x;
     }
 
-    private void buildTitleLinks() {
+    private int @Nullable [] buildTitleLinks() {
         final int size = Math.round(MOD_TITLE_SIZE * this.uiScale * LINK_BUTTON_RATIO);
         final float capHeight = MOD_TITLE_SIZE * this.uiScale * TITLE_CAP_HEIGHT_RATIO;
         final int y = Math.round(this.titleBaseline() - capHeight / 2f - size / 2f);
@@ -964,6 +1022,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             this.detailWidgets.add(link);
             x += size + Math.round(LINK_GAP * this.uiScale);
         }
+        return x + size > limit ? null : new int[] {x, y, size};
     }
 
     private String modSubtitle() {
@@ -1009,7 +1068,21 @@ public class WalksyLibPanelScreen extends WLScreen {
     }
 
     private RowContext rowContext() {
-        return new RowContext(option -> { }, (anchor, content) -> this.activePopover.open(anchor, this.width, this.height, content), (anchor, content) -> this.activePopover.openCentered(anchor, this.targetX, this.targetY, this.targetW, this.targetH, this.width, this.height, content), (anchor, x, y, content) -> this.activePopover.openAt(anchor, x, y, this.width, this.height, content), this.activePopover::close);
+        return new RowContext(option -> { }, (anchor, content) -> {
+            this.activePopover.open(anchor, this.width, this.height, content);
+            this.rideDetailScroll();
+        }, (anchor, content) -> {
+            this.activePopover.openCentered(anchor, this.targetX, this.targetY, this.targetW, this.targetH, this.width, this.height, content);
+            this.rideDetailScroll();
+        }, (anchor, x, y, content) -> {
+            this.activePopover.openAt(anchor, x, y, this.width, this.height, content);
+            this.rideDetailScroll();
+        }, this.activePopover::close);
+    }
+
+    private void rideDetailScroll() {
+        final ScrollPanel scroll = this.detailScroll();
+        this.activePopover.rideScroll(scroll == null ? null : scroll::scrollOffset, scroll == null ? null : () -> new int[] {scroll.getX(), scroll.getY(), scroll.getX() + scroll.getWidth(), scroll.getY() + scroll.getHeight()});
     }
 
     private void buildUpdatePane() {
@@ -1071,7 +1144,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         if (this.selectedCategory == null || !categories.contains(this.selectedCategory)) {
             this.selectedCategory = categories.isEmpty() ? null : categories.get(0);
         }
-        this.buildTitleLinks();
+        final int[] updateSlot = this.buildTitleLinks();
         final int titleRowHeight = Math.round(MOD_TITLE_SIZE * scale) + Math.round(6 * scale) + this.subtitleRowHeight();
         final int titleTabsGap = Math.round(TITLE_TABS_GAP * scale);
         final int tabHeight = Math.round(TAB_HEIGHT * scale);
@@ -1123,26 +1196,31 @@ public class WalksyLibPanelScreen extends WLScreen {
                 this.categoryOverflow = overflow;
             }
         }
-        int scrollY = showTabs ? tabsRowY + tabHeight + scrollGap : tabsRowY;
+        final int scrollY = showTabs ? tabsRowY + tabHeight + scrollGap : tabsRowY;
         final ModUpdate modUpdate = this.bannerUpdateFor(mod);
-        final boolean bannerShown = modUpdate != null;
-        this.builtWithBanner = bannerShown;
-        if (bannerShown) {
-            final int bannerH = Math.round(ModUpdateBanner.preferredHeight(scale));
-            final ModUpdateBanner banner = new ModUpdateBanner(modUpdate, this.contentX, scrollY, this.contentW);
-            this.addRenderableWidget(banner);
-            this.detailWidgets.add(banner);
-            scrollY += bannerH + scrollGap;
-        }
+        this.builtWithBanner = modUpdate != null;
         final int scrollH = Math.max(1, (this.contentY + this.contentH) - scrollY);
-        if (!searching && this.selectedCategory == null) {
+        final ScrollPanel scroll = !searching && this.selectedCategory == null ? null : new ScrollPanel(this.contentX, scrollY, this.contentW, scrollH);
+        if (scroll == null) {
+            if (modUpdate != null) {
+                final ModUpdateBanner banner = new ModUpdateBanner(modUpdate, this.contentX, scrollY, this.contentW, null, null);
+                this.addRenderableWidget(banner);
+                this.detailWidgets.add(banner);
+            }
             return;
         }
-        final ScrollPanel scroll = new ScrollPanel(this.contentX, scrollY, this.contentW, scrollH);
+        if (modUpdate != null) {
+            final ModUpdateBanner banner = new ModUpdateBanner(modUpdate, this.contentX, scrollY, scroll.contentWidth(), updateSlot, scroll);
+            scroll.setHeader(banner);
+            scroll.setContentInsetTop(banner.getHeight() + scrollGap);
+            final WLWidget shortcut = banner.shortcut();
+            if (shortcut != null) {
+                this.addRenderableWidget(shortcut);
+                this.detailWidgets.add(shortcut);
+            }
+        }
         final int edgeTop;
-        if (bannerShown) {
-            edgeTop = scrollY;
-        } else if (showTabs) {
+        if (showTabs) {
             edgeTop = tabsRowY - Math.round(TAB_EDGE_LIFT * this.uiScale);
         } else {
             edgeTop = tabsRowY - titleTabsGap;
@@ -1330,10 +1408,11 @@ public class WalksyLibPanelScreen extends WLScreen {
             this.pressTarget = PressTarget.NONE;
             return true;
         }
-        if (this.activePopover.isOpen() && this.tabBar != null && this.tabBar.isMouseOver(click.x(), click.y()) && !this.activePopover.isOverPanel(click.x(), click.y())) {
+        final boolean popoverTakesInput = this.activePopover.takesInput();
+        if (popoverTakesInput && this.tabBar != null && this.tabBar.isMouseOver(click.x(), click.y()) && !this.activePopover.isOverPanel(click.x(), click.y())) {
             this.activePopover.closeInstant();
         }
-        if (this.activePopover.isOpen() && this.activePopover.mouseClicked(click, doubled)) {
+        if (popoverTakesInput && this.activePopover.isOpen() && this.activePopover.mouseClicked(click, doubled)) {
             this.pressTarget = PressTarget.POPOVER;
             return true;
         }
@@ -1376,7 +1455,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         if (capturing != null) {
             return capturing.keyPressed(event);
         }
-        if (this.activePopover.isOpen()) {
+        if (this.activePopover.takesInput()) {
             return this.activePopover.keyPressed(event);
         }
         return super.keyPressed(event);
@@ -1384,7 +1463,7 @@ public class WalksyLibPanelScreen extends WLScreen {
 
     @Override
     public boolean charTyped(final CharacterEvent event) {
-        if (this.activePopover.isOpen()) {
+        if (this.activePopover.takesInput()) {
             return this.activePopover.charTyped(event);
         }
         return super.charTyped(event);
@@ -1395,7 +1474,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         if (WalksyLibConstants.DEV_BUILD && PerformanceMonitorWindow.get().contains(mouseX, mouseY)) {
             return true;
         }
-        if (this.activePopover.isOpen()) {
+        if (this.activePopover.takesInput()) {
             this.activePopover.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             return true;
         }
@@ -1406,7 +1485,7 @@ public class WalksyLibPanelScreen extends WLScreen {
     public void tick() {
         super.tick();
         if (this.pendingSwap == null && this.pendingAppearanceRebuild >= 0 && !WalksyLib.getInstance().getMouseHandler().isLeftDown() && this.pendingAppearanceRebuild-- == 0) {
-            this.beginSwap(() -> {}, false);
+            this.rebuildInPlace();
         }
         if (this.editHudRow != null) {
             this.editHudRow.active = HudEditScreen.hasAnything();

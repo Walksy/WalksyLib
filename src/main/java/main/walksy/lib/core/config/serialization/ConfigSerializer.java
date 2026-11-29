@@ -15,11 +15,13 @@ import main.walksy.lib.core.config.serialization.adapters.WLColorAdapter;
 import main.walksy.lib.core.config.serialization.adapters.IdentifierAdapter;
 import main.walksy.lib.core.config.serialization.adapters.IdentifierWrapperAdapter;
 import main.walksy.lib.core.config.serialization.adapters.ItemInventoryAdapter;
+import main.walksy.lib.core.config.serialization.adapters.LiquidGlassAdapter;
 import main.walksy.lib.core.config.serialization.adapters.PixelGridAdapter;
 import main.walksy.lib.core.config.serialization.adapters.PixelGridAnimationAdapter;
 import main.walksy.lib.core.config.serialization.adapters.WLKeyMappingAdapter;
 import main.walksy.lib.api.config.value.CroppedTexture;
 import main.walksy.lib.api.config.value.ItemInventory;
+import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.api.config.value.ModLinks;
 import main.walksy.lib.api.config.value.Preview;
 import main.walksy.lib.api.config.value.PixelGrid;
@@ -50,6 +52,7 @@ public final class ConfigSerializer {
         .registerTypeAdapter(IdentifierWrapper.class, new IdentifierWrapperAdapter())
         .registerTypeAdapter(Identifier.class, new IdentifierAdapter())
         .registerTypeAdapter(CroppedTexture.class, new CroppedTextureAdapter())
+        .registerTypeAdapter(LiquidGlass.class, new LiquidGlassAdapter())
         .registerTypeAdapter(WLKeyMapping.class, new WLKeyMappingAdapter())
         .setPrettyPrinting()
         .create();

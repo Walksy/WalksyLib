@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.widget.options;
 
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.gui.widget.ResetButton;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.gui.style.Theme;
@@ -21,6 +22,7 @@ import java.util.function.Consumer;
 import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 
 public final class AllModsPaneWidget extends WLWidget {
+    private final PressGate gate = new PressGate();
     private static final float CARD_W = 150f;
     private static final float CARD_H = 62f;
     private static final float CARD_GAP = 8f;
@@ -160,10 +162,15 @@ public final class AllModsPaneWidget extends WLWidget {
             final float x = this.cardX(i);
             final float y = this.cardY(i);
             if (event.x() >= x && event.x() < x + this.cardW && event.y() >= y && event.y() < y + this.cardH) {
-                this.onSelect.accept(this.mods.get(i));
-                return true;
+                final int index = i;
+                return this.gate.arm((px, py) -> index < this.mods.size() && px >= this.cardX(index) && px < this.cardX(index) + this.cardW && py >= this.cardY(index) && py < this.cardY(index) + this.cardH, () -> this.onSelect.accept(this.mods.get(index)));
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 }

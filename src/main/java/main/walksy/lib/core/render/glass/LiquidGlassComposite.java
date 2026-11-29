@@ -167,9 +167,19 @@ public final class LiquidGlassComposite {
         runtime.beginComposite();
         final List<Integer> radii = uniforms.getBlurRadiiForSlot(0);
         if (!uniforms.layerBlurInline()) {
-            runtime.buildBlurs(mainTarget, radii, uniforms.getBlurRegion(0, fbW, fbH));
+            final int[][] blurRegions = uniforms.getBlurRegions(0, fbW, fbH);
+            if (blurRegions != null) {
+                runtime.buildBlursPerRadius(mainTarget, radii, r -> uniforms.getBlurRegionsForRadius(0, r, fbW, fbH), blurRegions);
+            } else {
+                runtime.buildBlurs(mainTarget, radii, uniforms.getBlurRegion(0, fbW, fbH));
+            }
         }
         final int[] area = uniforms.layerArea();
+        final int[][] boxes = uniforms.getPassScissors(0, fbW, fbH);
+        final boolean split = boxes != null && boxes.length > 1;
+        if (split) {
+            WLRenderSystem.clear(runtime.layerTarget());
+        }
         try (final WLPass pass = WLRenderSystem.pass(LAYER_PASS_LABEL, runtime.layerTarget())) {
             pass.pipeline(LiquidGlassPipelines.getGuiPipeline());
             pass.uniform("SamplerInfo", uniforms.getSamplerInfoBuffer());
@@ -188,8 +198,15 @@ public final class LiquidGlassComposite {
                 }
                 pass.texture(BLUR_SAMPLERS[i], view != null ? view : mainTarget, WLFilter.LINEAR);
             }
-            pass.scissor(area[0], area[1], area[2], area[3]);
-            pass.drawFullscreenQuad();
+            if (split) {
+                for (final int[] box : boxes) {
+                    pass.scissor(box[0], box[1], box[2], box[3]);
+                    pass.drawFullscreenQuad();
+                }
+            } else {
+                pass.scissor(area[0], area[1], area[2], area[3]);
+                pass.drawFullscreenQuad();
+            }
         }
         uniforms.markLayerValid();
     }
@@ -254,7 +271,13 @@ public final class LiquidGlassComposite {
             if (WalksyLibConstants.DEV_BUILD) {
                 UiProfiler.begin(UiProfiler.Section.BLUR);
             }
-            runtime.buildBlurs(over ? mainTarget : sceneView, radii, blurRegion);
+            final int[][] blurRegions = unscissored ? null : uniforms.getBlurRegions(slot, fbW, fbH);
+            if (blurRegions != null) {
+                final int blurSlot = slot;
+                runtime.buildBlursPerRadius(over ? mainTarget : sceneView, radii, r -> uniforms.getBlurRegionsForRadius(blurSlot, r, fbW, fbH), blurRegions);
+            } else {
+                runtime.buildBlurs(over ? mainTarget : sceneView, radii, blurRegion);
+            }
             final int[][] boxes = unscissored ? null : uniforms.getPassScissors(slot, fbW, fbH);
             final WLTexture fallback = over ? runtime.getBlurredViewForRadius(radii.get(0)) : sceneView;
             if (WalksyLibConstants.DEV_BUILD) {

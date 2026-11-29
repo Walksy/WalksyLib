@@ -239,6 +239,15 @@ repositories {
     }
 }
 
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        def version = details.requested.version
+        if (details.requested.group == 'org.lwjgl' && version != null && version.contains('-mojang-')) {
+            details.useVersion(version.substring(0, version.indexOf('-mojang-')))
+        }
+    }
+}
+
 if (neoforge) {
     def atFile = null
     def widenerSource = widenerName ? layeredFile("src/main/resources/${widenerName}") : null

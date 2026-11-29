@@ -14,6 +14,7 @@ import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.gui.modal.PopoverHost;
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.gui.widget.WLButton;
 import main.walksy.lib.core.gui.widget.SearchBar;
 import main.walksy.lib.core.render.Cursors;
@@ -51,6 +52,7 @@ import main.walksy.lib.core.gui.widget.ScrollGlide;
 import net.minecraft.util.Mth;
 
 public final class ItemEditorPopover implements PopoverHost.PopoverContent {
+    private final PressGate paletteGate = new PressGate();
     private static final float WIDTH = 280f;
     private static final float PAD = 14f;
     private static final float MAX_BODY_HEIGHT = 250f;
@@ -1266,11 +1268,14 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
         if (index < 0 || index > swatches.size()) {
             return false;
         }
-        final TextFieldControl target = this.paletteTarget == null ? this.nameField : this.paletteTarget;
-        target.setFocused(true);
-        this.paletteTarget = target;
-        target.insertAtCaret(LegacyText.AMPERSAND + String.valueOf(index == swatches.size() ? 'r' : swatches.get(index).code()));
-        return true;
+        final float x0 = this.paletteX;
+        final float y0 = this.paletteY;
+        return this.paletteGate.arm((px, py) -> py >= y0 && py < y0 + size && (int) Math.floor((px - x0) / stride) == index && px >= x0, () -> {
+            final TextFieldControl target = this.paletteTarget == null ? this.nameField : this.paletteTarget;
+            target.setFocused(true);
+            this.paletteTarget = target;
+            target.insertAtCaret(LegacyText.AMPERSAND + String.valueOf(index == swatches.size() ? 'r' : swatches.get(index).code()));
+        });
     }
 
     private void blurTextFields() {
@@ -1405,6 +1410,9 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
         }
         for (final WLButton button : this.allButtons()) {
             button.onRelease(event);
+        }
+        if (this.paletteGate.release(event.x(), event.y())) {
+            handled = true;
         }
         return handled;
     }

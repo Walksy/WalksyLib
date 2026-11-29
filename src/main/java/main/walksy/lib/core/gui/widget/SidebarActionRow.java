@@ -14,6 +14,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.util.Mth;
 
 public final class SidebarActionRow extends WLWidget {
+    private final PressGate gate = new PressGate();
     private static final float ICON_SIZE = 13f;
     private static final float HOVER_SPEED = 14f;
     private static final float HOVER_HIGHLIGHT = 0.55f;
@@ -68,7 +69,16 @@ public final class SidebarActionRow extends WLWidget {
     @Override
     public void onClick(final MouseButtonEvent event, final boolean doubleClick) {
         if (this.active && this.onPress != null) {
-            this.onPress.run();
+            this.gate.arm(this::isMouseOver, () -> {
+                if (this.active) {
+                    this.onPress.run();
+                }
+            });
         }
+    }
+
+    @Override
+    public void onRelease(final MouseButtonEvent event) {
+        this.gate.release(event.x(), event.y());
     }
 }

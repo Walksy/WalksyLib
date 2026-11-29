@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.modal;
 
+import main.walksy.lib.core.render.DevicePixels;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.gui.style.UiStyle;
@@ -22,15 +23,41 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
 
 public class PopoverHost {
+    private static final float SURFACE_EDGE_WIDTH = 1f;
     private static final Set<PopoverHost> OPEN_HOSTS = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Integer> PANEL_LAYERS = ConcurrentHashMap.newKeySet();
     public static final int PANEL_LAYER = 30;
     public static final int CONTENT_LAYER = 31;
     private final int panelLayer;
     private final MorphProfile morphProfile;
     public static final int SCREEN_MARGIN = 6;
     public static final float SURFACE_TINT_ALPHA = 0.78f;
+    private static final float PANEL_OUTLINE_WIDTH = 1f;
+    private static final int PANEL_OUTLINE_COLOR = 0x000000;
+    private static final float LIGHT_SHADOW_ALPHA = 0.18f;
+    private static final float DARK_SHADOW_ALPHA = 0.45f;
+    private static final float LIGHT_OUTLINE_ALPHA = 0.7f;
+    private static final float DARK_OUTLINE_ALPHA = 0.9f;
+    private static final float LIGHT_TOP_RING = 0.16f;
+    private static final float DARK_TOP_RING = 0.22f;
+    private static final float LIGHT_TOP_GLOW = 0.12f;
+    private static final float DARK_TOP_GLOW = 0.1f;
+    private static final float LIGHT_BOTTOM_RING = 0.10f;
+    private static final float DARK_BOTTOM_RING = 0.06f;
+    private static final float LIGHT_BOTTOM_GLOW = 0.03f;
+    private static final float DARK_BOTTOM_GLOW = 0.25f;
+    private static final float LIGHT_OUTLINE_TOP = 0.1f;
+    private static final float LIGHT_OUTLINE_BOTTOM = 0.5f;
+    private static final float DARK_OUTLINE_TOP = 0.3f;
+    private static final float DARK_OUTLINE_BOTTOM = 1.3f;
+    private static final float GLOW_BAND_PIXELS = 7f;
+    private static final float PANEL_SHADOW_EXPAND = 12f;
+    private static final float PANEL_SHADOW_OFFSET_Y = 6f;
     private static final float PANEL_CORNER_RADIUS = 14f;
     private static final float CONTENT_REVEAL_THRESHOLD = 0.35f;
     private static final float CONTENT_REVEAL_FULL = 0.75f;
@@ -55,7 +82,11 @@ public class PopoverHost {
     private static final float ALPHA_REVEAL_TICKS = 4f;
     private static final float FADE_TICKS = 4f;
     private static final float LENS_ENDPOINT_HOLD = 0.35f;
-    private final GlassStyle panelStyle;
+    private static final float RIDE_REST_PX = 0.25f;
+    private static final float HANDOFF_BLUR_PX = 3f;
+    private static final float HANDOFF_LAND_SPAN = 0.6f;
+    private static final int HANDOFF_BLUR_TAPS = 12;
+    private static final float GOLDEN_ANGLE = 2.3999632f;
     private LiquidMorph morph = new LiquidMorph();
     private float handoffEmitted;
     private PopoverContent retiring;
@@ -63,6 +94,14 @@ public class PopoverHost {
     private LiquidMorph spareMorph;
     private float retiringClock;
     private LiquidRect retiringAnchor;
+    private DoubleSupplier ride;
+    private long rideLast;
+    private Supplier<int[]> rideClip;
+    private boolean rideMoved;
+    private DoubleSupplier retiringRide;
+    private long retiringRideLast;
+    private Supplier<int[]> retiringRideClip;
+    private boolean retiringRideMoved;
     private float retiringFromCx;
     private float retiringFromCy;
     private PopoverContent content;
@@ -89,7 +128,7 @@ public class PopoverHost {
 
     public static boolean anyOpen() {
         for (final PopoverHost host : OPEN_HOSTS) {
-            if (host.isOpen()) {
+            if (host.isOpen() && !host.isClosing()) {
                 return true;
             }
         }
@@ -98,7 +137,7 @@ public class PopoverHost {
 
     public static boolean anyPanelContains(final double mouseX, final double mouseY) {
         for (final PopoverHost host : OPEN_HOSTS) {
-            if (host.containsPoint(mouseX, mouseY)) {
+            if (!host.isClosing() && host.containsPoint(mouseX, mouseY)) {
                 return true;
             }
         }
@@ -128,10 +167,8 @@ public class PopoverHost {
 
     public PopoverHost(final int panelLayer, final MorphProfile morphProfile) {
         this.panelLayer = panelLayer;
+        PANEL_LAYERS.add(panelLayer);
         this.morphProfile = morphProfile == null ? MorphProfile.apple() : morphProfile;
-        this.panelStyle = LiquidKnob.bevelKnobStyle(panelLayer)
-            .blurRadius(LiquidGlassConstants.BLUR_POPOVER)
-            .tint(Theme.get().menuTint(), Theme.get().menuTintAlpha());
     }
 
     private static GlassStyle fadeLens(final GlassStyle style, final float settle) {
@@ -151,9 +188,7 @@ public class PopoverHost {
         if (t <= 0f) {
             return origin.copy();
         }
-        final GlassStyle s = GlassStyle.lerp(origin, panel, t);
-        s.blurRadius(t < 0.5f ? origin.getBlurRadius() : panel.getBlurRadius());
-        return s;
+        return GlassStyle.lerp(origin, panel, t);
     }
 
     private static GlassStyle softenLens(final GlassStyle style, final float k) {
@@ -164,6 +199,23 @@ public class PopoverHost {
         return style.refractionThickness(style.getRefThickness() * clamped)
             .refractionDispersion(style.getRefDispersion() * clamped)
             .refractionFactor(1f + (style.getRefFactor() - 1f) * clamped);
+    }
+
+    public static GlassStyle panelStyle(final int layer) {
+        final boolean dark = Theme.get().isDark();
+        final float perPixel = Math.max(1f, DevicePixels.perLogicalY());
+        return LiquidKnob.bevelKnobStyle(layer)
+            .blurRadius(LiquidGlassConstants.BLUR_POPOVER)
+            .tint(Theme.get().menuTint(), Theme.get().menuTintAlpha())
+            .toneRange(Theme.get().toneFloor(), Theme.get().toneCeiling())
+            .chroma(Theme.get().panelChroma())
+            .innerRim(LiquidKnob.PANEL_RING_COLOR, dark ? DARK_TOP_RING : LIGHT_TOP_RING, true)
+            .edgeProfile(GLOW_BAND_PIXELS / perPixel, dark ? DARK_TOP_GLOW : LIGHT_TOP_GLOW, dark ? DARK_BOTTOM_RING : LIGHT_BOTTOM_RING, dark ? DARK_BOTTOM_GLOW : LIGHT_BOTTOM_GLOW, dark ? DARK_OUTLINE_TOP : LIGHT_OUTLINE_TOP, dark ? DARK_OUTLINE_BOTTOM : LIGHT_OUTLINE_BOTTOM)
+            .outlineWithShadow(PANEL_OUTLINE_WIDTH, PANEL_OUTLINE_COLOR, dark ? DARK_OUTLINE_ALPHA : LIGHT_OUTLINE_ALPHA, dark ? DARK_SHADOW_ALPHA : LIGHT_SHADOW_ALPHA, PANEL_SHADOW_EXPAND, PANEL_SHADOW_OFFSET_Y);
+    }
+
+    public static boolean isPanelLayer(final int layer) {
+        return PANEL_LAYERS.contains(layer);
     }
 
     public int panelLayer() {
@@ -182,9 +234,13 @@ public class PopoverHost {
         return SCREEN_MARGIN * WLScreen.uiScaleFactor();
     }
 
+    public static float panelCornerRadius() {
+        return PANEL_CORNER_RADIUS * WLScreen.uiScaleFactor();
+    }
+
     public static GlassStyle surfaceStyle() {
         return new GlassStyle()
-            .tint(Theme.get().cardSurface(), SURFACE_TINT_ALPHA)
+            .tint(Theme.get().cardFill(), Theme.tintAlpha(Theme.get().cardFillAlpha()))
             .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
             .refractionReach(0f)
             .refractionThickness(0f)
@@ -198,8 +254,7 @@ public class PopoverHost {
             .edgeDarken(0f)
             .brightEdge(0f)
             .rimLight(Theme.get().rimLightColor(), 0f)
-            .shadow(0f, 0f, 0f, 0f)
-            .shadowColor(Theme.get().shadowColor(), 0f);
+            .outline(SURFACE_EDGE_WIDTH, Theme.get().cardEdge(), Theme.get().cardEdgeAlpha());
     }
 
     public interface PopoverContent {
@@ -227,6 +282,11 @@ public class PopoverHost {
 
         @Nullable
         default GlassStyle originStyle() {
+            return null;
+        }
+
+        @Nullable
+        default LiquidRect morphStart() {
             return null;
         }
 
@@ -346,6 +406,13 @@ public class PopoverHost {
         this.retiring = this.content;
         this.retiringClock = this.closeClock;
         this.retiringAnchor = this.anchor;
+        this.retiringRide = this.ride;
+        this.retiringRideLast = this.rideLast;
+        this.retiringRideClip = this.rideClip;
+        this.retiringRideMoved = this.rideMoved;
+        this.ride = null;
+        this.rideClip = null;
+        this.rideMoved = false;
         this.retiringFromCx = this.handoffFromCx;
         this.retiringFromCy = this.handoffFromCy;
         final LiquidMorph outgoing = this.morph;
@@ -363,6 +430,9 @@ public class PopoverHost {
         this.retiring = null;
         this.spareMorph = this.retiringMorph;
         this.retiringMorph = null;
+        this.retiringRide = null;
+        this.retiringRideClip = null;
+        this.retiringRideMoved = false;
         done.onClosed();
     }
 
@@ -374,9 +444,24 @@ public class PopoverHost {
         if (UiStyle.minecraft()) {
             this.retiringClock = Math.max(this.retiringClock, HANDOFF_TICKS);
         }
+        this.reanchorRetiring();
         this.retiringMorph.update(delta);
+        final int[] clip = this.retiringRideMoved && this.retiringRideClip != null ? this.retiringRideClip.get() : null;
+        if (clip != null) {
+            graphics.enableScissor(clip[0], clip[1], clip[2], clip[3]);
+        }
+        try {
+            this.extractRetiringBody(graphics);
+        } finally {
+            if (clip != null) {
+                graphics.disableScissor();
+            }
+        }
+    }
+
+    private void extractRetiringBody(final WLGraphics2D graphics) {
         final GlassStyle origin = this.retiring.originStyle();
-        final GlassStyle style = origin != null ? origin.copy() : this.panelStyle.scaled(WLScreen.uiScaleFactor());
+        final GlassStyle style = origin != null ? origin.copy() : panelStyle(this.panelLayer).scaled(WLScreen.uiScaleFactor());
         style.opacity(style.getOpacity() * this.hostAlpha);
         this.retiring.hostAlpha(this.hostAlpha);
         if (this.retiring.landsOnAnchor()) {
@@ -388,7 +473,7 @@ public class PopoverHost {
         final boolean rides = this.retiring.handoffRides();
         final float span = rides ? HANDOFF_TICKS : HANDOFF_TICKS_FIXED;
         final float t = Math.max(0f, Math.min(1f, this.retiringClock / span));
-        final float handoff = t * t * (3f - 2f * t);
+        final float handoff = rides ? handoffLanding(this.retiringMorph) : t * t * (3f - 2f * t);
         if (handoff > 0f && this.retiringAnchor != null) {
             final var hp = graphics.pose();
             final boolean posed = rides;
@@ -403,15 +488,36 @@ public class PopoverHost {
                 hp.translate(-ax, -ay);
             }
             try {
-                this.retiring.extractTriggerHandoff(graphics, handoff);
+                blurredHandoff(graphics, this.retiring, handoff);
             } finally {
                 if (posed) {
                     hp.popMatrix();
                 }
             }
         }
-        if (this.retiringMorph.isDone() && (!this.retiring.hasTriggerHandoff() || this.retiringClock >= span)) {
+        if (this.retiringMorph.isDone() && (!this.retiring.hasTriggerHandoff() || rides || this.retiringClock >= span)) {
             this.finishRetiring();
+        }
+    }
+
+    private static void blurredHandoff(final WLGraphics2D graphics, final PopoverContent content, final float handoff) {
+        final float radius = HANDOFF_BLUR_PX * WLScreen.uiScaleFactor() * (1f - handoff);
+        if (!content.handoffRides() || handoff <= 0f || radius < 0.05f || UiStyle.minecraft()) {
+            content.extractTriggerHandoff(graphics, handoff);
+            return;
+        }
+        final float each = 1f - (float) Math.pow(1f - Math.min(handoff, 0.999f), 1.0 / HANDOFF_BLUR_TAPS);
+        final var pose = graphics.pose();
+        for (int i = 0; i < HANDOFF_BLUR_TAPS; i++) {
+            final float r = radius * (float) Math.sqrt((i + 0.5f) / HANDOFF_BLUR_TAPS);
+            final float angle = i * GOLDEN_ANGLE;
+            pose.pushMatrix();
+            pose.translate(r * (float) Math.cos(angle), r * (float) Math.sin(angle));
+            try {
+                content.extractTriggerHandoff(graphics, each);
+            } finally {
+                pose.popMatrix();
+            }
         }
     }
 
@@ -420,11 +526,7 @@ public class PopoverHost {
             return 0f;
         }
         if (this.content.handoffRides()) {
-            if (!this.morph.isClosing()) {
-                return 0f;
-            }
-            final float t = Math.max(0f, Math.min(1f, this.closeClock / HANDOFF_TICKS));
-            return t * t * (3f - 2f * t);
+            return handoffLanding(this.morph);
         }
         final float t = 1f - Math.max(0f, Math.min(1f, this.morph.value() / HANDOFF_ANCHOR_SPAN));
         return t * t * (3f - 2f * t);
@@ -451,6 +553,15 @@ public class PopoverHost {
 
     public boolean isOpen() {
         return this.content != null;
+    }
+
+    public boolean isClosing() {
+        return this.content != null && this.morph.isClosing();
+    }
+
+    public boolean takesInput() {
+        this.finishLinger();
+        return this.content != null && !this.morph.isClosing();
     }
 
     public void setHostAlpha(final float alpha) {
@@ -518,6 +629,9 @@ public class PopoverHost {
             return;
         }
         this.retireCurrent();
+        this.ride = null;
+        this.rideClip = null;
+        this.rideMoved = false;
         OPEN_HOSTS.add(this);
         this.content = content;
         this.handoffEmitted = 0f;
@@ -533,7 +647,8 @@ public class PopoverHost {
         final MorphProfile profile = content.morphProfile() != null ? content.morphProfile() : this.morphProfile;
         this.morph.profile(profile).bridged(content.bridged());
         this.panelRect = this.layoutPanel(w, h, true);
-        this.morph.open(anchor, this.panelRect, content.bouncyOpen() && !this.fading);
+        final LiquidRect start = content.morphStart();
+        this.morph.open(start != null ? start : anchor, this.panelRect, content.bouncyOpen() && !this.fading);
     }
 
     private static float centeredInBounds(final int boundsStart, final int boundsSize, final int size) {
@@ -587,11 +702,87 @@ public class PopoverHost {
         }
     }
 
+    public void rideScroll(@Nullable final DoubleSupplier scrollOffset, @Nullable final Supplier<int[]> clip) {
+        this.ride = scrollOffset;
+        this.rideLast = scrollOffset == null ? 0L : Math.round(scrollOffset.getAsDouble());
+        this.rideClip = scrollOffset == null ? null : clip;
+        this.rideMoved = false;
+    }
+
+    private float takeRide() {
+        if (this.ride == null) {
+            return 0f;
+        }
+        final long now = Math.round(this.ride.getAsDouble());
+        final long moved = now - this.rideLast;
+        this.rideLast = now;
+        if (moved != 0L && this.morph.isClosing()) {
+            this.rideMoved = true;
+        }
+        return -moved;
+    }
+
+    private float takeRetiringRide() {
+        if (this.retiringRide == null) {
+            return 0f;
+        }
+        final long now = Math.round(this.retiringRide.getAsDouble());
+        final long moved = now - this.retiringRideLast;
+        this.retiringRideLast = now;
+        if (moved != 0L) {
+            this.retiringRideMoved = true;
+        }
+        return -moved;
+    }
+
+    private void shiftCurrent(final float dx, final float dy) {
+        if (dx == 0f && dy == 0f) {
+            return;
+        }
+        this.morph.translate(dx, dy);
+        this.panelRect = this.panelRect.offset(dx, dy);
+        if (this.anchor != null) {
+            this.anchor = this.anchor.offset(dx, dy);
+        }
+        this.handoffFromCx += dx;
+        this.handoffFromCy += dy;
+        this.bloomCx += dx;
+        this.bloomCy += dy;
+    }
+
     private void reanchorLive() {
         final LiquidRect live = this.content.liveAnchor();
+        final float rideDy = this.takeRide();
+        if (live == null) {
+            if (this.morph.isClosing()) {
+                this.shiftCurrent(0f, rideDy);
+            }
+            return;
+        }
+        if (this.morph.isClosing() && this.anchor != null) {
+            this.shiftCurrent(live.centerX() - this.anchor.centerX(), live.centerY() - this.anchor.centerY());
+        }
+        this.anchor = live;
+        this.morph.followAnchor(live);
+    }
+
+    private void reanchorRetiring() {
+        final LiquidRect live = this.retiring.liveAnchor();
+        final float rideDy = this.takeRetiringRide();
+        if (this.retiringAnchor == null) {
+            return;
+        }
+        final float dx = live == null ? 0f : live.centerX() - this.retiringAnchor.centerX();
+        final float dy = live == null ? rideDy : live.centerY() - this.retiringAnchor.centerY();
+        if (dx != 0f || dy != 0f) {
+            this.retiringMorph.translate(dx, dy);
+            this.retiringFromCx += dx;
+            this.retiringFromCy += dy;
+            this.retiringAnchor = this.retiringAnchor.offset(dx, dy);
+        }
         if (live != null) {
-            this.anchor = live;
-            this.morph.followAnchor(live);
+            this.retiringAnchor = live;
+            this.retiringMorph.followAnchor(live);
         }
     }
 
@@ -614,6 +805,12 @@ public class PopoverHost {
             morph.emit(graphics, style.copy().opacity(style.getOpacity() * landing), landingLayer);
         }
         content.extractLanding(graphics, morph.current(), landing);
+    }
+
+    private static float handoffLanding(final LiquidMorph morph) {
+        final float span = Math.max(1f, HANDOFF_LAND_SPAN * morph.anchorExtent());
+        final float t = Math.max(0f, Math.min(1f, morph.anchorDeviation() / span));
+        return 1f - t * t * (3f - 2f * t);
     }
 
     private static float landingAmount(final LiquidMorph morph) {
@@ -650,8 +847,22 @@ public class PopoverHost {
         }
         this.reanchorLive();
         this.morph.update(delta);
+        final int[] clip = this.morph.isClosing() && this.rideMoved && this.rideClip != null ? this.rideClip.get() : null;
+        if (clip != null) {
+            graphics.enableScissor(clip[0], clip[1], clip[2], clip[3]);
+        }
+        try {
+            this.extractBody(graphics, mouseX, mouseY, delta);
+        } finally {
+            if (clip != null) {
+                graphics.disableScissor();
+            }
+        }
+    }
+
+    private void extractBody(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
         final float fadeIn = this.fadeAlpha();
-        final boolean retireAfterFrame = this.fading ? this.morph.isClosing() && fadeIn <= 0f : this.morph.isDone() && (!this.content.hasTriggerHandoff() || !this.content.handoffRides() || this.closeClock >= HANDOFF_TICKS);
+        final boolean retireAfterFrame = this.fading ? this.morph.isClosing() && fadeIn <= 0f : this.morph.isDone();
         if (!this.morph.isClosing() && this.animT >= DURATION_TICKS) {
             final int w = Math.min(Math.max(Math.round(this.anchor.w()), this.content.preferredWidth()), Math.max(1, Math.round(this.screenW - screenMargin() * 2)));
             final int h = Math.min(this.content.preferredHeight(), Math.max(1, Math.round(this.screenH - screenMargin() * 2)));
@@ -664,7 +875,7 @@ public class PopoverHost {
         final boolean stillOpening = !this.morph.isClosing() && this.animT < DURATION_TICKS;
         final boolean pinnedGeneric = !stillOpening && !this.morph.isClosing();
         final GlassStyle origin = this.content.originStyle();
-        final GlassStyle scaledPanelStyle = this.panelStyle.scaled(WLScreen.uiScaleFactor());
+        final GlassStyle scaledPanelStyle = panelStyle(this.panelLayer).scaled(WLScreen.uiScaleFactor());
         GlassStyle panelStyle = scaledPanelStyle;
         float panelMix = 1f;
         if (origin != null) {
@@ -745,14 +956,16 @@ public class PopoverHost {
         scX1 = Math.min(winW, scX1);
         scY1 = Math.min(winH, scY1);
         if (scX1 > scX0 && scY1 > scY0) {
-            final boolean riding = (stillOpening || this.morph.isClosing()) && this.content.ridesContent();
             final int px = Math.round(this.panelRect.x());
             final int py = Math.round(this.panelRect.y());
             final int pw = Math.round(this.panelRect.w());
             final int ph = Math.round(this.panelRect.h());
             final float panelCx = this.panelRect.centerX();
             final float panelCy = this.panelRect.centerY();
-            final float ride = riding ? Math.max(1e-3f, Math.min(current.w() / this.panelRect.w(), current.h() / this.panelRect.h())) : 1f;
+            final float fit = Math.max(1e-3f, Math.min(current.w() / this.panelRect.w(), current.h() / this.panelRect.h()));
+            final float drift = Math.max(Math.abs(fit - 1f) * 0.5f * Math.max(this.panelRect.w(), this.panelRect.h()), Math.max(Math.abs(current.centerX() - panelCx), Math.abs(current.centerY() - panelCy)));
+            final boolean riding = this.content.ridesContent() && drift >= RIDE_REST_PX;
+            final float ride = riding ? fit : 1f;
             int mx = mouseX;
             int my = mouseY;
             if (riding) {
@@ -779,7 +992,7 @@ public class PopoverHost {
         final float handoff = this.handoffFade();
         if (handoff > 0f || this.handoffEmitted > 0f) {
             this.handoffEmitted = handoff;
-            final boolean posed = this.content.handoffRides();
+            final boolean posed = this.content.handoffRides() && this.morph.isClosing();
             final var hp = graphics.pose();
             if (posed) {
                 final float k = 1f - handoffMove(this.closeClock);
@@ -792,7 +1005,7 @@ public class PopoverHost {
                 hp.translate(-ax, -ay);
             }
             try {
-                this.content.extractTriggerHandoff(graphics, handoff);
+                blurredHandoff(graphics, this.content, handoff);
             } finally {
                 if (posed) {
                     hp.popMatrix();
@@ -843,11 +1056,8 @@ public class PopoverHost {
         if (this.content.mouseClickedOutside(event, doubleClick)) {
             return true;
         }
-        if (this.anchor != null && !this.morph.isClosing() && event.x() >= this.anchor.x() && event.x() < this.anchor.x() + this.anchor.w() && event.y() >= this.anchor.y() && event.y() < this.anchor.y() + this.anchor.h()) {
-            return true;
-        }
         this.close();
-        return false;
+        return true;
     }
 
     public boolean mouseDragged(final MouseButtonEvent event, final double dragX, final double dragY) {

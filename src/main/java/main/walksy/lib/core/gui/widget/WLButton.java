@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.widget;
 
+import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.WLRenderSystem;
@@ -7,7 +8,6 @@ import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.modal.PopoverHost;
-import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.platform.WLClient;
 import main.walksy.lib.core.render.ContentStretch;
 import main.walksy.lib.core.render.DevicePixels;
@@ -29,9 +29,9 @@ import java.util.concurrent.atomic.AtomicLong;
 public class WLButton extends WLWidget {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0xB07701L);
     private static final float HOVER_SPEED = 14f;
-    private static final float PRESS_IN_SPEED = 22f;
-    private static final float PRESS_OUT_SPEED = 14f;
-    private static final float PRESS_GROW = 0.06f;
+    static final float PRESS_IN_SPEED = 22f;
+    static final float PRESS_OUT_SPEED = 14f;
+    static final float PRESS_GROW = 0.06f;
     private static final float WARP_MAX = 8f;
     private static final float WARP_REACH = 26f;
     static final float WARP_SPEED = 16f;
@@ -72,7 +72,7 @@ public class WLButton extends WLWidget {
         this.onPress = onPress;
         this.cornerRadius = 0.5f * Math.min(width, height);
         this.textSize = Mth.clamp(height * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
-        this.style = (chromeGlass ? LiquidKnob.bevelKnobStyle(LiquidGlassConstants.DEFAULT_LAYER) : ResetButton.knobStyle(LiquidGlassConstants.DEFAULT_LAYER)).fadeKey(FADE_KEYS.incrementAndGet());
+        this.style = (chromeGlass ? LiquidKnob.bevelKnobStyle(LiquidGlassConstants.DEFAULT_LAYER).innerShadow(Theme.get().innerShadow()).labelled() : ResetButton.knobStyle(LiquidGlassConstants.DEFAULT_LAYER)).fadeKey(FADE_KEYS.incrementAndGet());
         this.setMessage(Component.literal(this.label));
     }
 
@@ -200,7 +200,7 @@ public class WLButton extends WLWidget {
         this.fire();
     }
 
-    static boolean isLeftMouseDown() {
+    public static boolean isLeftMouseDown() {
         return WalksyLib.getInstance().getMouseHandler().isLeftDown();
     }
 

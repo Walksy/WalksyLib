@@ -1,4 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.types;
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.gui.widget.ResetButton;
@@ -23,6 +25,8 @@ import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 
 public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
+    private final PressGate gate = new PressGate();
+    private final PressFeel feel = new PressFeel();
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x8D5ACEL);
     private static final String LABEL = "Edit HUD";
     private static final float PILL_H_PADDING = 8f;
@@ -50,15 +54,14 @@ public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
         final boolean hovered = available && this.isOverPill(mouseX, mouseY) && !this.coveredByOverlay(mouseX, mouseY);
         WLRenderSystem.cursors().requestControl(this.isOverPill(mouseX, mouseY) && !this.coveredByOverlay(mouseX, mouseY), available);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
-        graphics.glass()
-            .dimensions(this.pillX0, this.pillY0, this.pillW, this.pillH)
-            .cornerRadius(this.pillH / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, this.pillX0, this.pillY0, this.pillW, this.pillH, this.uiScale);
+        this.feel.glass(graphics, this.pillH / 2f)
             .style(this.pillStyle.scaled(this.uiScale).opacity(alpha))
             .hover(this.hoverAnim)
             .extract();
         final float capHeight = textSize * 0.59043f;
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, LABEL, this.pillX0 + (this.pillW - Fonts.SFPRO_DISPLAY.width(LABEL, textSize)) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        this.feel.content(graphics, () -> Fonts.SFPRO_DISPLAY.extract(graphics, LABEL, this.pillX0 + (this.pillW - Fonts.SFPRO_DISPLAY.width(LABEL, textSize)) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), alpha)));
     }
 
     private boolean isOverPill(final double mouseX, final double mouseY) {
@@ -70,8 +73,11 @@ public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.isInteractive() || !this.isOverPill(event.x(), event.y())) {
             return false;
         }
-        final Minecraft minecraft = Minecraft.getInstance();
-        WLClient.setScreen(new HudEditScreen(WLClient.screen(), this.option.getHudSpace()));
-        return true;
+        return this.gate.arm(this::isOverPill, () -> WLClient.setScreen(new HudEditScreen(WLClient.screen(), this.option.getHudSpace())));
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 }

@@ -17,6 +17,7 @@ import main.walksy.lib.core.render.perf.UiProfiler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -456,6 +457,196 @@ public final class LiquidGlassPrecomputeRuntime {
         }
     }
 
+    private void blitRegions(final Supplier<String> label, final WLTexture source, final WLTexture target, final WLUniformBuffer config, final int level, final int[][] scissors) {
+        if (WalksyLibConstants.DEV_BUILD) {
+            UiProfiler.count(UiProfiler.Counter.RENDER_PASSES, 1L);
+            for (final int[] scissor : scissors) {
+                UiProfiler.blurPass((long) scissor[2] * scissor[3]);
+            }
+        }
+        try (final WLPass pass = WLRenderSystem.pass(label, target)) {
+            pass.pipeline(this.blurPipeline);
+            pass.uniform("SamplerInfo", this.samplerInfoByLevel[level]);
+            pass.uniform("Config", config);
+            pass.texture("DiffuseSampler", source, WLFilter.LINEAR);
+            for (final int[] scissor : scissors) {
+                pass.scissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+                pass.drawFullscreenQuad();
+            }
+        }
+    }
+
+    private static int[][] regionsAtLevel(final int[][] regionsPx, final int level, final int lw, final int lh) {
+        final List<int[]> out = new ArrayList<>(regionsPx.length);
+        for (final int[] region : regionsPx) {
+            final int x0 = Math.max(0, region[0] >> level);
+            final int y0 = Math.max(0, region[1] >> level);
+            final int step = 1 << level;
+            final int x1 = Math.min(lw, (region[0] + region[2] + step - 1) >> level);
+            final int y1 = Math.min(lh, (region[1] + region[3] + step - 1) >> level);
+            if (x1 > x0 && y1 > y0) {
+                out.add(new int[] {x0, y0, x1 - x0, y1 - y0});
+            }
+        }
+        return out.toArray(new int[0][]);
+    }
+
+    public void buildBlursRegions(final WLTexture source, final Collection<Integer> radii, final int[][] readRegionsPx) {
+        if (radii == null || radii.isEmpty()) {
+            return;
+        }
+        this.ensurePipelines();
+        final int w = WLRenderSystem.targetWidth();
+        final int h = WLRenderSystem.targetHeight();
+        this.ensurePyramid(w, h);
+        final int[][] padded = new int[readRegionsPx.length][];
+        for (int i = 0; i < readRegionsPx.length; i++) {
+            final int[] p = paddedRegion(readRegionsPx[i], radii, w, h);
+            if (p == null) {
+                this.buildBlurs(source, radii, null);
+                return;
+            }
+            padded[i] = p;
+        }
+        int maxLevel = 0;
+        for (final int radius : radii) {
+            if (radius > 0) {
+                maxLevel = Math.max(maxLevel, levelForRadius(Math.min(radius, MAX_RADIUS)));
+            }
+        }
+        for (int level = 1; level <= maxLevel; level++) {
+            final WLTexture src = (level == 1) ? source : this.chain[level - 1];
+            final int lv = level;
+            final int[][] at = regionsAtLevel(padded, level, Math.max(1, w >> level), Math.max(1, h >> level));
+            if (at.length > 0) {
+                this.blitRegions(() -> "walksylib blur downsample L" + lv, src, this.chain[level], this.downsampleConfig, level, at);
+            }
+        }
+        for (final int radius : radii) {
+            if (radius <= 0) {
+                continue;
+            }
+            final int r = Math.min(radius, MAX_RADIUS);
+            final int level = levelForRadius(r);
+            final int lw = Math.max(1, w >> level);
+            final int lh = Math.max(1, h >> level);
+            this.ensureOutputForRadius(lw, lh, radius);
+            final WLTexture src = (level == 0) ? source : this.chain[level];
+            final int[][] at = regionsAtLevel(padded, level, lw, lh);
+            if (at.length == 0) {
+                continue;
+            }
+            int[][] xAt = at;
+            int[][] yAt = at;
+            if (level == 0) {
+                xAt = new int[readRegionsPx.length][];
+                yAt = new int[readRegionsPx.length][];
+                for (int i = 0; i < readRegionsPx.length; i++) {
+                    final int[] x = horizontalPassRegion(readRegionsPx[i], r, w, h);
+                    final int[] y = verticalPassRegion(readRegionsPx[i], w, h);
+                    xAt[i] = x == null ? new int[] {0, 0, w, h} : x;
+                    yAt[i] = y == null ? new int[] {0, 0, w, h} : y;
+                }
+            }
+            if (singlePass(radius)) {
+                this.blitRegions(() -> "walksylib blur 2D r=" + r, src, this.blurredByRadius.get(radius), this.config2DFor(radius), level, yAt);
+            } else {
+                this.blitRegions(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, xAt);
+                this.blitRegions(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, yAt);
+            }
+            this.blurBuiltRegion.put(radius, EMPTY_REGION);
+            this.blurStaleRegion.put(radius, null);
+        }
+    }
+
+    public void buildBlursPerRadius(final WLTexture source, final List<Integer> radii, final java.util.function.IntFunction<int[][]> regionsFor, final int[][] allRegionsPx) {
+        if (radii == null || radii.isEmpty()) {
+            return;
+        }
+        this.ensurePipelines();
+        final int w = WLRenderSystem.targetWidth();
+        final int h = WLRenderSystem.targetHeight();
+        this.ensurePyramid(w, h);
+        final int n = radii.size();
+        final int[][][] read = new int[n][][];
+        final int[][][] padded = new int[n][][];
+        int maxLevel = 0;
+        for (int k = 0; k < n; k++) {
+            final int radius = radii.get(k);
+            if (radius <= 0) {
+                continue;
+            }
+            int[][] regions = regionsFor.apply(radius);
+            if (regions == null) {
+                regions = allRegionsPx;
+            }
+            read[k] = regions;
+            padded[k] = new int[regions.length][];
+            for (int i = 0; i < regions.length; i++) {
+                final int[] p = paddedRegion(regions[i], List.of(radius), w, h);
+                if (p == null) {
+                    this.buildBlurs(source, radii, null);
+                    return;
+                }
+                padded[k][i] = p;
+            }
+            if (regions.length > 0) {
+                maxLevel = Math.max(maxLevel, levelForRadius(Math.min(radius, MAX_RADIUS)));
+            }
+        }
+        for (int level = 1; level <= maxLevel; level++) {
+            final List<int[]> need = new ArrayList<>();
+            for (int k = 0; k < n; k++) {
+                final int radius = radii.get(k);
+                if (radius > 0 && padded[k] != null && levelForRadius(Math.min(radius, MAX_RADIUS)) >= level) {
+                    need.addAll(Arrays.asList(padded[k]));
+                }
+            }
+            final WLTexture src = (level == 1) ? source : this.chain[level - 1];
+            final int lv = level;
+            final int[][] at = regionsAtLevel(need.toArray(new int[0][]), level, Math.max(1, w >> level), Math.max(1, h >> level));
+            if (at.length > 0) {
+                this.blitRegions(() -> "walksylib blur downsample L" + lv, src, this.chain[level], this.downsampleConfig, level, at);
+            }
+        }
+        for (int k = 0; k < n; k++) {
+            final int radius = radii.get(k);
+            if (radius <= 0 || read[k] == null || read[k].length == 0) {
+                continue;
+            }
+            final int r = Math.min(radius, MAX_RADIUS);
+            final int level = levelForRadius(r);
+            final int lw = Math.max(1, w >> level);
+            final int lh = Math.max(1, h >> level);
+            this.ensureOutputForRadius(lw, lh, radius);
+            final WLTexture src = (level == 0) ? source : this.chain[level];
+            final int[][] at = regionsAtLevel(padded[k], level, lw, lh);
+            if (at.length == 0) {
+                continue;
+            }
+            int[][] xAt = at;
+            int[][] yAt = at;
+            if (level == 0) {
+                xAt = new int[read[k].length][];
+                yAt = new int[read[k].length][];
+                for (int i = 0; i < read[k].length; i++) {
+                    final int[] x = horizontalPassRegion(read[k][i], r, w, h);
+                    final int[] y = verticalPassRegion(read[k][i], w, h);
+                    xAt[i] = x == null ? new int[] {0, 0, w, h} : x;
+                    yAt[i] = y == null ? new int[] {0, 0, w, h} : y;
+                }
+            }
+            if (singlePass(radius)) {
+                this.blitRegions(() -> "walksylib blur 2D r=" + r, src, this.blurredByRadius.get(radius), this.config2DFor(radius), level, yAt);
+            } else {
+                this.blitRegions(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, xAt);
+                this.blitRegions(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, yAt);
+            }
+            this.blurBuiltRegion.put(radius, EMPTY_REGION);
+            this.blurStaleRegion.put(radius, null);
+        }
+    }
+
     private static int[] paddedRegion(final int[] readRegionPx, final Collection<Integer> radii, final int w, final int h) {
         int padPx = 0;
         for (final int r : radii) {
@@ -495,6 +686,30 @@ public final class LiquidGlassPrecomputeRuntime {
         return new int[] {x0, y0, x1 - x0, y1 - y0};
     }
 
+    private static final int BILINEAR_MARGIN = 2;
+
+    private static int @Nullable [] grow(final int @Nullable [] region, final int dx, final int dy, final int w, final int h) {
+        if (region == null) {
+            return null;
+        }
+        final int x0 = Math.max(0, region[0] - dx);
+        final int y0 = Math.max(0, region[1] - dy);
+        final int x1 = Math.min(w, region[0] + region[2] + dx);
+        final int y1 = Math.min(h, region[1] + region[3] + dy);
+        if (x0 == 0 && y0 == 0 && x1 == w && y1 == h) {
+            return null;
+        }
+        return new int[] {x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)};
+    }
+
+    private static int[] verticalPassRegion(final int[] readRegionPx, final int w, final int h) {
+        return grow(readRegionPx, BILINEAR_MARGIN, BILINEAR_MARGIN, w, h);
+    }
+
+    private static int[] horizontalPassRegion(final int[] readRegionPx, final int radius, final int w, final int h) {
+        return grow(readRegionPx, BILINEAR_MARGIN, radius + 1 + BILINEAR_MARGIN, w, h);
+    }
+
     public void buildBlurs(final WLTexture source, final Collection<Integer> radii, final int[] readRegionPx) {
         if (radii == null || radii.isEmpty()) {
             return;
@@ -510,7 +725,8 @@ public final class LiquidGlassPrecomputeRuntime {
                 continue;
             }
             final int level = levelForRadius(Math.min(radius, MAX_RADIUS));
-            if (this.blurIsReusable(radius, Math.max(1, w >> level), Math.max(1, h >> level), padded)) {
+            final boolean tight = level == 0 && padded != null;
+            if (this.blurIsReusable(radius, Math.max(1, w >> level), Math.max(1, h >> level), tight ? verticalPassRegion(readRegionPx, w, h) : padded)) {
                 continue;
             }
             toBuild.add(radius);
@@ -539,13 +755,16 @@ public final class LiquidGlassPrecomputeRuntime {
                 final long area = lvlScissor != null ? (long) lvlScissor[2] * lvlScissor[3] : (long) lw * lh;
                 UiProfiler.count(UiProfiler.Counter.BLUR_TAPS, 2L * area * (2L * sideTaps(r >> level) + 1L));
             }
+            final boolean tight = level == 0 && padded != null;
+            final int[] yScissor = tight ? verticalPassRegion(readRegionPx, w, h) : lvlScissor;
+            final int[] xScissor = tight ? horizontalPassRegion(readRegionPx, r, w, h) : lvlScissor;
             if (singlePass(radius)) {
-                this.blit(() -> "walksylib blur 2D r=" + r, src, this.blurredByRadius.get(radius), this.config2DFor(radius), level, lvlScissor);
+                this.blit(() -> "walksylib blur 2D r=" + r, src, this.blurredByRadius.get(radius), this.config2DFor(radius), level, yScissor);
             } else {
-                this.blit(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, lvlScissor);
-                this.blit(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, lvlScissor);
+                this.blit(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, xScissor);
+                this.blit(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, yScissor);
             }
-            this.markBlurBuilt(radius, padded);
+            this.markBlurBuilt(radius, tight ? yScissor : padded);
         }
     }
 

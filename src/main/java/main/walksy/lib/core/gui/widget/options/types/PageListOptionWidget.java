@@ -46,6 +46,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
     private final List<Entry> entries = new ArrayList<>();
     private final boolean readOnly;
     private final boolean namesOnly;
+    private boolean pickerActive;
     private final ListEntries catalogue;
     private final WLButton addButton;
     private final WLButton editGlobalButton;
@@ -137,7 +138,9 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
         }
         final float size = this.addButton.getWidth();
         final LiquidRect anchor = new LiquidRect(this.addButton.getX(), this.addButton.getY(), size, size, size / 2f);
-        this.ctx.onOpenCenteredPopover().accept(anchor, new CataloguePickerPopover(this.option.getName(), this.pickerEntries(), value -> this.nameTaken(value, null), this::addCatalogueEntry, true, this.ctx.onClosePopover(), null, () -> this.addButton.style().scaled(this.uiScale).layer(PopoverHost.PANEL_LAYER), this.uiScale, PopoverHost.PANEL_LAYER));
+        this.pickerActive = true;
+        this.ctx.onOpenCenteredPopover().accept(anchor, new CataloguePickerPopover(this.option.getName(), this.pickerEntries(), value -> this.nameTaken(value, null), this::addCatalogueEntry, true, this.ctx.onClosePopover(), () -> this.pickerActive = false, () -> this.addButton.style().scaled(this.uiScale).layer(PopoverHost.PANEL_LAYER), this.uiScale, PopoverHost.PANEL_LAYER)
+            .withTriggerHandoff((g, handoff) -> this.extractAddIcon(g, handoff)));
     }
 
     private CataloguePickerPopover.Entries pickerEntries() {
@@ -300,7 +303,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
             final float labelSize = Mth.clamp(size * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
             final float buttonW = Fonts.SFPRO_DISPLAY.width(EDIT_GLOBAL_LABEL, labelSize) + size;
             this.layoutTextButton(graphics, this.editGlobalButton, this.contentRight() - buttonW, addY, buttonW, size, mouseX, mouseY, dt, alpha, available, hoverEnabled);
-        } else {
+        } else if (!this.pickerActive) {
             this.extractIconButton(graphics, this.addButton, Icons.PLUS, 0f, this.contentRight() - size, addY, size, mouseX, mouseY, dt, alpha, available, hoverEnabled, Theme.get().label());
         }
         if (this.entries.isEmpty()) {
@@ -313,6 +316,13 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
         for (int i = 0; i < this.entries.size(); i++) {
             this.entries.get(i).extract(graphics, i, openId, mouseX, mouseY, dt, alpha, available, hoverEnabled);
         }
+    }
+
+    private void extractAddIcon(final WLGraphics2D graphics, final float alpha) {
+        final float iconSize = this.addButton.getWidth() * ICON_RATIO;
+        final float ix = this.addButton.getX() + (this.addButton.getWidth() - iconSize) / 2f;
+        final float iy = this.addButton.getY() + (this.addButton.getHeight() - iconSize) / 2f;
+        Icons.PLUS.extract(graphics, ix, iy, iconSize, ColorUtils.withAlpha(Theme.get().label(), alpha * Mth.clamp(this.getAlpha(), 0f, 1f)));
     }
 
     private void extractIconButton(final WLGraphics2D graphics, final WLButton button, final Icons.Icon icon, final float rotationDegrees, final float x, final float y, final float size, final int mouseX, final int mouseY, final float delta, final float alpha, final boolean available, final boolean hoverEnabled, final int iconColor) {

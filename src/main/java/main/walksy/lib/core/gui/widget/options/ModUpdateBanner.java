@@ -1,25 +1,33 @@
 package main.walksy.lib.core.gui.widget.options;
 
+import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.widget.ResetButton;
+import main.walksy.lib.core.gui.widget.ScrollPanel;
 import main.walksy.lib.core.gui.widget.WLButton;
 import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.mods.remote.ModUpdate;
 import main.walksy.lib.core.platform.WLClient;
 import main.walksy.lib.core.render.WLGraphics2D;
+import main.walksy.lib.core.render.WLRenderSystem;
+import main.walksy.lib.core.render.element.WLRect;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.font.msdf.MsdfFont;
-import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.texture.Icons;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3x2fStack;
 
-public final class ModUpdateBanner extends WLWidget {
+public final class ModUpdateBanner extends WLWidget implements ScrollPanel.ExtendedPaint {
+    private static final int CARD_LAYER = ControlLayers.BASE;
+    private static final int BUTTON_LAYER = ControlLayers.KNOB;
+    private static final long CARD_FADE_KEY = 0x0FDA7E02L;
     private static final float PAD = 12f;
-    private static final float CARD_CORNER = 12f;
     private static final float WELL_SIZE = 34f;
     private static final float WELL_CORNER = 10f;
     private static final float WELL_ICON = 16f;
@@ -32,36 +40,108 @@ public final class ModUpdateBanner extends WLWidget {
     private static final float BUTTON_GAP = 6f;
     private static final float TEXT_GAP = 12f;
     private static final float PRIMARY_TINT = 1.25f;
+    private static final float BUTTON_BASELINE_CENTER = 0.572f;
+    private static final float ICON_RATIO = 0.55f;
+    private static final float SHORTCUT_FADE_SPEED = 10f;
+    private static final float SHADOW_ROOM = 64f;
+    private static final float INTERACTIVE_ALPHA = 0.5f;
     private static final int GREEN_INDEX = 3;
     private static final float GREEN_DARKEN = 0.22f;
     private final ModUpdate update;
     private final float uiScale = WLScreen.uiScaleFactor();
-    private final GlassStyle cardStyle = ResetButton.knobStyle(ControlLayers.BASE);
     private final WLButton installButton;
     private final WLButton modrinthButton;
+    private final @Nullable ScrollPanel scroll;
+    private final @Nullable Shortcut shortcut;
 
-    public ModUpdateBanner(final ModUpdate update, final int x, final int y, final int width) {
+    public ModUpdateBanner(final ModUpdate update, final int x, final int y, final int width, final int @Nullable [] anchor, final @Nullable ScrollPanel scroll) {
         super(x, y, width, 1);
         this.update = update;
-        this.installButton = new WLButton(0, 0, 1, 1, "", press -> update.installLatest());
-        this.installButton.setTextColor(Theme.get().onAccent());
-        this.installButton.style().layer(ControlLayers.KNOB);
-        this.modrinthButton = new WLButton(0, 0, 1, 1, "View on Modrinth", press -> WLClient.openUri(update.pageUrl()));
-        this.modrinthButton.style().layer(ControlLayers.KNOB);
         this.setHeight(Math.round(preferredHeight(this.uiScale)));
+        this.installButton = new WLButton(0, 0, 1, 1, "", press -> update.installLatest());
+        this.installButton.style().layer(BUTTON_LAYER);
+        this.modrinthButton = new WLButton(0, 0, 1, 1, "", press -> WLClient.openUri(update.pageUrl()));
+        this.modrinthButton.style().layer(BUTTON_LAYER);
+        this.scroll = scroll;
+        this.shortcut = anchor == null || scroll == null ? null : new Shortcut(anchor, scroll);
     }
 
     public static float preferredHeight(final float uiScale) {
         return (PAD * 2f + WELL_SIZE) * uiScale;
     }
 
+    public @Nullable WLWidget shortcut() {
+        return this.shortcut;
+    }
+
     private float s(final float v) {
         return v * this.uiScale;
     }
 
+    private float alpha() {
+        return Math.max(0f, Math.min(1f, this.getAlpha()));
+    }
+
+    @Override
+    public float paintBottom() {
+        return this.getY() + this.getHeight();
+    }
+
+    @Override
+    public void setHeaderAlpha(final float alpha) {
+    }
+
+    @Override
+    public void setDissolveBand(final float top, final float height) {
+    }
+
+    private boolean scrolledAway() {
+        return this.scroll != null && this.paintBottom() <= this.scroll.viewTop();
+    }
+
+    private void extractCard(final WLGraphics2D graphics, final float x, final float y, final float w, final float h, final float alpha) {
+        final WLRect outer = this.scroll == null ? null : graphics.scissor();
+        if (outer == null) {
+            this.emitCard(graphics, x, y, w, h, alpha);
+            return;
+        }
+        final int room = Math.round(this.s(SHADOW_ROOM));
+        graphics.disableScissor();
+        enableScreenScissor(graphics, outer.left() - room, outer.top(), outer.right() + room, outer.bottom() + room);
+        try {
+            this.emitCard(graphics, x, y, w, h, alpha);
+        } finally {
+            graphics.disableScissor();
+            enableScreenScissor(graphics, outer.left(), outer.top(), outer.right(), outer.bottom());
+        }
+    }
+
+    private void emitCard(final WLGraphics2D graphics, final float x, final float y, final float w, final float h, final float alpha) {
+        graphics.glass()
+            .dimensions(x, y, w, h)
+            .cornerRadius(PopoverHost.panelCornerRadius())
+            .style(PopoverHost.panelStyle(CARD_LAYER)
+                .appearanceAs(PopoverHost.PANEL_LAYER)
+                .scaled(this.uiScale)
+                .opacity(alpha)
+                .fadeKey(CARD_FADE_KEY))
+            .extract();
+    }
+
+    private static void enableScreenScissor(final WLGraphics2D graphics, final int x0, final int y0, final int x1, final int y1) {
+        final Matrix3x2fStack pose = graphics.pose();
+        pose.pushMatrix();
+        pose.identity();
+        try {
+            graphics.enableScissor(x0, y0, x1, y1);
+        } finally {
+            pose.popMatrix();
+        }
+    }
+
     @Override
     protected void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
-        final float alpha = Math.max(0f, Math.min(1f, this.getAlpha()));
+        final float alpha = this.alpha();
         if (alpha <= 0.001f) {
             return;
         }
@@ -69,16 +149,16 @@ public final class ModUpdateBanner extends WLWidget {
         final float y = this.getY();
         final float w = this.getWidth();
         final float h = this.getHeight();
-        graphics.glass()
-            .dimensions(x, y, w, h)
-            .cornerRadius(this.s(CARD_CORNER))
-            .style(this.cardStyle.scaled(this.uiScale).opacity(alpha).fadeKey(0x0FDA7E02L))
-            .extract();
+        this.extractCard(graphics, x, y, w, h, alpha);
         final float left = x + this.s(PAD);
         final float buttonsLeft = x + w - this.s(PAD) - this.s(PRIMARY_W + BUTTON_GAP + SECONDARY_W);
         final float centerY = y + h / 2f;
-        ResetButton.lift(false, () -> this.extractHeading(graphics, left, buttonsLeft - this.s(TEXT_GAP), centerY - this.s(WELL_SIZE) / 2f, alpha));
         this.extractButtons(graphics, buttonsLeft, centerY - this.s(BUTTON_H) / 2f, mouseX, mouseY, delta, alpha);
+        ResetButton.lift(false, () -> {
+            this.extractHeading(graphics, left, buttonsLeft - this.s(TEXT_GAP), centerY - this.s(WELL_SIZE) / 2f, alpha);
+            this.extractButtonLabel(graphics, this.installButton, this.installLabel(), Theme.get().onAccent(), alpha);
+            this.extractButtonLabel(graphics, this.modrinthButton, "View on Modrinth", Theme.get().label(), alpha);
+        });
     }
 
     private void extractHeading(final WLGraphics2D graphics, final float left, final float right, final float top, final float alpha) {
@@ -109,12 +189,23 @@ public final class ModUpdateBanner extends WLWidget {
     private void extractButtons(final WLGraphics2D graphics, final float left, final float top, final int mouseX, final int mouseY, final float delta, final float alpha) {
         final float h = this.s(BUTTON_H);
         this.layOut(this.installButton, left, top, this.s(PRIMARY_W), h, alpha);
-        this.installButton.setLabel(this.installLabel());
         this.installButton.active = this.canInstall();
         this.installButton.style().tint(green() & 0x00FFFFFF, PRIMARY_TINT);
         this.layOut(this.modrinthButton, left + this.s(PRIMARY_W) + this.s(BUTTON_GAP), top, this.s(SECONDARY_W), h, alpha);
         graphics.widget(this.installButton, mouseX, mouseY, delta);
         graphics.widget(this.modrinthButton, mouseX, mouseY, delta);
+    }
+
+    private void extractButtonLabel(final WLGraphics2D graphics, final WLButton button, final String label, final int color, final float alpha) {
+        final float size = Type.CAPTION1.size() * this.uiScale;
+        final String text = Fonts.SFPRO_DISPLAY.truncate(label, size, button.getWidth() - this.s(BUTTON_GAP) * 2f);
+        final float centerX = button.getX() + button.getWidth() / 2f;
+        final float centerY = button.getY() + button.getHeight() / 2f;
+        final boolean pixelated = Fonts.SFPRO_DISPLAY.pixelated(size);
+        final float tx = pixelated ? Fonts.SFPRO_DISPLAY.leftForPixelCenter(centerX, text, size) : centerX - Fonts.SFPRO_DISPLAY.width(text, size) / 2f;
+        final float ty = pixelated ? Fonts.SFPRO_DISPLAY.topForPixelCenter(centerY, size) : centerY - BUTTON_BASELINE_CENTER * size;
+        final float shown = button.active ? alpha : alpha * 0.5f;
+        Fonts.SFPRO_DISPLAY.extract(graphics, text, tx, ty, size, ColorUtils.withAlpha(color, shown));
     }
 
     private void layOut(final WLButton button, final float x, final float y, final float w, final float h, final float alpha) {
@@ -183,15 +274,26 @@ public final class ModUpdateBanner extends WLWidget {
         return palette.length > GREEN_INDEX ? ColorUtils.lerpColor(palette[GREEN_INDEX], 0xFF000000, GREEN_DARKEN) : Theme.get().label();
     }
 
+    private boolean interactive() {
+        return this.alpha() >= INTERACTIVE_ALPHA;
+    }
+
+    @Override
+    public boolean isMouseOver(final double mouseX, final double mouseY) {
+        return this.interactive() && super.isMouseOver(mouseX, mouseY);
+    }
+
     @Override
     public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        if (!this.isMouseOver(event.x(), event.y())) {
+            return false;
+        }
         if (this.installButton.isMouseOver(event.x(), event.y())) {
-            return this.installButton.mouseClicked(event, doubleClick);
+            this.installButton.mouseClicked(event, doubleClick);
+        } else if (this.modrinthButton.isMouseOver(event.x(), event.y())) {
+            this.modrinthButton.mouseClicked(event, doubleClick);
         }
-        if (this.modrinthButton.isMouseOver(event.x(), event.y())) {
-            return this.modrinthButton.mouseClicked(event, doubleClick);
-        }
-        return false;
+        return true;
     }
 
     @Override
@@ -199,5 +301,58 @@ public final class ModUpdateBanner extends WLWidget {
         final boolean install = this.installButton.mouseReleased(event);
         final boolean modrinth = this.modrinthButton.mouseReleased(event);
         return install || modrinth;
+    }
+
+    private final class Shortcut extends WLWidget {
+        private final WLButton button;
+        private float shown;
+
+        private Shortcut(final int[] anchor, final ScrollPanel scroll) {
+            super(anchor[0], anchor[1], anchor[2], anchor[2]);
+            this.button = WLButton.icon(anchor[0], anchor[1], anchor[2], anchor[2], press -> scroll.scrollTo(0f));
+            this.shown = this.wanted() ? 1f : 0f;
+        }
+
+        private boolean wanted() {
+            return ModUpdateBanner.this.scrolledAway();
+        }
+
+        @Override
+        protected void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
+            this.shown = MathUtils.approach(this.shown, this.wanted() ? 1f : 0f, SHORTCUT_FADE_SPEED, WLRenderSystem.frameDeltaSeconds());
+            final float alpha = Math.max(0f, Math.min(1f, this.getAlpha())) * this.shown;
+            if (alpha <= 0.001f) {
+                return;
+            }
+            this.button.setAlpha(alpha);
+            graphics.widget(this.button, mouseX, mouseY, delta);
+            final float size = Math.min(this.button.getWidth(), this.button.getHeight()) * ICON_RATIO;
+            final float cx = this.button.getX() + this.button.getWidth() / 2f;
+            final float cy = this.button.getY() + this.button.getHeight() / 2f;
+            ResetButton.lift(false, () -> Icons.UPDATE.extractCentered(graphics, cx, cy, size, ColorUtils.withAlpha(green(), alpha), 0f));
+        }
+
+        private boolean interactive() {
+            return this.shown >= INTERACTIVE_ALPHA && this.getAlpha() > 0.001f;
+        }
+
+        @Override
+        public boolean isMouseOver(final double mouseX, final double mouseY) {
+            return this.interactive() && this.button.isMouseOver(mouseX, mouseY);
+        }
+
+        @Override
+        public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+            if (!this.isMouseOver(event.x(), event.y())) {
+                return false;
+            }
+            this.button.mouseClicked(event, doubleClick);
+            return true;
+        }
+
+        @Override
+        public boolean mouseReleased(final MouseButtonEvent event) {
+            return this.button.mouseReleased(event);
+        }
     }
 }

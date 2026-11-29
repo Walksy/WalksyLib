@@ -1,5 +1,6 @@
 package main.walksy.lib.core.render;
 
+import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.render.element.WLBlitRenderState;
 import main.walksy.lib.core.render.element.CheckerCircleRenderState;
 import main.walksy.lib.core.render.element.WLColoredRectangleRenderState;
@@ -439,6 +440,11 @@ public final class WLGraphics2D {
         }
 
         public void extract() {
+            final WalksyLib library = WalksyLib.getInstance();
+            if (library != null && library.getAppearancePage() != null) {
+                this.cornerRadius = library.getAppearancePage().cornerRadius(this.style, this.cornerRadius, this.width, this.height);
+                this.style = library.getAppearancePage().restyle(this.style);
+            }
             final float minecraft = this.minecraftAmount < 0f ? (UiStyle.minecraft() ? 1f : 0f) : this.minecraftAmount;
             if (minecraft >= 1f) {
                 this.style = MinecraftSurface.of(this.style, Math.max(this.hoverAmount, this.focusAmount) > 0.5f);

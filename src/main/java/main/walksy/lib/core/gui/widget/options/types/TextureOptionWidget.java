@@ -1,4 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.types;
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.render.WLRenderSystem;
@@ -37,6 +39,8 @@ import main.walksy.lib.core.gui.widget.ResetButton;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 
 public class TextureOptionWidget extends OptionRowWidget<Identifier> {
+    private final PressFeel feel = new PressFeel();
+    private final PressGate gate = new PressGate();
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x591710L);
     private static final float PREVIEW_CORNER_RATIO = 0.3f;
     private static final float HOVER_SPEED = 14f;
@@ -212,14 +216,13 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
         WLRenderSystem.cursors().requestControl(this.isOverControl(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY), available);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
         final float hoverGlow = this.hoverAnim;
-        graphics.glass()
-            .dimensions(pillX0, pillY0, pillW, pillH)
-            .cornerRadius(pillH / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, pillX0, pillY0, pillW, pillH, this.uiScale);
+        this.feel.glass(graphics, pillH / 2f)
             .style(this.editPillStyle.scaled(this.uiScale)
                 .opacity(swatchAlpha))
             .hover(hoverGlow)
             .extract();
-        ResetButton.lift(false, () -> this.extractPillLabel(graphics, pillX0, pillY0, pillW, pillH, swatchAlpha));
+        ResetButton.lift(false, () -> this.feel.content(graphics, () -> this.extractPillLabel(graphics, pillX0, pillY0, pillW, pillH, swatchAlpha)));
     }
 
     private void extractPreviewContent(final WLGraphics2D graphics, final float x0, final float y0, final float previewSize, final float alpha) {
@@ -267,11 +270,17 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
         if (!this.isOverControl(event.x(), event.y())) {
             return false;
         }
-        this.popoverActive = true;
-        dropTarget = this;
-        final LiquidRect anchor = new LiquidRect(this.pillX0, this.pillY0, this.pillW, this.pillH, this.pillH / 2f);
-        this.ctx.onOpenPopover().accept(anchor, new TexturePickerPopover());
-        return true;
+        return this.gate.arm(this::isOverControl, () -> {
+            this.popoverActive = true;
+            dropTarget = this;
+            final LiquidRect anchor = new LiquidRect(this.pillX0, this.pillY0, this.pillW, this.pillH, this.pillH / 2f);
+            this.ctx.onOpenPopover().accept(anchor, new TexturePickerPopover());
+        });
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 
     public static void handleFileDrop(final List<Path> files) {
@@ -316,6 +325,7 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
     }
 
     private final class TexturePickerPopover implements PopoverHost.PopoverContent {
+        private final PressGate gate = new PressGate();
         private static final int BASE_SECTIONS = 3;
 
         @Override
@@ -431,8 +441,12 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
 
         @Override
         public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick, final int panelX, final int panelY, final int panelW, final int panelH) {
-            TextureOptionWidget.this.openFileDialog();
-            return true;
+            return this.gate.arm((px, py) -> px >= panelX && px < panelX + panelW && py >= panelY && py < panelY + panelH, TextureOptionWidget.this::openFileDialog);
+        }
+
+        @Override
+        public boolean mouseReleased(final MouseButtonEvent event) {
+            return this.gate.release(event.x(), event.y());
         }
 }
 }

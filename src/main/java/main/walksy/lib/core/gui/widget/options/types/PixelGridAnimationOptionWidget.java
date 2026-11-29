@@ -1,4 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.types;
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
@@ -45,6 +47,11 @@ import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 
 public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAnimation> {
+    private final PressGate gate = new PressGate();
+    private final PressFeel feel = new PressFeel();
+    private final PressFeel hudFeel = new PressFeel();
+    private final PressGate gridGate = new PressGate();
+    private final PressGate hudGate = new PressGate();
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x91DE00L);
     private static final float PREVIEW_CORNER_RATIO = 0.3f;
     private static final float HOVER_SPEED = 14f;
@@ -173,7 +180,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         this.gridSizePill = new PillSelectorWidget<>(this::currentFrameSize, this::resizeGrid, GRID_SIZE_VALUES, r -> r.cells() + " x " + r.cells(), PillSelectorWidget.defaultStyle().layer(EDITOR_CONTENT_LAYER).fadeKey(this.reserveFadeKeys()), this.uiScale, GRID_SIZE_PANEL_LAYER, (anchor, ax, ay, content) -> {
             var window = Minecraft.getInstance().getWindow();
             this.gridSizePopover.openAt(anchor, ax, ay, window.getGuiScaledWidth(), window.getGuiScaledHeight(), content);
-        }, this.gridSizePopover::close).localAnchors();
+        }, this.gridSizePopover::close).localAnchors().heldBy(this.gridGate::isArmed);
         this.speedSlider = new SliderControl(() -> (double) frameTicks(this.option.getValue().getAnimationSpeed()), 1, MAX_FRAME_TICKS, 1, this.reserveFadeKeys(), ticks -> this.mutate(a -> a.setAnimationSpeed(MAX_FRAME_TICKS + 1 - (int) Math.round(ticks))), true, v -> Math.round(v) + (Math.round(v) == 1 ? " tick" : " ticks"), unitMetrics(), this.uiScale, EDITOR_CONTENT_LAYER);
         this.sizeSlider = new SliderControl(() -> (double) Math.max(MIN_PIXEL_SIZE, Math.min(MAX_PIXEL_SIZE, Math.round(this.option.getValue().getSize()))), MIN_PIXEL_SIZE, MAX_PIXEL_SIZE, 1, this.reserveFadeKeys(), size -> this.mutate(a -> a.setSize((float) Math.round(size))), true, v -> Math.round(v) + " px", unitMetrics(), this.uiScale, EDITOR_CONTENT_LAYER);
     }
@@ -334,13 +341,12 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         final boolean hovered = available && this.isOverControl(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY);
         WLRenderSystem.cursors().requestControl(this.isOverControl(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY), available);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
-        graphics.glass()
-            .dimensions(pillX0, pillY0, pillW, pillH)
-            .cornerRadius(pillH / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, pillX0, pillY0, pillW, pillH, this.uiScale);
+        this.feel.glass(graphics, pillH / 2f)
             .style(this.editPillStyle.scaled(this.uiScale).opacity(swatchAlpha))
             .hover(this.hoverAnim)
             .extract();
-        this.extractEditPillLabel(graphics, swatchAlpha);
+        this.feel.content(graphics, () -> this.extractEditPillLabel(graphics, swatchAlpha));
     }
 
     private void extractHudPill(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, boolean available, final float pillY0, final float pillH) {
@@ -350,9 +356,8 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         final boolean hudHovered = available && this.isOverHudPill(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY);
         WLRenderSystem.cursors().requestControl(this.isOverHudPill(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY), available);
         this.hudHoverAnim = MathUtils.approach(this.hudHoverAnim, hudHovered ? 1f : 0f, HOVER_SPEED, dt);
-        graphics.glass()
-            .dimensions(this.hudPillX0, pillY0, this.hudPillW, pillH)
-            .cornerRadius(pillH / 2f)
+        this.hudFeel.update(PressFeel.held(this.hudGate), mouseX, mouseY, this.hudPillX0, pillY0, this.hudPillW, pillH, this.uiScale);
+        this.hudFeel.glass(graphics, pillH / 2f)
             .style(this.hudPillStyle.scaled(this.uiScale).opacity(alpha))
             .hover(this.hudHoverAnim)
             .extract();
@@ -360,7 +365,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         final float hudTextWidth = Fonts.SFPRO_DISPLAY.width(HUD_LABEL, hudTextSize);
         final float capHeight = hudTextSize * 0.59043f;
         final float baseline = pillY0 + pillH / 2f + capHeight * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, HUD_LABEL, this.hudPillX0 + (this.hudPillW - hudTextWidth) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, hudTextSize), hudTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        this.hudFeel.content(graphics, () -> Fonts.SFPRO_DISPLAY.extract(graphics, HUD_LABEL, this.hudPillX0 + (this.hudPillW - hudTextWidth) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, hudTextSize), hudTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha)));
     }
 
     private boolean hasHudSpace() {
@@ -427,17 +432,25 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
             return false;
         }
         if (this.isOverHudPill(event.x(), event.y())) {
-            var minecraft = Minecraft.getInstance();
-            WLClient.setScreen(new HudEditScreen(WLClient.screen(), this.option.getHudSpace()));
-            return true;
+            return this.hudGate.arm(this::isOverHudPill, () -> WLClient.setScreen(new HudEditScreen(WLClient.screen(), this.option.getHudSpace())));
         }
         if (!this.isOverControl(event.x(), event.y())) {
             return false;
         }
-        this.popoverActive = true;
-        final LiquidRect anchor = new LiquidRect(this.pillX0, this.pillY0, this.pillW, this.pillH, this.pillH / 2f);
-        this.ctx.onOpenPopover().accept(anchor, new AnimationEditorPopover());
-        return true;
+        return this.gate.arm(this::isOverControl, () -> {
+            if (this.popoverActive || !this.isInteractive()) {
+                return;
+            }
+            this.popoverActive = true;
+            final LiquidRect anchor = new LiquidRect(this.pillX0, this.pillY0, this.pillW, this.pillH, this.pillH / 2f);
+            this.ctx.onOpenPopover().accept(anchor, new AnimationEditorPopover());
+        });
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        final boolean hud = this.hudGate.release(event.x(), event.y());
+        return this.gate.release(event.x(), event.y()) || hud;
     }
 
     private void extractGrid(final WLGraphics2D graphics, final PixelGrid grid, final float x0, final float y0, final float cell, final float alpha) {
@@ -638,6 +651,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
     }
 
     private final class AnimationEditorPopover implements PopoverHost.PopoverContent {
+        private final PressGate press = new PressGate();
         private final PopoverHost colorPopover = new PopoverHost(NESTED_PANEL_LAYER);
         private float triggerSwatchX0;
         private float triggerSwatchY0;
@@ -695,6 +709,16 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         @Override
         public void onClosed() {
             PixelGridAnimationOptionWidget.this.popoverActive = false;
+        }
+
+        @Override
+        public boolean hasTriggerHandoff() {
+            return true;
+        }
+
+        @Override
+        public void extractTriggerHandoff(final WLGraphics2D graphics, final float handoff) {
+            PixelGridAnimationOptionWidget.this.extractEditPillLabel(graphics, handoff);
         }
 
         private SliderControl[] sliders() {
@@ -996,16 +1020,19 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
                 }
             }
             if (inRect(mx, my, x0, l.gridSizeY(), x1, l.gridSizeY() + l.rowH())) {
-                PixelGridAnimationOptionWidget.this.gridSizePill.open();
-                return true;
+                return PixelGridAnimationOptionWidget.this.gridGate.arm((px, py) -> inRect(px, py, x0, l.gridSizeY(), x1, l.gridSizeY() + l.rowH()), () -> {
+                    if (!PixelGridAnimationOptionWidget.this.gridSizePill.isOpen()) {
+                        PixelGridAnimationOptionWidget.this.gridSizePill.open();
+                    }
+                });
             }
             final float thumbSize = l.stripThumb();
             for (int i = 0; i < frames.size(); i++) {
                 final float fx = l.thumbX(i, x0);
                 final float fy = l.thumbY(i);
                 if (inRect(mx, my, fx, fy, fx + thumbSize, fy + thumbSize)) {
-                    PixelGridAnimationOptionWidget.this.selectedFrame = i;
-                    return true;
+                    final int frame = i;
+                    return this.press.arm((px, py) -> inRect(px, py, fx, fy, fx + thumbSize, fy + thumbSize), () -> PixelGridAnimationOptionWidget.this.selectedFrame = frame);
                 }
             }
             if (PixelGridAnimationOptionWidget.this.addFrameButton.isMouseOver(mx, my)) {
@@ -1024,27 +1051,30 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
                 return PixelGridAnimationOptionWidget.this.clearFrameButton.mouseClicked(event, doubleClick);
             }
             if (inRect(mx, my, x0, l.paintY(), x1, l.paintY() + l.rowH())) {
-                final LiquidRect triggerAnchor = new LiquidRect(this.triggerSwatchX0, this.triggerSwatchY0, this.triggerSwatchSize, this.triggerSwatchSize, this.triggerSwatchSize * 0.3f);
-                var window = Minecraft.getInstance().getWindow();
-                final int screenW = window.getGuiScaledWidth();
-                final int screenH = window.getGuiScaledHeight();
-                final ColorPickerPopover picker = new ColorPickerPopover(this.colorPopover);
-                final int pickerW = picker.preferredWidth();
-                final int gap = Math.round(NESTED_PICKER_GAP * PixelGridAnimationOptionWidget.this.uiScale);
-                final int toRight = Math.round(panelX + panelW) + gap;
-                final int edgeMargin = Math.round(NESTED_PICKER_EDGE_MARGIN * PixelGridAnimationOptionWidget.this.uiScale);
-                int boundsX = Math.min(toRight, screenW - edgeMargin - pickerW);
-                if (boundsX < Math.round(panelX)) {
-                    boundsX = Math.round(panelX) - gap - pickerW;
-                }
-                final int pickerH = picker.preferredHeight();
-                final int margin = Math.round(PopoverHost.screenMargin());
-                int boundsY = Math.round(this.triggerSwatchY0 + this.triggerSwatchSize / 2f - pickerH / 2f);
-                boundsY = Math.max(margin, Math.min(boundsY, screenH - margin - pickerH));
-                this.colorPopover.openCentered(triggerAnchor, boundsX, boundsY, pickerW, pickerH, screenW, screenH, picker);
-                return true;
+                return this.press.arm((px, py) -> inRect(px, py, x0, l.paintY(), x1, l.paintY() + l.rowH()), () -> this.openPaintPicker(panelX, panelW));
             }
             return false;
+        }
+
+        private void openPaintPicker(final int panelX, final int panelW) {
+            final LiquidRect triggerAnchor = new LiquidRect(this.triggerSwatchX0, this.triggerSwatchY0, this.triggerSwatchSize, this.triggerSwatchSize, this.triggerSwatchSize * 0.3f);
+            var window = Minecraft.getInstance().getWindow();
+            final int screenW = window.getGuiScaledWidth();
+            final int screenH = window.getGuiScaledHeight();
+            final ColorPickerPopover picker = new ColorPickerPopover(this.colorPopover);
+            final int pickerW = picker.preferredWidth();
+            final int gap = Math.round(NESTED_PICKER_GAP * PixelGridAnimationOptionWidget.this.uiScale);
+            final int toRight = Math.round(panelX + panelW) + gap;
+            final int edgeMargin = Math.round(NESTED_PICKER_EDGE_MARGIN * PixelGridAnimationOptionWidget.this.uiScale);
+            int boundsX = Math.min(toRight, screenW - edgeMargin - pickerW);
+            if (boundsX < Math.round(panelX)) {
+                boundsX = Math.round(panelX) - gap - pickerW;
+            }
+            final int pickerH = picker.preferredHeight();
+            final int margin = Math.round(PopoverHost.screenMargin());
+            int boundsY = Math.round(this.triggerSwatchY0 + this.triggerSwatchSize / 2f - pickerH / 2f);
+            boundsY = Math.max(margin, Math.min(boundsY, screenH - margin - pickerH));
+            this.colorPopover.openCentered(triggerAnchor, boundsX, boundsY, pickerW, pickerH, screenW, screenH, picker);
         }
 
         @Override
@@ -1122,6 +1152,13 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
                 this.draggingSlider.release();
                 this.draggingSlider = null;
             }
+            this.press.release(event.x(), event.y());
+            PixelGridAnimationOptionWidget.this.gridGate.release(event.x(), event.y());
+            WLButton.release(PixelGridAnimationOptionWidget.this.addFrameButton, event);
+            WLButton.release(PixelGridAnimationOptionWidget.this.removeFrameButton, event);
+            WLButton.release(PixelGridAnimationOptionWidget.this.copyFrameButton, event);
+            WLButton.release(PixelGridAnimationOptionWidget.this.pasteFrameButton, event);
+            WLButton.release(PixelGridAnimationOptionWidget.this.clearFrameButton, event);
             return true;
         }
 
@@ -1320,6 +1357,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
 
         @Override
         public boolean mouseReleased(final MouseButtonEvent event) {
+            PixelGridAnimationOptionWidget.this.colorPickerBody.release(event.x(), event.y());
             this.drag = Drag.NONE;
             return true;
         }

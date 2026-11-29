@@ -6,11 +6,13 @@ import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.MathUtils;
+import main.walksy.lib.core.gui.widget.PressGate;
 import net.minecraft.client.input.MouseButtonEvent;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 
 public class ButtonOptionWidget extends OptionRowWidget<Runnable> {
+    private final PressGate gate = new PressGate();
 
     @Override
     protected boolean dimsDescription() {
@@ -44,7 +46,12 @@ public class ButtonOptionWidget extends OptionRowWidget<Runnable> {
     @Override
     public void onClick(final MouseButtonEvent event, final boolean doubleClick) {
         if (this.isInteractive() && this.isOverRow(event.x(), event.y())) {
-            this.option.getValue().run();
+            this.gate.arm(this::isOverRow, () -> this.option.getValue().run());
         }
+    }
+
+    @Override
+    public void onRelease(final MouseButtonEvent event) {
+        this.gate.release(event.x(), event.y());
     }
 }

@@ -34,12 +34,15 @@ import main.walksy.lib.core.platform.WLClient;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 public final class HudEditScreen extends WLScreen {
     private static final float HINT_SIZE = 11f;
     private static final float OUTLINE_PAD = 2f;
+    private static final float CLEARANCE_ROUNDING = 0.5f;
     private static final float MIN_GRAB = 14f;
     private static final float HANDLE_SIZE = 5f;
     private static final float HANDLE_GRAB = 11f;
@@ -50,6 +53,9 @@ public final class HudEditScreen extends WLScreen {
     private static final Identifier HEART = Identifier.withDefaultNamespace("hud/heart/container");
     private static final Identifier FOOD = Identifier.withDefaultNamespace("hud/food_empty");
     private static final Identifier CROSSHAIR = Identifier.withDefaultNamespace("hud/crosshair");
+    private static final int SLIDE_STEPS = 10;
+    private static final int MAX_HISTORY = 100;
+    private static final long MERGE_WINDOW_MS = 600L;
     private static final float NUDGE = 0.5f;
     private static final float NUDGE_FAST = 5f;
     private static final float CHIP_PAD_X = 8f;
@@ -103,6 +109,11 @@ public final class HudEditScreen extends WLScreen {
     private float panelGrabX;
     private float panelGrabY;
     private PressTarget pressTarget = PressTarget.NONE;
+    private final Deque<Change> undoStack = new ArrayDeque<>();
+    private final Deque<Change> redoStack = new ArrayDeque<>();
+    private @Nullable HudSpace gestureSpace;
+    private HudSpace.@Nullable State gestureStart;
+    private long mergeDeadline;
 
     public HudEditScreen(final Screen parent) {
         this(parent, null);
@@ -178,7 +189,7 @@ public final class HudEditScreen extends WLScreen {
         final int resetH = Math.round(RESET_HEIGHT * this.uiScale);
         final ResetButton reset = new ResetButton(0, 0, ResetButton.preferredWidth(RESET_LABEL, resetH), resetH, RESET_LABEL, () -> {
             if (this.selected != null) {
-                this.selected.reset();
+                this.tracked(this.selected, false, this.selected::reset);
             }
         });
         this.resetButton = reset;
@@ -441,6 +452,143 @@ public final class HudEditScreen extends WLScreen {
         return null;
     }
 
+    private void beginGesture(final HudSpace space) {
+        this.gestureSpace = space;
+        this.gestureStart = space.state();
+    }
+
+    private void endGesture() {
+        final HudSpace space = this.gestureSpace;
+        final HudSpace.State start = this.gestureStart;
+        this.gestureSpace = null;
+        this.gestureStart = null;
+        if (space != null && start != null) {
+            this.record(space, start, space.state(), false);
+        }
+    }
+
+    private void tracked(final HudSpace space, final boolean mergeable, final Runnable change) {
+        final HudSpace.State before = space.state();
+        change.run();
+        this.record(space, before, space.state(), mergeable);
+    }
+
+    private void nudged(final HudSpace space, final Runnable change) {
+        this.tracked(space, true, () -> this.keepClear(space, change));
+    }
+
+    private void record(final HudSpace space, final HudSpace.State before, final HudSpace.State after, final boolean mergeable) {
+        if (before.equals(after)) {
+            return;
+        }
+        this.redoStack.clear();
+        final long now = System.currentTimeMillis();
+        final Change top = this.undoStack.peekFirst();
+        if (mergeable && top != null && top.mergeable() && top.space() == space && now < this.mergeDeadline) {
+            this.undoStack.pollFirst();
+            this.undoStack.addFirst(new Change(space, top.before(), after, true));
+        } else {
+            this.undoStack.addFirst(new Change(space, before, after, mergeable));
+            while (this.undoStack.size() > MAX_HISTORY) {
+                this.undoStack.pollLast();
+            }
+        }
+        this.mergeDeadline = mergeable ? now + MERGE_WINDOW_MS : 0L;
+    }
+
+    private void undo() {
+        final Change change = this.undoStack.pollFirst();
+        if (change == null) {
+            return;
+        }
+        change.space().restore(change.before());
+        this.redoStack.addFirst(change);
+        this.mergeDeadline = 0L;
+        this.select(change.space());
+    }
+
+    private void redo() {
+        final Change change = this.redoStack.pollFirst();
+        if (change == null) {
+            return;
+        }
+        change.space().restore(change.after());
+        this.undoStack.addFirst(change);
+        this.mergeDeadline = 0L;
+        this.select(change.space());
+    }
+
+    private boolean blockedAt(final HudSpace space, final float x, final float y) {
+        final float clampedX = space.clampX(x);
+        final float clampedY = space.clampY(y);
+        for (final HudSpace other : WalksyLib.getInstance().getHudSpaces().all()) {
+            if (other != space && !space.mayOverlap(other) && space.overlapsAt(clampedX, clampedY, other, this.clearance())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private float clearance() {
+        return OUTLINE_PAD * this.uiScale + CLEARANCE_ROUNDING;
+    }
+
+    private boolean blocked(final HudSpace space) {
+        return this.blockedAt(space, space.screenX(), space.screenY());
+    }
+
+    private void keepClear(final HudSpace space, final Runnable change) {
+        final boolean wasBlocked = this.blocked(space);
+        final HudSpace.State before = space.state();
+        change.run();
+        if (!wasBlocked && this.blocked(space)) {
+            space.restore(before);
+        }
+    }
+
+    private void moveClear(final HudSpace space, final float x, final float y) {
+        if (!this.blockedAt(space, x, y)) {
+            space.setScreenPosition(x, y);
+            return;
+        }
+        final float fromX = space.screenX();
+        final float fromY = space.screenY();
+        if (this.blockedAt(space, fromX, fromY)) {
+            return;
+        }
+        final float[][] paths = {{x, fromY}, {fromX, y}};
+        float bestX = fromX;
+        float bestY = fromY;
+        float bestProgress = 0f;
+        for (final float[] path : paths) {
+            float low = 0f;
+            float high = 1f;
+            if (!this.blockedAt(space, path[0], path[1])) {
+                low = 1f;
+            } else {
+                for (int i = 0; i < SLIDE_STEPS; i++) {
+                    final float mid = (low + high) / 2f;
+                    if (this.blockedAt(space, fromX + (path[0] - fromX) * mid, fromY + (path[1] - fromY) * mid)) {
+                        high = mid;
+                    } else {
+                        low = mid;
+                    }
+                }
+            }
+            final float reachedX = fromX + (path[0] - fromX) * low;
+            final float reachedY = fromY + (path[1] - fromY) * low;
+            final float progress = Math.abs(reachedX - fromX) + Math.abs(reachedY - fromY);
+            if (progress > bestProgress) {
+                bestX = reachedX;
+                bestY = reachedY;
+                bestProgress = progress;
+            }
+        }
+        if (bestProgress > 0f) {
+            space.setScreenPosition(bestX, bestY);
+        }
+    }
+
     private @Nullable HudSpace at(final double x, final double y) {
         final List<HudSpace> spaces = WalksyLib.getInstance().getHudSpaces().all();
         final float minimum = MIN_GRAB * this.uiScale;
@@ -484,6 +632,7 @@ public final class HudEditScreen extends WLScreen {
             final HudSpace handle = this.handleAt(event.x(), event.y());
             if (handle != null) {
                 this.select(handle);
+                this.beginGesture(handle);
                 this.resizing = handle;
                 this.resizeLeft = handle.screenX();
                 this.resizeTop = handle.screenY();
@@ -494,6 +643,7 @@ public final class HudEditScreen extends WLScreen {
             final HudSpace hit = this.at(event.x(), event.y());
             if (hit != null) {
                 this.select(hit);
+                this.beginGesture(hit);
                 this.dragging = hit;
                 this.grabOffsetX = Math.max(0f, Math.min(hit.width(), (float) event.x() - hit.screenX()));
                 this.grabOffsetY = Math.max(0f, Math.min(hit.height(), (float) event.y() - hit.screenY()));
@@ -517,12 +667,15 @@ public final class HudEditScreen extends WLScreen {
         }
         if (this.resizing != null) {
             final float reach = (float) (event.x() - this.resizeLeft + event.y() - this.resizeTop);
-            this.resizing.resize(this.resizeStartScale * Math.max(0f, reach) / this.resizeStartReach);
-            this.resizing.setScreenPosition(this.resizeLeft, this.resizeTop);
+            final HudSpace space = this.resizing;
+            this.keepClear(space, () -> {
+                space.resize(this.resizeStartScale * Math.max(0f, reach) / this.resizeStartReach);
+                space.setScreenPosition(this.resizeLeft, this.resizeTop);
+            });
             return true;
         }
         if (this.dragging != null) {
-            this.dragging.setScreenPosition((float) event.x() - this.grabOffsetX, (float) event.y() - this.grabOffsetY);
+            this.moveClear(this.dragging, (float) event.x() - this.grabOffsetX, (float) event.y() - this.grabOffsetY);
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -536,6 +689,7 @@ public final class HudEditScreen extends WLScreen {
             return this.popover.mouseReleased(event);
         }
         if (this.draggingPanel || this.dragging != null || this.resizing != null) {
+            this.endGesture();
             this.draggingPanel = false;
             this.dragging = null;
             this.resizing = null;
@@ -556,7 +710,7 @@ public final class HudEditScreen extends WLScreen {
         final HudSpace hit = this.at(mouseX, mouseY);
         if (hit != null) {
             this.select(hit);
-            hit.setScale(hit.scale() + (float) scrollY * hit.element().scaleStep());
+            this.nudged(hit, () -> hit.setScale(hit.scale() + (float) scrollY * hit.element().scaleStep()));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -571,23 +725,33 @@ public final class HudEditScreen extends WLScreen {
         if (this.popover.isOpen()) {
             return this.popover.keyPressed(event);
         }
+        if (event.hasAltDown() && event.key() == InputConstants.KEY_Z) {
+            if (this.dragging == null && this.resizing == null) {
+                if (event.hasShiftDown()) {
+                    this.redo();
+                } else {
+                    this.undo();
+                }
+            }
+            return true;
+        }
         if (this.selected != null) {
             final float step = event.hasShiftDown() ? NUDGE_FAST : NUDGE;
             switch (event.key()) {
                 case InputConstants.KEY_LEFT -> {
-                    this.selected.nudge(-step, 0f);
+                    this.nudged(this.selected, () -> this.selected.nudge(-step, 0f));
                     return true;
                 }
                 case InputConstants.KEY_RIGHT -> {
-                    this.selected.nudge(step, 0f);
+                    this.nudged(this.selected, () -> this.selected.nudge(step, 0f));
                     return true;
                 }
                 case InputConstants.KEY_UP -> {
-                    this.selected.nudge(0f, -step);
+                    this.nudged(this.selected, () -> this.selected.nudge(0f, -step));
                     return true;
                 }
                 case InputConstants.KEY_DOWN -> {
-                    this.selected.nudge(0f, step);
+                    this.nudged(this.selected, () -> this.selected.nudge(0f, step));
                     return true;
                 }
                 default -> {
@@ -603,6 +767,9 @@ public final class HudEditScreen extends WLScreen {
             return this.popover.charTyped(event);
         }
         return super.charTyped(event);
+    }
+
+    private record Change(HudSpace space, HudSpace.State before, HudSpace.State after, boolean mergeable) {
     }
 
     private enum PressTarget {

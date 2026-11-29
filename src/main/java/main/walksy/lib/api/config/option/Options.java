@@ -4,6 +4,7 @@ import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.api.config.option.builder.BooleanOptionBuilder;
 import main.walksy.lib.api.config.option.builder.ColorOptionBuilder;
 import main.walksy.lib.api.config.option.builder.CroppedTextureOptionBuilder;
+import main.walksy.lib.api.config.option.builder.LiquidGlassOptionBuilder;
 import main.walksy.lib.api.config.option.builder.NumberOptionBuilder;
 import main.walksy.lib.api.config.option.builder.OptionPageBuilder;
 import main.walksy.lib.api.config.option.builder.PageListOptionBuilder;
@@ -11,6 +12,7 @@ import main.walksy.lib.api.config.option.builder.SimpleOptionBuilder;
 import main.walksy.lib.api.config.option.builder.StringListOptionBuilder;
 import main.walksy.lib.api.config.value.CroppedTexture;
 import main.walksy.lib.api.config.value.ItemInventory;
+import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.api.config.value.ListEntries;
 import main.walksy.lib.api.config.value.ModLinks;
 import main.walksy.lib.api.config.value.PixelGridAnimation;
@@ -80,6 +82,10 @@ public final class Options {
 
     public static CroppedTextureOptionBuilder ofCroppedTexture(final String name, final Supplier<CroppedTexture> getter, final CroppedTexture defaultValue, final Consumer<CroppedTexture> setter) {
         return new CroppedTextureOptionBuilder(name, getter, defaultValue, setter);
+    }
+
+    public static LiquidGlassOptionBuilder ofLiquidGlass(final String name, final Supplier<LiquidGlass> getter, final LiquidGlass defaultValue, final Consumer<LiquidGlass> setter) {
+        return new LiquidGlassOptionBuilder(name, getter, defaultValue, setter);
     }
 
     public static SimpleOptionBuilder<ItemInventory> ofInventory(final String name, final Supplier<ItemInventory> getter, final ItemInventory defaultValue, final Consumer<ItemInventory> setter) {

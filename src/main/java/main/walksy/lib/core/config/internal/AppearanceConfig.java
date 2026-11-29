@@ -7,67 +7,98 @@ import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.option.OptionDescription;
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.api.config.option.Options;
+import main.walksy.lib.api.config.option.builder.LiquidGlassOptionBuilder;
+import main.walksy.lib.api.config.value.GlassParam;
+import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.api.config.value.WLColor;
+import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
 import main.walksy.lib.core.gui.modal.PopoverHost;
+import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
+import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.gui.widget.options.category.CategoryTabBar;
+import main.walksy.lib.core.render.WLRenderSystem;
+import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.toast.WLToast;
 import main.walksy.lib.core.toast.ToastCorner;
 import main.walksy.lib.core.toast.WLToastManager;
 import main.walksy.lib.api.config.PathUtils;
 
-import java.util.function.Consumer;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.Supplier;
 
 public final class AppearanceConfig {
     public static final String CATEGORY = "Appearance";
-    private static final int PANEL = 0;
-    private static final int SIDEBAR = 1;
-    private static final int TAB_BAR = 2;
-    private static final int TOAST = 3;
     private static final int PERCENT_MIN = 0;
     private static final int PERCENT_MAX = 300;
-    private static final int BLUR_PERCENT_MAX = 600;
     private static final int PERCENT_DEFAULT = 100;
-    private static final int SHEET_BLUR_DEFAULT = 200;
-    private static final int POPOVER_BLUR_DEFAULT = 300;
-    private static final int TOAST_STOCK_TINT = 0xFFFFFF;
-    private static final int TOAST_OPACITY_MAX = 250;
+    private static final int TOAST_CORNER_RADIUS = 16;
+    private static final float TOAST_PREVIEW_WIDTH = 170f;
+    private static final float TOAST_PREVIEW_HEIGHT = 44f;
+    private static final LiquidGlass LEGACY_TOAST_GLASS = LiquidGlass.CARD.withCornerRadius(TOAST_CORNER_RADIUS);
+    private static final LiquidGlass TOAST_GLASS = new LiquidGlass(LiquidKnob.GLASS_BLUR, LiquidGlass.THEME_TINT, 100, LiquidGlass.CARD.refraction(), 100, TOAST_CORNER_RADIUS, LiquidGlass.CARD.lensWidth(), LiquidGlass.CARD.fringe());
     private static final int TOAST_TIME_MIN = 25;
     private static final int TOAST_TIME_MAX = 400;
+    private static final int TOAST_SIZE_MIN = 50;
+    private static final int TOAST_SIZE_MAX = 200;
+    private static final int TOAST_SIZE_DEFAULT = 85;
     private static final int UI_SCALE_MIN = 50;
     private static final int UI_SCALE_MAX = 200;
-    private int sheetBlur = SHEET_BLUR_DEFAULT;
-    private int sidebarBlur = 100;
-    private int tabBarBlur = 100;
-    private int popoverBlur = POPOVER_BLUR_DEFAULT;
-    private int controlBlur = 100;
-    private int toastBlur = 100;
-    private WLColor lightPanel = new WLColor(Theme.LIGHT.panelTint());
-    private WLColor darkPanel = new WLColor(Theme.DARK.panelTint());
-    private WLColor lightSidebar = new WLColor(Theme.LIGHT.sidebarTint());
-    private WLColor darkSidebar = new WLColor(Theme.DARK.sidebarTint());
-    private WLColor lightTabBar = new WLColor(Theme.LIGHT.fieldTint());
-    private WLColor darkTabBar = new WLColor(Theme.DARK.fieldTint());
-    private WLColor lightToast = new WLColor(TOAST_STOCK_TINT);
-    private WLColor darkToast = new WLColor(TOAST_STOCK_TINT);
+    private final Map<Surface, LiquidGlass> surfaceGlass = new EnumMap<>(Surface.class);
     private WLColor accent = new WLColor(Theme.DARK.accentRgb());
     private int scrollGlide = 150;
     private UiStyle style = UiStyle.MODERN;
     private UiStyle queuedStyle;
     private Theme queuedTheme;
     private ToastCorner toastCorner = ToastCorner.TOP_RIGHT;
-    private int toastOpacity = 100;
+    private LiquidGlass toastGlass = TOAST_GLASS;
     private int toastTime = 100;
+    private int toastSize = TOAST_SIZE_DEFAULT;
     private int uiScale = PERCENT_DEFAULT;
     private Config config;
     private boolean sidebarCategories;
     private boolean focusRing;
     private boolean updateChecks = true;
     private Option<Boolean> updateChecksOption;
+
+    private enum Surface {
+        BACKGROUND("Background", "The main panel and the world behind it", LiquidGlassConstants.BLUR_PANEL, 1, 2, 34, 6f, 0f, 18, 180f, 56f, WalksyLibPanelScreen::panelStyle),
+        SIDE_PANELS("Side Panels", "The mods list and category rail", 0, 1, 1, 40, 4f, 1f, 12, 150f, 48f, WalksyLibPanelScreen::sidebarStyle),
+        TAB_BAR("Tab Bar", "The category strip, search bar and Reset button", 0, 1, 1, 30, 2f, 0f, LiquidGlass.MAX_CORNER_RADIUS, 180f, 26f, CategoryTabBar::barStyle),
+        POPOVERS("Popovers", "Dropdowns, color pickers and other floating panels", LiquidGlassConstants.BLUR_POPOVER, 2, 6, 30, 2f, 0f, 14, 160f, 56f, () -> PopoverHost.panelStyle(PopoverHost.PANEL_LAYER)),
+        CONTROLS("Controls", "Switches, sliders, buttons, cards and text boxes", LiquidKnob.GLASS_BLUR, 1, 1, 30, 2f, 0f, LiquidGlass.MAX_CORNER_RADIUS, 40f, 24f, () -> LiquidKnob.lensedKnobStyle(ControlLayers.KNOB));
+
+        private final String label;
+        private final String description;
+        private final int authoredBlur;
+        private final LiquidGlass defaults;
+        private final LiquidGlass legacyDefaults;
+        private final Supplier<GlassStyle> look;
+        private final float previewWidth;
+        private final float previewHeight;
+
+        Surface(final String label, final String description, final int authoredBlur, final int blurMultiplier, final int legacyBlurMultiplier, final int refraction, final float lensWidth, final float fringe, final int cornerRadius, final float previewWidth, final float previewHeight, final Supplier<GlassStyle> look) {
+            this.previewWidth = previewWidth;
+            this.previewHeight = previewHeight;
+            this.label = label;
+            this.description = description;
+            this.authoredBlur = authoredBlur;
+            this.defaults = new LiquidGlass(authoredBlur * blurMultiplier, LiquidGlass.THEME_TINT, 100, refraction, 100, cornerRadius, lensWidth, fringe);
+            this.legacyDefaults = this.defaults.withBlur(authoredBlur * legacyBlurMultiplier);
+            this.look = look;
+        }
+    }
+
+    public AppearanceConfig() {
+        GlassStyle.restyler(this::restyle);
+        for (final Surface surface : Surface.values()) {
+            this.surfaceGlass.put(surface, surface.defaults);
+        }
+    }
 
     public Config config() {
         if (this.config == null) {
@@ -92,31 +123,21 @@ public final class AppearanceConfig {
                         .option(Options.ofEnum("Corner", this::toastCorner, ToastCorner.TOP_RIGHT, this::setToastCorner, ToastCorner.class)
                             .description(OptionDescription.ofText(() -> "Which corner notifications sit in and animate out of."))
                             .build())
-                            .option(Options.ofNumber("Tint Strength", () -> this.toastOpacity, 100, v -> this.toastOpacity = v).range(PERCENT_MIN, TOAST_OPACITY_MAX, 5).saveKey("Blur").description("How strong the notification tint is").build())
+                            .option(Options.ofNumber("Size", () -> this.toastSize, TOAST_SIZE_DEFAULT, v -> this.toastSize = v).saveKey("Notification Size").range(TOAST_SIZE_MIN, TOAST_SIZE_MAX, 5).description("How big notification cards are, as a percentage of their normal size").build())
                             .option(Options.ofNumber("Time On Screen", () -> this.toastTime, 100, v -> this.toastTime = v).range(TOAST_TIME_MIN, TOAST_TIME_MAX, 5).build())
                             .option(this.updateChecksOption)
                             .option(Options.ofButton("Show Me One", this::previewToast).build())
                         .build())
-                    .group(OptionGroup.builder("Tint")
-                        .option(this.tint("Panel", true, PANEL))
-                        .option(this.tint("Side Panels", true, SIDEBAR))
-                        .option(this.tint("Tab Bar", true, TAB_BAR))
-                        .option(this.tint("Notifications", true, TOAST))
-                        .option(this.tint("Panel", false, PANEL))
-                        .option(this.tint("Side Panels", false, SIDEBAR))
-                        .option(this.tint("Tab Bar", false, TAB_BAR))
-                        .option(this.tint("Notifications", false, TOAST))
+                    .group(OptionGroup.builder("Glass")
+                        .option(this.glass(Surface.BACKGROUND))
+                        .option(this.glass(Surface.SIDE_PANELS))
+                        .option(this.glass(Surface.TAB_BAR))
+                        .option(this.glass(Surface.POPOVERS))
+                        .option(this.glass(Surface.CONTROLS))
+                        .option(Options.ofLiquidGlass("Notifications", () -> this.toastGlass, TOAST_GLASS, v -> this.toastGlass = LEGACY_TOAST_GLASS.equals(v) ? TOAST_GLASS : v).saveKey("Notifications Glass").preview(glass -> glass.toastStyle(0, 1f)).previewSize(TOAST_PREVIEW_WIDTH, TOAST_PREVIEW_HEIGHT).description("The notification cards").build())
                         .build())
                     .group(OptionGroup.builder("Accent")
                         .option(Options.ofColor("Accent Colour", () -> this.accent, new WLColor(Theme.DARK.accentRgb()), this::setAccent).disableAlpha().disableChroma().build())
-                        .build())
-                    .group(OptionGroup.builder("Blur")
-                        .option(this.blur("Background", () -> this.sheetBlur, v -> this.sheetBlur = v, SHEET_BLUR_DEFAULT, "How frosted the world behind the panel is"))
-                        .option(this.blur("Side Panels", () -> this.sidebarBlur, v -> this.sidebarBlur = v, "The mods list and category rail"))
-                        .option(this.blur("Tab Bar", () -> this.tabBarBlur, v -> this.tabBarBlur = v, "The category strip, search bar and Reset button"))
-                        .option(this.blur("Popovers", () -> this.popoverBlur, v -> this.popoverBlur = v, POPOVER_BLUR_DEFAULT, "Dropdowns, color pickers and other floating panels"))
-                        .option(this.blur("Controls", () -> this.controlBlur, v -> this.controlBlur = v, "Switches, sliders and text boxes"))
-                        .option(this.blur("Notifications", () -> this.toastBlur, v -> this.toastBlur = v, "The notification cards"))
                         .build())
                     .build())
                 .build();
@@ -132,72 +153,16 @@ public final class AppearanceConfig {
         }
     }
 
-    private Option<WLColor> tint(final String name, final boolean light, final int surface) {
-        final WLColor stock = new WLColor(stockTint(light ? Theme.LIGHT : Theme.DARK, surface));
-        return Options.ofColor(name, () -> this.tintFor(light, surface), stock, v -> this.setTint(light, surface, v))
-            .saveKey((light ? "Light " : "Dark ") + name)
-            .visibility(() -> this.lightMode() == light)
-            .disableAlpha()
-            .build();
-    }
-
-    private Option<Integer> blur(final String name, final Supplier<Integer> get, final Consumer<Integer> set, final int defaultValue, final String description) {
-        return Options.ofNumber(name, get, defaultValue, set).range(PERCENT_MIN, BLUR_PERCENT_MAX, 5).description(description).build();
-    }
-
-    private Option<Integer> blur(final String name, final Supplier<Integer> get, final Consumer<Integer> set, final String description) {
-        return this.blur(name, get, set, PERCENT_DEFAULT, description);
-    }
-
-    private static int stockTint(final Theme theme, final int surface) {
-        return switch (surface) {
-            case SIDEBAR -> theme.sidebarTint();
-            case TAB_BAR -> theme.fieldTint();
-            case TOAST -> TOAST_STOCK_TINT;
-            default -> theme.panelTint();
-        };
-    }
-
-    private WLColor tintFor(final boolean light, final int surface) {
-        return switch (surface) {
-            case SIDEBAR -> light ? this.lightSidebar : this.darkSidebar;
-            case TAB_BAR -> light ? this.lightTabBar : this.darkTabBar;
-            case TOAST -> light ? this.lightToast : this.darkToast;
-            default -> light ? this.lightPanel : this.darkPanel;
-        };
-    }
-
-    private void setTint(final boolean light, final int surface, final WLColor value) {
-        switch (surface) {
-            case SIDEBAR -> {
-                if (light) {
-                    this.lightSidebar = value;
-                } else {
-                    this.darkSidebar = value;
-                }
-            }
-            case TAB_BAR -> {
-                if (light) {
-                    this.lightTabBar = value;
-                } else {
-                    this.darkTabBar = value;
-                }
-            }
-            case TOAST -> {
-                if (light) {
-                    this.lightToast = value;
-                } else {
-                    this.darkToast = value;
-                }
-            }
-            default -> {
-                if (light) {
-                    this.lightPanel = value;
-                } else {
-                    this.darkPanel = value;
-                }
-            }
+    private Option<LiquidGlass> glass(final Surface surface) {
+        final LiquidGlassOptionBuilder builder = Options.ofLiquidGlass(surface.label, () -> this.surfaceGlass.get(surface), surface.defaults, v -> this.surfaceGlass.put(surface, surface.legacyDefaults.equals(v) ? surface.defaults : v))
+            .saveKey(surface.label + " Glass")
+            .description(surface.description)
+            .preview(glass -> restyle(surface.look.get(), surface, glass))
+            .previewSize(surface.previewWidth, surface.previewHeight);
+        if (surface == Surface.TAB_BAR) {
+            builder.fixedBlur();
         }
+        return builder.build();
     }
 
     private void previewToast() {
@@ -296,27 +261,31 @@ public final class AppearanceConfig {
     }
 
     public int panelTint() {
-        return rgb(this.tintFor(this.lightMode(), PANEL));
+        return Theme.get().panelTint();
     }
 
     public int sidebarTint() {
-        return rgb(this.tintFor(this.lightMode(), SIDEBAR));
+        return Theme.get().sidebarTint();
     }
 
     public int tabBarTint() {
-        return rgb(this.tintFor(this.lightMode(), TAB_BAR));
+        return Theme.get().fieldTint();
     }
 
-    public int toastTint() {
-        return rgb(this.tintFor(this.lightMode(), TOAST));
+    public LiquidGlass toastGlass() {
+        return this.toastGlass;
     }
 
-    public float toastOpacityScale() {
-        return this.toastOpacity / 100f;
+    public static LiquidGlass defaultToastGlass() {
+        return TOAST_GLASS;
     }
 
     public float toastTimeScale() {
         return this.toastTime / 100f;
+    }
+
+    public float toastSizeScale() {
+        return Math.max(TOAST_SIZE_MIN, Math.min(TOAST_SIZE_MAX, this.toastSize)) / 100f;
     }
 
     public ToastCorner toastCorner() {
@@ -355,38 +324,129 @@ public final class AppearanceConfig {
         }
     }
 
-    private int factorForLayer(final int layer) {
+    private static Surface surfaceFor(final int layer) {
         if (layer <= WalksyLibPanelScreen.PANEL_LAYER) {
-            return this.sheetBlur;
+            return Surface.BACKGROUND;
         }
         if (layer == WalksyLibPanelScreen.SIDEBAR_LAYER) {
-            return this.sidebarBlur;
+            return Surface.SIDE_PANELS;
         }
         if (layer == CategoryTabBar.BAR_LAYER) {
-            return this.tabBarBlur;
+            return Surface.TAB_BAR;
         }
         if (layer >= WLToastManager.PANEL_LAYER) {
-            return this.toastBlur;
+            return null;
         }
-        if (layer >= PopoverHost.PANEL_LAYER) {
-            return this.popoverBlur;
+        if (PopoverHost.isPanelLayer(layer)) {
+            return Surface.POPOVERS;
         }
-        return this.controlBlur;
+        return Surface.CONTROLS;
+    }
+
+    private static boolean applies(final GlassStyle style) {
+        return style != null && style.isThemed() && !style.isAppearanceExempt() && !WLRenderSystem.inHud();
+    }
+
+    private static boolean shapes(final GlassStyle style) {
+        return style != null && style.isCornerThemed() && !style.isAppearanceExempt() && !WLRenderSystem.inHud();
+    }
+
+    public float cornerRadius(final GlassStyle style, final float radius, final float width, final float height) {
+        if (!shapes(style)) {
+            return radius;
+        }
+        final Surface surface = surfaceFor(style.getAppearanceLayer());
+        if (surface == null) {
+            return radius;
+        }
+        final int wanted = this.surfaceGlass.get(surface).cornerRadius();
+        final int reference = surface.defaults.cornerRadius();
+        if (wanted == reference || reference <= 0) {
+            return radius;
+        }
+        final float half = 0.5f * Math.min(width, height);
+        final float authored = radius < 0f ? half : radius;
+        return Math.max(0f, Math.min(half, authored * wanted / reference));
+    }
+
+    public GlassStyle restyle(final GlassStyle style) {
+        if (!applies(style)) {
+            return style;
+        }
+        final Surface surface = surfaceFor(style.getAppearanceLayer());
+        return surface == null ? style : restyle(style, surface, this.surfaceGlass.get(surface));
+    }
+
+    private static GlassStyle restyle(final GlassStyle style, final Surface surface, final LiquidGlass glass) {
+        final LiquidGlass defaults = surface.defaults;
+        final int authored = Math.max(0, style.getBlurRadius());
+        final int scaledBlur;
+        if (surface.authoredBlur <= 0) {
+            scaledBlur = authored + glass.blur();
+        } else if (authored > 0) {
+            scaledBlur = Math.round(authored * (float) glass.blur() / surface.authoredBlur);
+        } else {
+            scaledBlur = Math.max(0, glass.blur() - surface.authoredBlur);
+        }
+        final int blur = style.isLabelled() ? authored : scaledBlur;
+        final boolean tinted = !glass.followsTheme() || glass.tintStrength() != 100;
+        final boolean refracted = glass.refraction() != defaults.refraction();
+        final boolean lensed = glass.lensWidth() != defaults.lensWidth();
+        final boolean fringed = glass.fringe() != defaults.fringe();
+        final boolean shaded = glass.shadow() != defaults.shadow();
+        final boolean innerShaded = glass.innerShadow() != defaults.innerShadow() || glass.shadows() != defaults.shadows();
+        final boolean advanced = !glass.advanced().isEmpty();
+        if (blur == authored && !tinted && !refracted && !lensed && !fringed && !shaded && !innerShaded && !advanced) {
+            return style;
+        }
+        final GlassStyle restyled = style.copy().blurRadius(Math.min(LiquidGlassConstants.MAX_BLUR_RADIUS, blur));
+        if (tinted) {
+            restyled.tint(glass.tintColor(style.getTintColor()), glass.tintAlpha(style.getTintAlpha()));
+        }
+        if (refracted) {
+            restyled.refractionReach(adjust(style.getRefractionReach(), glass.refraction() / 100f, defaults.refraction() / 100f))
+                .refractionStrength(adjust(style.getRefStrength(), glass.refraction() / 100f, defaults.refraction() / 100f))
+                .bevel(adjust(style.getBevelHeight(), glass.refraction() / 100f, defaults.refraction() / 100f));
+        }
+        if (lensed) {
+            restyled.refractionThickness(adjust(style.getRefThickness(), glass.lensWidth(), defaults.lensWidth()));
+        }
+        if (fringed) {
+            restyled.refractionDispersion(adjust(style.getRefDispersion(), glass.fringe(), defaults.fringe()));
+        }
+        if (shaded) {
+            restyled.dropShadowStrength(glass.shadow() / Math.max(1f, defaults.shadow()));
+        }
+        if (shaded || innerShaded) {
+            glass.applyShadows(restyled, glass.shadow() / Math.max(1f, defaults.shadow()));
+        }
+        if (advanced) {
+            applyAdvanced(restyled, surface.look.get(), glass);
+        }
+        return restyled;
+    }
+
+    private static void applyAdvanced(final GlassStyle style, final GlassStyle reference, final LiquidGlass glass) {
+        final float pixelScale = style.isScaleResolved() ? WLScreen.uiScaleFactor() : 1f;
+        glass.advanced().forEach((param, wanted) -> {
+            switch (param.kind()) {
+                case COLOR, ABSOLUTE -> param.set(style, wanted);
+                case PIXELS -> param.set(style, adjustSigned(param.get(style), wanted, param.get(reference), pixelScale));
+                case RATIO -> param.set(style, adjustSigned(param.get(style), wanted, param.get(reference), 1f));
+            }
+        });
+    }
+
+    private static float adjustSigned(final float authored, final float wanted, final float reference, final float additiveScale) {
+        return Math.abs(reference) > 1e-5f ? authored * wanted / reference : authored + wanted * additiveScale;
+    }
+
+    private static float adjust(final float authored, final float wanted, final float reference) {
+        return Math.max(0f, reference > 0f ? authored * wanted / reference : authored + wanted);
     }
 
     public int blurRadius(final int authored, final int layer) {
-        return scaleRadius(authored, this.factorForLayer(layer));
-    }
-
-    private static int scaleRadius(final int authored, final int percent) {
-        if (authored <= 0) {
-            return 0;
-        }
-        if (percent == 100) {
-            return authored;
-        }
-        final int scaled = Math.round(authored * percent / 100f);
-        return Math.max(percent <= 0 ? 0 : 1, Math.min(LiquidGlassConstants.MAX_BLUR_RADIUS, scaled));
+        return Math.max(0, Math.min(LiquidGlassConstants.MAX_BLUR_RADIUS, authored));
     }
 
     public int scrollGlidePercent() {

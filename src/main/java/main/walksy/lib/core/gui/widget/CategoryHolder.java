@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.BooleanSupplier;
 
 public class CategoryHolder extends WLWidget {
+    private final PressGate gate = new PressGate();
     private static final float CHEVRON_RATIO = 0.8f;
     private static final float CHEVRON_GAP = 4f;
     private static final float HOVER_SPEED = 14f;
@@ -73,7 +74,12 @@ public class CategoryHolder extends WLWidget {
     @Override
     public void onClick(final MouseButtonEvent event, final boolean doubleClick) {
         if (this.collapsible()) {
-            this.onToggle.run();
+            this.gate.arm(this::isMouseOver, this.onToggle);
         }
+    }
+
+    @Override
+    public void onRelease(final MouseButtonEvent event) {
+        this.gate.release(event.x(), event.y());
     }
 }

@@ -1,5 +1,7 @@
 package main.walksy.lib.core.gui.widget.options.types;
 
+import main.walksy.lib.core.gui.widget.PressFeel;
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.WalksyLib;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -23,6 +25,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
+    private final PressGate gate = new PressGate();
+    private final PressFeel feel = new PressFeel();
     private static final float HOVER_SPEED = 14f;
     private static final float PILL_HEIGHT_RATIO = 0.7f;
     private static final float PILL_H_PADDING = 8f;
@@ -96,10 +100,10 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         }
         final float size = DESCRIPTION_SIZE * this.uiScale;
         final float lineHeight = size * DESCRIPTION_LINE_SPACING;
-        final int color = ColorUtils.withAlpha(conflictColor(), this.bandAlpha());
         final float x = this.getX() + PADDING * this.uiScale;
         float y = this.extraBandTop() + DESCRIPTION_TOP_GAP * this.uiScale;
         for (final String line : lines) {
+            final int color = ColorUtils.withAlpha(conflictColor(), this.bandAlphaAt(y + lineHeight / 2f));
             Fonts.SFPRO_DISPLAY.extract(graphics, line, x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size * 0.8f, size), size, color);
             y += lineHeight;
         }
@@ -129,9 +133,8 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         this.pillW = Math.min(this.controlAreaWidth(), contentWidth + PILL_H_PADDING * 2f * this.uiScale);
         this.pillX0 = this.getX() + this.getWidth() - PADDING * this.uiScale - this.pillW;
         final GlassStyle base = (available ? this.pillStyle : GlassStyle.inactive(this.pillStyle)).scaled(this.uiScale);
-        graphics.glass()
-            .dimensions(this.pillX0, this.pillY0, this.pillW, this.pillH)
-            .cornerRadius(this.pillH / 2f)
+        this.feel.update(PressFeel.held(this.gate), mouseX, mouseY, this.pillX0, this.pillY0, this.pillW, this.pillH, this.uiScale);
+        this.feel.glass(graphics, this.pillH / 2f)
             .style(alpha < 1f ? base.copy().opacity(base.getOpacity() * alpha) : base)
             .hover(available ? this.hoverAnim : 0f)
             .extract();
@@ -141,10 +144,10 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         final float contentX = this.pillX0 + (this.pillW - contentWidth) / 2f;
         final float capHeight = textSize * 0.59043f;
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
-        ResetButton.lift(false, () -> {
+        ResetButton.lift(false, () -> this.feel.content(graphics, () -> {
             Icons.KEYBOARD.extract(graphics, contentX, this.pillY0 + (this.pillH - glyphSize) / 2f, glyphSize, ColorUtils.withAlpha(glyphColor, alpha));
             Fonts.SFPRO_DISPLAY.extract(graphics, text, contentX + glyphSize + glyphGap, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(textColor, alpha));
-        });
+        }));
         this.extractConflicts(graphics);
     }
 
@@ -157,10 +160,16 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.isInteractive() || this.coveredByOverlay(event.x(), event.y()) || !this.isOverPill(event.x(), event.y())) {
             return false;
         }
-        this.listening = true;
-        capturing = this;
-        this.setFocused(true);
-        return true;
+        return this.gate.arm(this::isOverPill, () -> {
+            this.listening = true;
+            capturing = this;
+            this.setFocused(true);
+        });
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 
     @Override

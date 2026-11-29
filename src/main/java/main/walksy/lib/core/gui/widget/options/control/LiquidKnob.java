@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.control;
 
+import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.render.WLGraphics2D;
@@ -10,6 +11,34 @@ import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.util.Mth;
 
 public final class LiquidKnob {
+    private static final float GLASS_BAND_PIXELS = 3.5f;
+    public static final int GLASS_BLUR = 0;
+    private static final float KNOB_LENS_REACH = 0.30f;
+    private static final float KNOB_LENS_BAND = 2f;
+    private static final float KNOB_LENS_FACTOR = 1.6f;
+    private static final float KNOB_LENS_DISPERSION = 10f;
+    private static final float GLASS_BEVEL_PER_BAND = 0.34f;
+    private static final int GLASS_RING_COLOR = 0xFFFFFF;
+    private static final float LIGHT_TOP_RING = 0.21f;
+    private static final float DARK_TOP_RING = 0.19f;
+    private static final float LIGHT_TOP_GLOW = 0.07f;
+    private static final float DARK_TOP_GLOW = 0.06f;
+    private static final float LIGHT_BOTTOM_RING = 0.21f;
+    private static final float DARK_BOTTOM_RING = 0.14f;
+    private static final float LIGHT_BOTTOM_GLOW = 0.08f;
+    private static final float DARK_BOTTOM_GLOW = 0.06f;
+    private static final float LIGHT_OUTLINE_TOP = 0.45f;
+    private static final float LIGHT_OUTLINE_BOTTOM = 1.0f;
+    private static final float DARK_OUTLINE_TOP = 0.45f;
+    private static final float DARK_OUTLINE_BOTTOM = 0.6f;
+    private static final float GLOW_BAND_PIXELS = 10f;
+    public static final int PANEL_RING_COLOR = 0xFFFFFF;
+    public static final float PANEL_RING = 0.22f;
+    private static final float GLASS_REFRACTION_FACTOR = 1.5f;
+    private static final float GLASS_SHINE = 30f;
+    private static final float GLASS_SHINE_TIGHTNESS = 30f;
+    private static final float GLASS_OUTLINE_WIDTH = 1f;
+    private static final int GLASS_OUTLINE_COLOR = 0x000000;
     static final float DRAG_STIFFNESS = 300f;
     static final float DRAG_DAMPING = 34.6f;
     static final float SETTLE_STIFFNESS = 120f;
@@ -20,7 +49,7 @@ public final class LiquidKnob {
     private static final float MAX_KNOB_STRETCH = 4f;
     private static final float MIN_HEIGHT_SCALE = 0.8f;
     private static final float DISABLED_MIX = 0.5f;
-    static final float MATERIAL_IN_SPEED = 20f;
+    static final float MATERIAL_IN_SPEED = 40f;
     static final float MATERIAL_OUT_SPEED = 12f;
     static final float MELT_BLEND_SPAN = 0.4f;
     static final float SIZE_STIFFNESS = 400f;
@@ -108,7 +137,7 @@ public final class LiquidKnob {
         this.uiScale = uiScale;
         this.fadeKey = fadeKey;
         this.restStyle = restKnobStyle(knobLayer);
-        this.glassStyle = overAccent ? toggleBevelKnobStyle(knobLayer) : bevelKnobStyle(knobLayer);
+        this.glassStyle = lensedKnobStyle(knobLayer);
     }
 
     LiquidKnob restWidthRatio(final float ratio) {
@@ -139,27 +168,50 @@ public final class LiquidKnob {
     }
 
     static GlassStyle glassKnobStyle(final int knobLayer) {
-        return new GlassStyle()
-            .layer(knobLayer)
-            .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
-            .tint(Theme.get().controlTint(), Theme.get().controlTintAlpha())
-            .refractionStrength(1f)
-            .refractionThickness(3f)
-            .refractionFactor(1f)
-            .refractionDispersion(3f)
-            .refractionReach(0.2f)
-            .fresnelRange(8f)
-            .fresnelHardness(6f)
-            .fresnelFactor(20f)
-            .glareRange(6f)
-            .glareHardness(9f)
-            .brightEdge(LiquidGlassConstants.KNOB_BRIGHT_EDGE)
-            .edgeDarken(0f)
-            .rimLight(Theme.get().rimLightColor(), 0f)
-            .standardShadowDirectional(Theme.get().outlineWidth(), Theme.get().shadowColor(), Theme.get().outlineAlpha());
+        return lensedKnobStyle(knobLayer)
+            .tint(Theme.get().controlTint(), Theme.get().controlTintAlpha());
     }
 
     public static GlassStyle bevelKnobStyle(final int knobLayer) {
+        final float perPixel = Math.max(1f, DevicePixels.perLogicalY());
+        final float band = GLASS_BAND_PIXELS / perPixel;
+        final boolean dark = Theme.get().isDark();
+        return new GlassStyle()
+            .layer(knobLayer)
+            .blurRadius(GLASS_BLUR)
+            .tint(Theme.get().controlGlassTint(), Theme.get().controlGlassAlpha())
+            .bevel(band * GLASS_BEVEL_PER_BAND)
+            .refractionThickness(band)
+            .refractionFactor(GLASS_REFRACTION_FACTOR)
+            .refractionDispersion(0f)
+            .refractionShift(0f)
+            .fresnelRange(0f)
+            .fresnelFactor(GLASS_SHINE)
+            .fresnelHardness(GLASS_SHINE_TIGHTNESS)
+            .glareRange(0f)
+            .glareHardness(0f)
+            .edgeDarken(0f)
+            .innerShadow(0f)
+            .brightEdge(0f)
+            .innerRim(GLASS_RING_COLOR, dark ? DARK_TOP_RING : LIGHT_TOP_RING, false)
+            .edgeProfile(GLOW_BAND_PIXELS / perPixel, dark ? DARK_TOP_GLOW : LIGHT_TOP_GLOW, dark ? DARK_BOTTOM_RING : LIGHT_BOTTOM_RING, dark ? DARK_BOTTOM_GLOW : LIGHT_BOTTOM_GLOW, dark ? DARK_OUTLINE_TOP : LIGHT_OUTLINE_TOP, dark ? DARK_OUTLINE_BOTTOM : LIGHT_OUTLINE_BOTTOM)
+            .outlineWithShadow(GLASS_OUTLINE_WIDTH, GLASS_OUTLINE_COLOR, Theme.get().glassOutlineAlpha(), LiquidGlassConstants.GLASS_SHADOW_ALPHA, LiquidGlassConstants.GLASS_SHADOW_EXPAND, LiquidGlassConstants.GLASS_SHADOW_OFFSET_Y)
+            .themed();
+    }
+
+    public static GlassStyle lensedKnobStyle(final int knobLayer) {
+        return bevelKnobStyle(knobLayer)
+            .tint(Theme.get().knobBody(), 0f)
+            .innerShadow(Theme.get().innerShadow())
+            .refractionReach(KNOB_LENS_REACH)
+            .refractionThickness(KNOB_LENS_BAND)
+            .bevel(KNOB_LENS_BAND * GLASS_BEVEL_PER_BAND)
+            .refractionFactor(KNOB_LENS_FACTOR)
+            .refractionDispersion(KNOB_LENS_DISPERSION)
+            .lensFold(1f);
+    }
+
+    public static GlassStyle lensKnobStyle(final int knobLayer) {
         return new GlassStyle()
             .layer(knobLayer)
             .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
@@ -179,11 +231,12 @@ public final class LiquidKnob {
             .brightEdge(LiquidGlassConstants.KNOB_BRIGHT_EDGE)
             .sideDarken(0x000000, 0f)
             .rimLight(Theme.get().rimLightColor(), 0f)
-            .standardShadowDirectional(Theme.get().outlineWidth(), Theme.get().shadowColor(), Theme.get().outlineAlpha());
+            .standardShadowDirectional(Theme.get().outlineWidth(), Theme.get().shadowColor(), Theme.get().outlineAlpha())
+            .themed();
     }
 
     public static GlassStyle toggleBevelKnobStyle(final int knobLayer) {
-        return bevelKnobStyle(knobLayer);
+        return lensedKnobStyle(knobLayer);
     }
 
     public static GlassStyle grayTrackStyle() {

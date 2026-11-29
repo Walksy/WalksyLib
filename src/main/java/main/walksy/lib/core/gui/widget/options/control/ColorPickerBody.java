@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.control;
 
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.WalksyLib;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.value.WLColor;
@@ -27,6 +28,7 @@ import java.util.function.Supplier;
 import net.minecraft.util.Mth;
 
 public final class ColorPickerBody {
+    private final PressGate swatchGate = new PressGate();
     private static final float HOVER_SPEED = 14f;
     private static final float BOX_RADIUS = 6f;
     public static final int SWATCH_COLUMNS = 12;
@@ -439,11 +441,16 @@ public final class ColorPickerBody {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || mouseY < y || mouseY >= y + swSize) {
             return false;
         }
-        final int idx = swatchIndexAt(mouseX, x0, swSize, this.metrics.swatchGap() * this.uiScale);
+        final float gap = this.metrics.swatchGap() * this.uiScale;
+        final int idx = swatchIndexAt(mouseX, x0, swSize, gap);
         if (idx >= 0 && idx < POPULAR_COLORS().length) {
-            this.onSwatch.accept(POPULAR_COLORS()[idx]);
+            return this.swatchGate.arm((px, py) -> py >= y && py < y + swSize && swatchIndexAt(px, x0, swSize, gap) == idx, () -> this.onSwatch.accept(POPULAR_COLORS()[idx]));
         }
         return true;
+    }
+
+    public boolean release(final double mouseX, final double mouseY) {
+        return this.swatchGate.release(mouseX, mouseY);
     }
 
     public void extractFavoritesRow(final WLGraphics2D graphics, final float dt, final float x0, final float y, final float swSize, final int mouseX, final int mouseY, final float alpha) {
@@ -486,17 +493,21 @@ public final class ColorPickerBody {
             return false;
         }
         final List<Integer> favorites = WalksyLib.getInstance().getFavoriteColors().get();
-        final int idx = swatchIndexAt(mouseX, x0, swSize, this.metrics.swatchGap() * this.uiScale);
+        final float gap = this.metrics.swatchGap() * this.uiScale;
+        final int idx = swatchIndexAt(mouseX, x0, swSize, gap);
+        final PressGate.Target same = (px, py) -> py >= y && py < y + swSize && swatchIndexAt(px, x0, swSize, gap) == idx;
         if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             if (idx >= 1 && idx - 1 < favorites.size()) {
-                WalksyLib.getInstance().getFavoriteColors().remove(favorites.get(idx - 1));
+                final int removed = favorites.get(idx - 1);
+                this.swatchGate.arm(same, () -> WalksyLib.getInstance().getFavoriteColors().remove(removed));
             }
             return true;
         }
         if (idx == 0) {
-            WalksyLib.getInstance().getFavoriteColors().add(this.color.get().getRGB() | 0xFF000000);
+            this.swatchGate.arm(same, () -> WalksyLib.getInstance().getFavoriteColors().add(this.color.get().getRGB() | 0xFF000000));
         } else if (idx > 0 && idx - 1 < favorites.size()) {
-            this.onSwatch.accept(favorites.get(idx - 1));
+            final int picked = favorites.get(idx - 1);
+            this.swatchGate.arm(same, () -> this.onSwatch.accept(picked));
         }
         return true;
     }

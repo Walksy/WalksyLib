@@ -1,5 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.types;
 
+import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.render.WLGraphics2D;
@@ -15,6 +16,7 @@ import main.walksy.lib.core.gui.widget.options.RowContext;
 
 @SuppressWarnings({"rawtypes", "unchecked"})
 public class EnumOptionWidget extends OptionRowWidget<Enum> {
+    private final PressGate gate = new PressGate();
 
     private static final AtomicLong FADE_KEYS = new AtomicLong(0xE4E4E4L);
 
@@ -24,7 +26,7 @@ public class EnumOptionWidget extends OptionRowWidget<Enum> {
         super(option, ctx, x, y, width, height);
         final GlassStyle pillStyle = PillSelectorWidget.defaultStyle().fadeKey(FADE_KEYS.incrementAndGet());
         final Enum[] declared = (Enum[]) option.getValue().getDeclaringClass().getEnumConstants();
-        this.pill = new PillSelectorWidget<>(option::getValue, option::setValue, Arrays.asList(declared), EnumNames::pretty, pillStyle, this.uiScale, PopoverHost.PANEL_LAYER, this.ctx == null ? null : this.ctx.onOpenPopoverAt(), this.ctx == null ? null : this.ctx.onClosePopover());
+        this.pill = new PillSelectorWidget<>(option::getValue, option::setValue, Arrays.asList(declared), EnumNames::pretty, pillStyle, this.uiScale, PopoverHost.PANEL_LAYER, this.ctx == null ? null : this.ctx.onOpenPopoverAt(), this.ctx == null ? null : this.ctx.onClosePopover()).heldBy(() -> this.gate.isArmed());
     }
 
     @Override
@@ -37,7 +39,15 @@ public class EnumOptionWidget extends OptionRowWidget<Enum> {
         if (!this.isInteractive() || this.pill.isOpen() || this.coveredByOverlay(event.x(), event.y()) || !this.pill.isOverPill(event.x(), event.y()) || this.ctx == null || this.ctx.onOpenPopoverAt() == null) {
             return false;
         }
-        this.pill.open();
-        return true;
+        return this.gate.arm(this.pill::isOverPill, () -> {
+            if (this.isInteractive() && !this.pill.isOpen()) {
+                this.pill.open();
+            }
+        });
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
     }
 }
