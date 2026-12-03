@@ -7,6 +7,7 @@ import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 import main.walksy.lib.core.gui.widget.options.control.ToggleControl;
+import main.walksy.lib.core.gui.widget.options.control.ToggleMotion;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.texture.Icons;
@@ -21,7 +22,7 @@ public class BooleanOptionWidget extends OptionRowWidget<Boolean> {
 
     public BooleanOptionWidget(final Option<Boolean> option, final RowContext ctx, final int x, final int y, final int width, final int height) {
         super(option, ctx, x, y, width, height);
-        this.toggle = new ToggleControl(() -> Boolean.TRUE.equals(this.option.getValue()), this.uiScale, FADE_KEY_BASE, this::requestToggle, null, option);
+        this.toggle = new ToggleControl(() -> Boolean.TRUE.equals(this.option.getValue()), this.uiScale, FADE_KEY_BASE, this::requestToggle, null, option).motion(ToggleMotion.of(option));
     }
 
     @Override

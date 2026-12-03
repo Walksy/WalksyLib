@@ -119,6 +119,8 @@ public class WalksyLibPanelScreen extends WLScreen {
     private static final float MOD_SUBTITLE_SIZE = Type.SUBHEADLINE.size();
     private static final float MOD_AUTHOR_SIZE = Type.CAPTION1.size();
     private static final int TITLE_SUBTITLE_GAP = 2;
+    private static final int SUBTITLE_CONTROLS_GAP = 4;
+    private static final int MAX_SUBTITLE_LINES = 3;
     private static final int TITLE_AUTHOR_GAP = 6;
     private static final int AUTHOR_LINK_GAP = 8;
     private static final int LINK_GAP = 4;
@@ -200,6 +202,10 @@ public class WalksyLibPanelScreen extends WLScreen {
     private Mod updateLibraryMod;
     private boolean builtWithUpdateRow;
     private boolean builtWithBanner;
+    private String subtitleLinesSource;
+    private float subtitleLinesWidth;
+    private float subtitleLinesScale;
+    private List<String> subtitleLines = List.of();
     private Mod devPerformanceMod;
     private static final float OVERFLOW_GAP = 6f;
 
@@ -1034,8 +1040,56 @@ public class WalksyLibPanelScreen extends WLScreen {
         return description == null ? "" : description.replaceAll("\\s+", " ").trim();
     }
 
+    private List<String> subtitleLines() {
+        final String subtitle = this.modSubtitle();
+        if (subtitle.isEmpty()) {
+            return List.of();
+        }
+        if (subtitle.equals(this.subtitleLinesSource) && this.subtitleLinesWidth == this.contentW && this.subtitleLinesScale == this.uiScale) {
+            return this.subtitleLines;
+        }
+        final float size = MOD_SUBTITLE_SIZE * this.uiScale;
+        final List<String> wrapped = Fonts.SFPRO_DISPLAY.wrap(subtitle, size, this.contentW);
+        final List<String> lines = new ArrayList<>(wrapped.subList(0, Math.min(MAX_SUBTITLE_LINES, wrapped.size())));
+        if (wrapped.size() > MAX_SUBTITLE_LINES) {
+            final int last = lines.size() - 1;
+            lines.set(last, Fonts.SFPRO_DISPLAY.truncate(String.join(" ", wrapped.subList(last, wrapped.size())), size, this.contentW));
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            lines.set(i, Fonts.SFPRO_DISPLAY.truncate(lines.get(i), size, this.contentW));
+        }
+        this.subtitleLinesSource = subtitle;
+        this.subtitleLinesWidth = this.contentW;
+        this.subtitleLinesScale = this.uiScale;
+        this.subtitleLines = List.copyOf(lines);
+        return this.subtitleLines;
+    }
+
+    private int subtitleLineAdvance() {
+        return Math.round(Type.SUBHEADLINE.lineHeight() * this.uiScale);
+    }
+
     private int subtitleRowHeight() {
-        return this.modSubtitle().isEmpty() ? 0 : Math.round(MOD_SUBTITLE_SIZE * this.uiScale) + Math.round(TITLE_SUBTITLE_GAP * this.uiScale);
+        final List<String> lines = this.subtitleLines();
+        if (lines.isEmpty()) {
+            return 0;
+        }
+        return Math.round(MOD_SUBTITLE_SIZE * this.uiScale) + (lines.size() - 1) * this.subtitleLineAdvance() + Math.round(TITLE_SUBTITLE_GAP * this.uiScale) + this.subtitleControlsShift();
+    }
+
+    private int subtitleControlsShift() {
+        final List<String> lines = this.subtitleLines();
+        if (lines.isEmpty() || this.searchBar == null) {
+            return 0;
+        }
+        final int controlsLeft = this.resetButton == null ? this.searchBar.getX() : Math.min(this.resetButton.getX(), this.searchBar.getX());
+        final float subtitleWidth = Math.min(Fonts.SFPRO_DISPLAY.width(lines.get(0), MOD_SUBTITLE_SIZE * this.uiScale), this.contentW);
+        if (this.contentX + subtitleWidth <= controlsLeft) {
+            return 0;
+        }
+        final int controlsBottom = this.searchBar.getY() + this.searchBar.getHeight() + Math.round(SUBTITLE_CONTROLS_GAP * this.uiScale);
+        final int subtitleTop = this.contentY + Math.round(MOD_TITLE_SIZE * this.uiScale) + Math.round(TITLE_SUBTITLE_GAP * this.uiScale);
+        return Math.max(0, controlsBottom - subtitleTop);
     }
 
     private void buildSuggestionPane(final ModSuggestion suggestion) {
@@ -1350,10 +1404,14 @@ public class WalksyLibPanelScreen extends WLScreen {
             final float authorSize = MOD_AUTHOR_SIZE * this.uiScale;
             Fonts.SFPRO_DISPLAY.extract(graphics, author, this.contentX + Fonts.SFPRO_DISPLAY_BOLD.width(name, size) + TITLE_AUTHOR_GAP * this.uiScale, Fonts.SFPRO_DISPLAY.topForBaseline(this.titleBaseline(), authorSize), authorSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), op));
         }
-        final String subtitle = this.modSubtitle();
-        if (!subtitle.isEmpty()) {
+        final List<String> subtitleLines = this.subtitleLines();
+        if (!subtitleLines.isEmpty()) {
             final float subtitleSize = MOD_SUBTITLE_SIZE * this.uiScale;
-            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(subtitle, subtitleSize, this.contentW), this.contentX, this.contentY + size + TITLE_SUBTITLE_GAP * this.uiScale, subtitleSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), op));
+            final float subtitleTop = this.contentY + size + TITLE_SUBTITLE_GAP * this.uiScale + this.subtitleControlsShift();
+            final int subtitleColor = ColorUtils.withAlpha(Theme.get().secondaryLabel(), op);
+            for (int i = 0; i < subtitleLines.size(); i++) {
+                Fonts.SFPRO_DISPLAY.extract(graphics, subtitleLines.get(i), this.contentX, subtitleTop + i * this.subtitleLineAdvance(), subtitleSize, subtitleColor);
+            }
         }
         pose.popMatrix();
     }

@@ -173,9 +173,7 @@ public record LiquidGlass(int blur, int tint, int tintStrength, int refraction, 
     }
 
     public GlassStyle hudStyle(final int layer, final float scale) {
-        return this.style(layer, scale)
-            .toneRange(LiquidGlassConstants.OVER_WORLD_TONE_FLOOR, LiquidGlassConstants.OVER_WORLD_TONE_CEILING)
-            .chroma(Theme.get().chroma());
+        return this.toastStyle(layer, scale);
     }
 
     public GlassStyle toastStyle(final int layer, final float scale) {

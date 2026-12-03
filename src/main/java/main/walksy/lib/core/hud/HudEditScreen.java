@@ -66,6 +66,7 @@ public final class HudEditScreen extends WLScreen {
     private static final int BACKDROP = ColorUtils.withAlpha(0xFF000000, 0.15f);
     private static final int BLUR_KEEPER = 0x00000000;
     private static final int PANEL_LAYER = 4;
+    private static final int CARD_LAYER = PANEL_LAYER + 1;
     private static final float PANEL_MARGIN = 14f;
     private static final float PANEL_WIDTH = 236f;
     private static final float PANEL_PADDING = 12f;
@@ -198,7 +199,7 @@ public final class HudEditScreen extends WLScreen {
     }
 
     private RowContext rowContext() {
-        return new RowContext(option -> { }, (anchor, content) -> this.popover.open(anchor, this.width, this.height, content), (anchor, content) -> this.popover.openCentered(anchor, this.panelX, this.panelY, this.panelW, this.panelH, this.width, this.height, content), (anchor, x, y, content) -> this.popover.openAt(anchor, x, y, this.width, this.height, content), this.popover::close);
+        return new RowContext(option -> { }, (anchor, content) -> this.popover.open(anchor, this.width, this.height, content), (anchor, content) -> this.popover.openCentered(anchor, this.panelX, this.panelY, this.panelW, this.panelH, this.width, this.height, content), (anchor, x, y, content) -> this.popover.openAt(anchor, x, y, this.width, this.height, content), this.popover::close, CARD_LAYER);
     }
 
     private int headerHeight() {

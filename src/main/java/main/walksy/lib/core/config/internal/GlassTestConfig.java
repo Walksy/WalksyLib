@@ -3,15 +3,19 @@ package main.walksy.lib.core.config.internal;
 import main.walksy.lib.api.config.Config;
 import main.walksy.lib.api.config.PathUtils;
 import main.walksy.lib.api.config.option.Category;
+import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.option.OptionGroup;
+import main.walksy.lib.api.config.option.builder.SimpleOptionBuilder;
 import main.walksy.lib.api.config.option.Options;
 import main.walksy.lib.api.config.value.WLColor;
 import main.walksy.lib.api.render.PreviewCanvas;
+import main.walksy.lib.core.gui.liquid.MorphProfile;
 import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.widget.ResetButton;
 import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
+import main.walksy.lib.core.gui.widget.options.control.ToggleMotion;
 import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
@@ -80,6 +84,12 @@ public final class GlassTestConfig {
     private record Scenario(String name, String description, Scene scene, Layout layout) {
     }
 
+    private record SwitchVariant(String name, String description, ToggleMotion motion) {
+    }
+
+    private record PopoverVariant(String name, String description, PopoverDemo demo) {
+    }
+
     private static final List<Variant> VARIANTS = List.of(
         new Variant("Controls Default", "The glass knobs, buttons and the search bar now use, without the drop shadow", (tint, alpha) -> LiquidKnob.bevelKnobStyle(ControlLayers.KNOB).tint(tint, alpha).outline(1f, FLANK, 0.33f)),
         new Variant("A2d", "The test version, with light bands that shrink on small widgets", (tint, alpha) -> apple(tint, alpha, 2f, 30f, 30f, 0.22f, 0.33f))
@@ -126,6 +136,8 @@ public final class GlassTestConfig {
                 .path(PathUtils.ofLibraryDir("walksylib-test"))
                 .category(Category.builder(CATEGORY)
                     .library()
+                    .group(switchGroup())
+                    .group(popoverGroup())
                     .group(styles.build())
                     .group(scenarioGroup("Backgrounds", BACKGROUNDS))
                     .group(scenarioGroup("Layouts", LAYOUTS))
@@ -133,6 +145,119 @@ public final class GlassTestConfig {
                 .build();
         }
         return this.config;
+    }
+
+    private static List<SwitchVariant> switchVariants() {
+        return List.of(
+            new SwitchVariant("Current", "The switch as it ships today", ToggleMotion.DEFAULT),
+            new SwitchVariant("iOS Lens", "Knob swells into a clear lens that hangs past the track, magnifies it, and frosts as it shrinks back", ToggleMotion.create()
+                .pressOutset(3.2f).pressWidthRatio(1.8f).pressShift(0.22f)
+                .material(30f, 9f).sizeSpring(300f, 17f).releaseSpring(320f, 25f)
+                .lensRefraction(1.7f).lensRim(2.2f).releaseFrost(0.85f).trackFlip(0.5f).trackColorSpeed(9f)),
+            new SwitchVariant("iOS Lens, Clear", "Same lens, no frost on the way back, stronger magnification", ToggleMotion.create()
+                .pressOutset(3.2f).pressWidthRatio(1.8f).pressShift(0.22f)
+                .material(30f, 12f).sizeSpring(300f, 17f).releaseSpring(320f, 25f)
+                .lensRefraction(2.2f).lensRim(2.6f).trackFlip(0.5f).trackColorSpeed(9f)),
+            new SwitchVariant("iOS Lens, Frosted", "Milky lens that slowly clears into a solid knob", ToggleMotion.create()
+                .pressOutset(3.2f).pressWidthRatio(1.8f).pressShift(0.22f)
+                .material(24f, 5f).sizeSpring(280f, 18f).releaseSpring(260f, 24f)
+                .lensRefraction(1.5f).lensRim(1.6f).lensTint(0.12f).releaseFrost(1f).trackFlip(0.5f).trackColorSpeed(7f)),
+            new SwitchVariant("iOS Lens, Bouncy", "Lens overshoots when it pops up and wobbles back into the knob", ToggleMotion.create()
+                .pressOutset(3.4f).pressWidthRatio(1.8f).pressShift(0.22f)
+                .material(32f, 9f).sizeSpring(220f, 9f).releaseSpring(240f, 11f)
+                .stretch(0.05f, 6f, 140f, 7f).minHeightScale(0.7f)
+                .lensRefraction(1.7f).lensRim(2.2f).releaseFrost(0.7f).trackFlip(0.5f).trackColorSpeed(9f)),
+            new SwitchVariant("Big Bubble", "Oversized lens that swallows most of the track", ToggleMotion.create()
+                .pressOutset(6f).pressWidthRatio(1.55f).pressShift(0.35f)
+                .material(28f, 8f).sizeSpring(260f, 15f).releaseSpring(280f, 22f)
+                .lensRefraction(1.9f).lensRim(2.4f).releaseFrost(0.8f).trackFlip(0.5f).trackColorSpeed(9f)),
+            new SwitchVariant("Jelly Drag", "Soft knob that stretches hard while you drag and settles with a wobble", ToggleMotion.create()
+                .pressOutset(3f).pressWidthRatio(1.7f).pressShift(0.15f)
+                .material(30f, 10f).sizeSpring(200f, 10f).releaseSpring(220f, 10f)
+                .dragSpring(220f, 18f).settleSpring(90f, 9f)
+                .stretch(0.08f, 8f, 110f, 6f).minHeightScale(0.62f)
+                .lensRefraction(1.6f).releaseFrost(0.6f).trackFlip(0.5f)),
+            new SwitchVariant("Quick Tap", "Small fast lens, tight springs, no wobble", ToggleMotion.create()
+                .pressOutset(2.2f).pressWidthRatio(1.65f).pressShift(0.1f)
+                .material(50f, 16f).sizeSpring(600f, 40f).sizeFollow(55f)
+                .settleSpring(200f, 26f).lensRefraction(1.4f).releaseFrost(0.5f).trackFlip(0.5f).trackColorSpeed(14f)),
+            new SwitchVariant("Slow Motion", "iOS Lens at quarter speed, to compare against the recording", ToggleMotion.create()
+                .pressOutset(3.2f).pressWidthRatio(1.8f).pressShift(0.22f)
+                .material(8f, 2.5f).sizeSpring(40f, 6f).releaseSpring(45f, 9f)
+                .dragSpring(60f, 14f).settleSpring(25f, 7f)
+                .lensRefraction(1.7f).releaseFrost(0.85f).trackFlip(0.5f).trackColorSpeed(3f))
+        );
+    }
+
+    private static List<PopoverVariant> popoverVariants() {
+        return List.of(
+            new PopoverVariant("Current", "The popover morph as it ships today", new PopoverDemo(MorphProfile.apple(), 1f, 0f, 300f, 20f, false, PopoverDemo.music())),
+            new PopoverVariant("Bubble Pop", "Hold to swell the button into a white bubble, release to fling it into the menu (first recording)", new PopoverDemo(MorphProfile.apple()
+                .swellFactor(1.35f).swellTicks(0.6f).swellOmega(1.5f)
+                .flightOmegaX(0.95f).flightZetaX(0.64f).flightOmegaY(0.85f).flightZetaY(0.58f)
+                .overshootFraction(0.1f).overshootMax(10f).anchorResidue(0.55f).bridge(0.6f)
+                .contentBlur(5f).contentRevealStart(0.2f).contentRevealFull(0.7f).contentAlphaTicks(5f).openGlow(0.4f), 1.32f, 0.95f, 320f, 15f, false, PopoverDemo.music())),
+            new PopoverVariant("Bubble Pop, Big Swell", "Bubble Pop with a much bigger press swell, closer to the size jump in the first recording", new PopoverDemo(MorphProfile.apple()
+                .swellFactor(1.25f).swellTicks(0.5f).swellOmega(1.5f)
+                .flightOmegaX(0.95f).flightZetaX(0.64f).flightOmegaY(0.85f).flightZetaY(0.58f)
+                .overshootFraction(0.1f).overshootMax(10f).anchorResidue(0.55f).bridge(0.6f)
+                .contentBlur(5f).contentRevealStart(0.2f).contentRevealFull(0.7f).contentAlphaTicks(5f).openGlow(0.4f), 1.7f, 1f, 260f, 13f, false, PopoverDemo.music())),
+            new PopoverVariant("Droplet", "Button lights up, then a droplet stretches out of it and settles into the menu (second recording)", new PopoverDemo(MorphProfile.apple()
+                .swellFactor(1.15f).swellBias(0.6f).swellTicks(0.8f)
+                .flightOmegaX(1.15f).flightZetaX(0.8f).flightOmegaY(0.72f).flightZetaY(0.6f)
+                .meltGain(0.07f).meltCap(0.07f).anchorResidue(0.8f).bridge(0.85f)
+                .contentBlur(6f).contentRevealStart(0.3f).contentRevealFull(0.8f).contentAlphaTicks(6f)
+                .closeFlash(0.85f).closeFlashTicks(3.5f).openGlow(0f), 1.08f, 0.85f, 420f, 22f, false, PopoverDemo.screenshot())),
+            new PopoverVariant("Droplet, Flash Only", "Current morph with the white flash when you pick an item", new PopoverDemo(MorphProfile.apple()
+                .contentBlur(4f).closeFlash(1f).closeFlashTicks(4f), 1.05f, 0.85f, 420f, 22f, false, PopoverDemo.screenshot())),
+            new PopoverVariant("Jelly", "Low damping on every edge so the menu wobbles into place", new PopoverDemo(MorphProfile.apple()
+                .flightZetaX(0.45f).flightZetaY(0.42f).collapseZetaX(0.5f).collapseZetaY(0.48f)
+                .overshootFraction(0.16f).overshootMax(16f).contentBlur(4f), 1.15f, 0.6f, 260f, 10f, false, PopoverDemo.music())),
+            new PopoverVariant("Gooey", "Heavy residue and bridge blobs, stays round for longer", new PopoverDemo(MorphProfile.blobby()
+                .anchorResidue(0.95f).bridge(1f).meltGain(0.09f).meltCap(0.09f)
+                .contentBlur(5f).contentRevealStart(0.45f).contentRevealFull(0.9f), 1.2f, 0.7f, 300f, 16f, false, PopoverDemo.music())),
+            new PopoverVariant("Snappy", "Fast springs, short swell, light blur", new PopoverDemo(MorphProfile.apple()
+                .swellTicks(0.4f).swellOmega(1.8f)
+                .flightOmegaX(1.6f).flightZetaX(0.85f).flightOmegaY(1.5f).flightZetaY(0.8f)
+                .collapseOmegaX(1.6f).collapseOmegaY(1.5f).contractOmega(1.6f)
+                .contentBlur(2f).contentAlphaTicks(2.5f), 1.1f, 0.5f, 600f, 30f, true, PopoverDemo.music())),
+            new PopoverVariant("Slow Motion", "Bubble Pop at roughly half speed, to compare against the recordings", new PopoverDemo(MorphProfile.apple()
+                .swellFactor(1.35f).swellTicks(1.4f).swellOmega(0.7f)
+                .flightOmegaX(0.5f).flightZetaX(0.64f).flightOmegaY(0.45f).flightZetaY(0.58f)
+                .collapseOmegaX(0.55f).collapseOmegaY(0.5f).contractOmega(0.5f).collapseTicks(4.8f)
+                .anchorResidue(0.55f).bridge(0.6f)
+                .contentBlur(5f).contentRevealStart(0.2f).contentRevealFull(0.7f).contentAlphaTicks(10f).closeFlash(0.85f).closeFlashTicks(7f), 1.32f, 0.95f, 120f, 9f, false, PopoverDemo.screenshot()))
+        );
+    }
+
+    private static OptionGroup switchGroup() {
+        final OptionGroup.Builder group = OptionGroup.builder("Switch Motion");
+        final List<SwitchVariant> variants = switchVariants();
+        final boolean[] state = new boolean[variants.size()];
+        for (int i = 0; i < variants.size(); i++) {
+            final int index = i;
+            final SwitchVariant variant = variants.get(i);
+            state[i] = i % 2 == 0;
+            final Option<Boolean> option = Options.ofBoolean(variant.name(), () -> state[index], index % 2 == 0, value -> state[index] = value)
+                .saveKey("Switch Motion " + variant.name())
+                .description(variant.description())
+                .build();
+            ToggleMotion.assign(option, variant.motion());
+            group.option(option);
+        }
+        return group.build();
+    }
+
+    private static OptionGroup popoverGroup() {
+        final OptionGroup.Builder group = OptionGroup.builder("Popover Motion");
+        for (final PopoverVariant variant : popoverVariants()) {
+            final PopoverDemo demo = variant.demo();
+            group.option(new SimpleOptionBuilder<>(variant.name(), () -> demo, demo, null, PopoverDemo.class)
+                .saveKey("Popover Motion " + variant.name())
+                .description(variant.description())
+                .build());
+        }
+        return group.build();
     }
 
     private static OptionGroup scenarioGroup(final String name, final List<Scenario> scenarios) {

@@ -14,33 +14,15 @@ public final class LiquidMorph {
     private static long NEXT_ID = 1L;
     private static final float MAX_STEP = 0.25f;
     private static final float MAX_FRAME_TICKS = 1.5f;
-    private static final float SWELL_TICKS = 1.2f;
-    private static final float SWELL_FACTOR = 2.0f;
-    private static final float SWELL_BIAS = 0.25f;
     private static final float SWELL_REACH = 1.0f;
-    private static final float SWELL_OMEGA = 1.3f;
-    private static final float SWELL_ZETA = 0.95f;
-    private static final float FLIGHT_OMEGA_X = 1.0f;
-    private static final float FLIGHT_ZETA_X = 0.78f;
-    private static final float FLIGHT_OMEGA_Y = 0.86f;
-    private static final float FLIGHT_ZETA_Y = 0.68f;
     private static final float DAMPED_OMEGA = 0.95f;
     private static final float DAMPED_ZETA = 1.0f;
     private static final float UNFOLD_LEAD_OMEGA = 0.95f;
     private static final float UNFOLD_LEAD_ZETA = 0.62f;
-    private static final float COLLAPSE_OMEGA_X = 1.05f;
-    private static final float COLLAPSE_ZETA_X = 0.74f;
-    private static final float COLLAPSE_OMEGA_Y = 0.92f;
-    private static final float COLLAPSE_ZETA_Y = 0.66f;
-    private static final float COLLAPSE_TICKS = 2.4f;
-    private static final float CONTRACT_OMEGA = 1.0f;
-    private static final float CONTRACT_ZETA = 0.95f;
     private static final float RADIUS_OMEGA = 0.9f;
     private static final float ROUND_LAND_SPAN = 0.30f;
     private static final float ROUND_CAP = 4f;
     private static final float REST_SMOOTHING = 0.003f;
-    private static final float MELT_GAIN = 0.040f;
-    private static final float MELT_CAP = 0.045f;
     private static final float MELT_ANCHOR_CAP = 0.9f;
     private static final float MELT_MIN_PX = 12f;
     private static final float MELT_TRAVEL_SHARE = 0.25f;
@@ -50,9 +32,7 @@ public final class LiquidMorph {
     private static final float MERGE_GONE = 0.4f;
     private static final float CLOSE_FILL_SPAN = 0.45f;
     private static final float CLOSE_FILL_TICKS = 3f;
-    private static final float OVERSHOOT_FRACTION = 0.08f;
     private static final float OVERSHOOT_MIN = 1.5f;
-    private static final float OVERSHOOT_MAX = 8f;
     private final long id = NEXT_ID++;
     private final Spring x0 = new Spring();
     private final Spring y0 = new Spring();
@@ -160,7 +140,7 @@ public final class LiquidMorph {
         if (this.springy) {
             this.swelling = true;
             this.swellClock = 0f;
-            this.configureAll(SWELL_OMEGA, SWELL_ZETA, SWELL_OMEGA, SWELL_ZETA);
+            this.configureAll(this.profile.swellOmega, this.profile.swellZeta, this.profile.swellOmega, this.profile.swellZeta);
             this.targetRect(this.swollenAnchor());
         } else {
             this.swelling = false;
@@ -206,7 +186,7 @@ public final class LiquidMorph {
         this.swelling = false;
         this.radius.configure(RADIUS_OMEGA, 1f);
         if (this.springy) {
-            this.configureAll(FLIGHT_OMEGA_X, FLIGHT_ZETA_X, FLIGHT_OMEGA_Y, FLIGHT_ZETA_Y);
+            this.configureAll(this.profile.flightOmegaX, this.profile.flightZetaX, this.profile.flightOmegaY, this.profile.flightZetaY);
         } else {
             this.configureUnfold();
         }
@@ -215,7 +195,7 @@ public final class LiquidMorph {
 
     private void release() {
         this.swelling = false;
-        this.configureAll(FLIGHT_OMEGA_X, FLIGHT_ZETA_X, FLIGHT_OMEGA_Y, FLIGHT_ZETA_Y);
+        this.configureAll(this.profile.flightOmegaX, this.profile.flightZetaX, this.profile.flightOmegaY, this.profile.flightZetaY);
         this.targetRect(this.panel);
     }
 
@@ -241,29 +221,29 @@ public final class LiquidMorph {
         }
         this.contracting = false;
         this.collapseClock = 0f;
-        this.configureAll(COLLAPSE_OMEGA_X * k, COLLAPSE_ZETA_X, COLLAPSE_OMEGA_Y * k, COLLAPSE_ZETA_Y);
+        this.configureAll(this.profile.collapseOmegaX * k, this.profile.collapseZetaX, this.profile.collapseOmegaY * k, this.profile.collapseZetaY);
         this.targetRect(swollen);
     }
 
     private void contract() {
         this.contracting = true;
         final float k = this.profile.closeSpeed;
-        this.configureAll(CONTRACT_OMEGA * k, CONTRACT_ZETA, CONTRACT_OMEGA * k, CONTRACT_ZETA);
+        this.configureAll(this.profile.contractOmega * k, this.profile.contractZeta, this.profile.contractOmega * k, this.profile.contractZeta);
         this.targetRect(this.anchorRect());
     }
 
     private LiquidRect swollenAnchor() {
         final float aMin = Math.min(this.anchor.w(), this.anchor.h());
         final float aMax = Math.max(this.anchor.w(), this.anchor.h());
-        float dx = SWELL_BIAS * (this.panel.centerX() - this.anchor.centerX());
-        float dy = SWELL_BIAS * (this.panel.centerY() - this.anchor.centerY());
+        float dx = this.profile.swellBias * (this.panel.centerX() - this.anchor.centerX());
+        float dy = this.profile.swellBias * (this.panel.centerY() - this.anchor.centerY());
         final float reach = (float) Math.hypot(dx, dy);
         final float limit = SWELL_REACH * aMax;
         if (reach > limit) {
             dx *= limit / reach;
             dy *= limit / reach;
         }
-        final float grow = (SWELL_FACTOR - 1f) * aMin;
+        final float grow = (this.profile.swellFactor - 1f) * aMin;
         final float w = Math.min(this.anchor.w() + grow, Math.max(this.anchor.w(), this.panel.w()));
         final float h = Math.min(this.anchor.h() + grow, Math.max(this.anchor.h(), this.panel.h()));
         final float cx = this.anchor.centerX() + dx;
@@ -295,8 +275,8 @@ public final class LiquidMorph {
     }
 
     private void targetRect(final LiquidRect r) {
-        final float limit = OVERSHOOT_MAX * WLScreen.uiScaleFactor();
-        final float capX = Math.min(limit, OVERSHOOT_FRACTION * Math.max(r.w(), r.h()));
+        final float limit = this.profile.overshootMax * WLScreen.uiScaleFactor();
+        final float capX = Math.min(limit, this.profile.overshootFraction * Math.max(r.w(), r.h()));
         final float capY = capX;
         this.x0.aim(r.x(), capX);
         this.y0.aim(r.y(), capY);
@@ -364,13 +344,13 @@ public final class LiquidMorph {
         final float frame = Mth.clamp(delta, 0f, MAX_FRAME_TICKS);
         if (this.swelling && !this.closing) {
             this.swellClock += frame;
-            if (this.swellClock >= SWELL_TICKS) {
+            if (this.swellClock >= this.profile.swellTicks) {
                 this.release();
             }
         }
         if (this.closing && !this.contracting) {
             this.collapseClock += frame;
-            if (this.collapseClock >= COLLAPSE_TICKS / this.profile.closeSpeed) {
+            if (this.collapseClock >= this.profile.collapseTicks / this.profile.closeSpeed) {
                 this.contract();
             }
         }
@@ -553,8 +533,8 @@ public final class LiquidMorph {
         final float speed = Math.abs(this.x0.velocity) + Math.abs(this.y0.velocity) + Math.abs(this.x1.velocity) + Math.abs(this.y1.velocity);
         final float speedNorm = speed / Math.max(8f, Math.max(minDim, MELT_TRAVEL_SHARE * this.totalTravel()));
         final float guiH = Math.max(1, Minecraft.getInstance().getWindow().getGuiScaledHeight());
-        final float meltCap = Math.min(MELT_CAP, MELT_ANCHOR_CAP * Math.max(Math.max(1f, this.anchorSize()), MELT_MIN_PX) / guiH);
-        return REST_SMOOTHING + Math.min(meltCap, MELT_GAIN * speedNorm);
+        final float meltCap = Math.min(this.profile.meltCap, MELT_ANCHOR_CAP * Math.max(Math.max(1f, this.anchorSize()), MELT_MIN_PX) / guiH);
+        return REST_SMOOTHING + Math.min(meltCap, this.profile.meltGain * speedNorm);
     }
 
     private float mergePx(final LiquidRect body) {

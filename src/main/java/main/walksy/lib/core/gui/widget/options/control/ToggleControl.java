@@ -21,7 +21,6 @@ public final class ToggleControl {
     public static final float KNOB_PRESS_OUTSET = 3.5f;
     public static final float KNOB_WIDTH_RATIO = 1.5f;
     private static final float DRAG_START_THRESHOLD = 2f;
-    private static final float TRACK_COLOR_SPEED = 14f;
     private final BooleanSupplier value;
     private final float uiScale;
     private final long fadeKeyBase;
@@ -42,6 +41,7 @@ public final class ToggleControl {
     private float trackH;
     private static final Map<Object, float[]> CARRIED = new WeakHashMap<>();
     private final Object animationKey;
+    private ToggleMotion motion = ToggleMotion.DEFAULT;
 
     public ToggleControl(final BooleanSupplier value, final float uiScale, final long fadeKeyBase, final Consumer<Boolean> onCommit, final Integer layerBase) {
         this(value, uiScale, fadeKeyBase, onCommit, layerBase, null);
@@ -67,6 +67,12 @@ public final class ToggleControl {
             this.knob.seedSpring(carried[0], carried[1]);
             this.trackColorMix = carried[2];
         }
+    }
+
+    public ToggleControl motion(final ToggleMotion motion) {
+        this.motion = motion == null ? ToggleMotion.DEFAULT : motion;
+        this.knob.motion(this.motion);
+        return this;
     }
 
     private void carry() {
@@ -108,19 +114,20 @@ public final class ToggleControl {
         this.trackY0 = y0;
         this.trackX1 = x1;
         this.trackH = trackH;
-        this.knob.extract(graphics, dt, knobTarget, this.pressed, dragging, this.knobTravelMin(), this.knobTravelMax(), y0 + trackH / 2f, this.knobRestHeight(), (TRACK_H + KNOB_PRESS_OUTSET * 2f) * this.uiScale, alpha);
+        this.knob.extract(graphics, dt, knobTarget, this.pressed, dragging, this.knobTravelMin(), this.knobTravelMax(), y0 + trackH / 2f, this.knobRestHeight(), (TRACK_H + this.motion.pressOutset * 2f) * this.uiScale, alpha);
         final float pos = this.knob.position01();
-        if (pos >= 0.98f) {
+        if (pos >= this.motion.trackFlip) {
             this.trackOn = true;
-        } else if (pos <= 0.02f) {
+        } else if (pos <= 1f - this.motion.trackFlip) {
             this.trackOn = false;
         }
-        this.trackColorMix = MathUtils.approach(this.trackColorMix, this.trackOn ? 1f : 0f, TRACK_COLOR_SPEED, dt);
+        this.trackColorMix = MathUtils.approach(this.trackColorMix, this.trackOn ? 1f : 0f, this.motion.trackColorSpeed, dt);
+        final float trackAlpha = alpha * (1f - this.motion.pressTrackDim * this.knob.pressAmount());
         this.carry();
         graphics.glass()
             .dimensions(x0, y0, trackW, trackH)
             .cornerRadius(trackH / 2f)
-            .style(this.trackMaterial().scaled(this.uiScale).opacity(alpha))
+            .style(this.trackMaterial().scaled(this.uiScale).opacity(trackAlpha))
             .extract();
     }
 

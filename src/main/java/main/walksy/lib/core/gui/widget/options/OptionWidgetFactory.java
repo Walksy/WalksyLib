@@ -1,5 +1,7 @@
 package main.walksy.lib.core.gui.widget.options;
 
+import main.walksy.lib.core.config.internal.PopoverDemo;
+import main.walksy.lib.core.gui.widget.options.types.PopoverDemoOptionWidget;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.api.config.option.Category;
 import main.walksy.lib.api.config.option.Option;
@@ -88,7 +90,7 @@ public final class OptionWidgetFactory {
             }
             final int gapBefore = anyGroup ? groupGap : 0;
             anyGroup = true;
-            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(group, x, y, w, groupHeaderHeight));
+            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(group, x, y, w, groupHeaderHeight, ctx.cardLayer()));
             for (final Option<?> option : group.getOptions()) {
                 for (final AbstractWidget row : addRow(scroll, option, ctx, rowGap, rowHeight, rebuild, watch)) {
                     header.addRow(row);
@@ -98,7 +100,7 @@ public final class OptionWidgetFactory {
         boolean firstLoose = true;
         for (final Option<?> option : looseOptions) {
             final int gapBefore = firstLoose ? (anyGroup ? groupGap : 0) : looseRowGap;
-            final OptionGroupHeaderWidget card = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0));
+            final OptionGroupHeaderWidget card = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, ctx.cardLayer()));
             for (final AbstractWidget row : addRow(scroll, option, ctx, 0, rowHeight, rebuild, watch)) {
                 card.addRow(row);
             }
@@ -194,7 +196,7 @@ public final class OptionWidgetFactory {
             any = true;
             final int gapBefore = first ? 0 : groupGap;
             first = false;
-            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(scope.heading(), x, y, w, groupHeaderHeight));
+            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(scope.heading(), x, y, w, groupHeaderHeight, ctx.cardLayer()));
             for (final Option<?> option : matches) {
                 for (final AbstractWidget row : addRow(scroll, option, ctx, rowGap, rowHeight, rebuild, watch)) {
                     header.addRow(row);
@@ -267,7 +269,7 @@ public final class OptionWidgetFactory {
         String title = option.pageLabel(option.getActivePageId());
         final List<OptionGroup> groups = option.getActivePageGroups();
         if (groups.isEmpty()) {
-            OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(title, x, y, w, groupHeaderHeight));
+            OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(title, x, y, w, groupHeaderHeight, ctx.cardLayer()));
             for (final Option<?> child : page) {
                 for (final AbstractWidget row : addRow(scroll, child, ctx, nestedRowGap, rowHeight, onPageChanged, watch)) {
                     header.addRow(row);
@@ -282,7 +284,7 @@ public final class OptionWidgetFactory {
             }
             final String groupTitle = first ? title : group.getName();
             first = false;
-            final OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(groupTitle, x, y, w, groupHeaderHeight));
+            final OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(groupTitle, x, y, w, groupHeaderHeight, ctx.cardLayer()));
             for (final Option<?> child : group.getOptions()) {
                 for (final AbstractWidget row : addRow(scroll, child, ctx, nestedRowGap, rowHeight, onPageChanged, watch)) {
                     header.addRow(row);
@@ -324,6 +326,9 @@ public final class OptionWidgetFactory {
         } else if (type == PixelGridAnimation.class) {
             final Option<PixelGridAnimation> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new PixelGridAnimationOptionWidget(o, ctx, x, y, w, rowHeight));
+        } else if (type == PopoverDemo.class) {
+            final Option<PopoverDemo> o = cast(option);
+            return scroll.addChild(gap, option, (x, y, w) -> new PopoverDemoOptionWidget(o, ctx, x, y, w, rowHeight));
         } else if (type == Preview.class) {
             final Option<Preview> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new PreviewOptionWidget(o, ctx, x, y, w, rowHeight));

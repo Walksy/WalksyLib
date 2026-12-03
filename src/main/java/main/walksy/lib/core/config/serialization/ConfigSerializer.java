@@ -1,5 +1,6 @@
 package main.walksy.lib.core.config.serialization;
 
+import main.walksy.lib.core.config.internal.PopoverDemo;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -308,7 +309,7 @@ public final class ConfigSerializer {
     }
 
     private static boolean isPersistent(final Option<?> option) {
-        if (option.getType() == Runnable.class || option.getType() == ModLinks.class || option.getType() == Preview.class) {
+        if (option.getType() == Runnable.class || option.getType() == ModLinks.class || option.getType() == Preview.class || option.getType() == PopoverDemo.class) {
             return false;
         }
         if (option.getType() == WLKeyMapping.class) {

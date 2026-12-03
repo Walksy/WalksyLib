@@ -337,12 +337,13 @@ public class CategoryTabBar extends WLWidget {
         final float mouseDelta = this.mouseTracked ? mouseX - this.prevMouseX : 0f;
         this.prevMouseX = mouseX;
         this.mouseTracked = true;
+        final boolean dragging = this.pressed && !UiStyle.minecraft();
         this.velocityWindowTime += dt;
         this.velocityWindowDelta += mouseDelta;
         float stopKick = 0f;
         if (this.velocityWindowTime >= VELOCITY_SAMPLE_WINDOW) {
             final float newSample = this.velocityWindowDelta / this.velocityWindowTime;
-            final boolean suddenStop = this.pressed && Math.abs(this.sampleVelocity) > STOP_VELOCITY_THRESHOLD * this.uiScale && Math.abs(newSample) < Math.abs(this.sampleVelocity) * STOP_DECEL_RATIO;
+            final boolean suddenStop = dragging && Math.abs(this.sampleVelocity) > STOP_VELOCITY_THRESHOLD * this.uiScale && Math.abs(newSample) < Math.abs(this.sampleVelocity) * STOP_DECEL_RATIO;
             if (suddenStop) {
                 stopKick = Math.abs(this.sampleVelocity) * STOP_BOUNCE_KICK;
             }
@@ -350,42 +351,42 @@ public class CategoryTabBar extends WLWidget {
             this.velocityWindowTime = 0f;
             this.velocityWindowDelta = 0f;
         }
-        this.velocitySmoothed = MathUtils.approach(this.velocitySmoothed, this.pressed ? this.sampleVelocity : 0f, VELOCITY_SMOOTH_SPEED, dt);
+        this.velocitySmoothed = MathUtils.approach(this.velocitySmoothed, dragging ? this.sampleVelocity : 0f, VELOCITY_SMOOTH_SPEED, dt);
         final int selected = this.selectedIndex();
         this.prevSelected = selected;
-        final int target = this.pressed ? this.nearestSegmentIndex(mouseX) : selected;
+        final int target = dragging ? this.nearestSegmentIndex(mouseX) : selected;
         if (target >= 0) {
             final float segCenter = this.segmentX[target] + this.segmentW[target] / 2f;
-            final float desiredCenter = this.pressed ? Math.max(this.getX(), Math.min(this.getX() + this.getWidth(), (float) mouseX)) : segCenter;
+            final float desiredCenter = dragging ? Math.max(this.getX(), Math.min(this.getX() + this.getWidth(), (float) mouseX)) : segCenter;
             if (this.followerX == null) {
                 this.followerX = new Spring1D(desiredCenter);
                 this.stretchSpring = new Spring1D(0f);
                 this.smoothedBaseW = this.segmentW[target];
             }
             this.followerX.step(desiredCenter, FOLLOW_STIFFNESS, FOLLOW_DAMPING, dt);
-            if (this.pressed) {
+            if (dragging) {
                 this.completing = true;
             }
-            final float glassTarget = this.pressed || this.completing ? 1f : 0f;
+            final float glassTarget = dragging || this.completing ? 1f : 0f;
             final float glowSpeed = glassTarget > this.clickGlow ? CLICK_GLOW_RISE_SPEED : CLICK_GLOW_DECAY_SPEED;
             this.clickGlow = MathUtils.approach(this.clickGlow, glassTarget, glowSpeed, dt);
             this.materialAmount = this.clickGlow;
-            this.pressHoldTime = this.pressed ? this.pressHoldTime + dt : 0f;
-            if (this.pressed) {
+            this.pressHoldTime = dragging ? this.pressHoldTime + dt : 0f;
+            if (dragging) {
                 final float holdT = Math.min(1f, this.pressHoldTime / HOLD_GROW_TIME);
                 this.earnedSize = TAP_SIZE_AMOUNT + (1f - TAP_SIZE_AMOUNT) * holdT;
             }
-            final float sizeTarget = this.pressed || this.completing ? this.earnedSize : 0f;
+            final float sizeTarget = dragging || this.completing ? this.earnedSize : 0f;
             final float sizeSpeed = sizeTarget > this.sizeAmount ? SIZE_RISE_SPEED : CLICK_GLOW_DECAY_SPEED;
             this.sizeAmount = MathUtils.approach(this.sizeAmount, sizeTarget, sizeSpeed, dt);
-            if (this.completing && !this.pressed && this.clickGlow >= COMPLETE_THRESHOLD && this.sizeAmount >= this.earnedSize * COMPLETE_THRESHOLD) {
+            if (this.completing && !dragging && this.clickGlow >= COMPLETE_THRESHOLD && this.sizeAmount >= this.earnedSize * COMPLETE_THRESHOLD) {
                 this.completing = false;
             }
-            this.smoothedBaseW = MathUtils.approach(this.smoothedBaseW, this.segmentW[target], WIDTH_LERP_SPEED, dt);
+            this.smoothedBaseW = UiStyle.minecraft() ? this.segmentW[target] : MathUtils.approach(this.smoothedBaseW, this.segmentW[target], WIDTH_LERP_SPEED, dt);
             if (stopKick > 0f) {
                 this.stretchSpring.velocity += stopKick;
             }
-            final float speed = this.pressed ? Math.abs(this.velocitySmoothed) : Math.abs(this.followerX.velocity);
+            final float speed = dragging ? Math.abs(this.velocitySmoothed) : Math.abs(this.followerX.velocity);
             final float fast = Math.max(0f, speed - STRETCH_DEAD_SPEED * this.uiScale) / (STRETCH_REF_SPEED * this.uiScale);
             final float targetStretch = MAX_STRETCH * this.uiScale * (fast / (1f + fast));
             this.stretchSpring.step(targetStretch, STRETCH_STIFFNESS, STRETCH_DAMPING, dt);
@@ -395,15 +396,15 @@ public class CategoryTabBar extends WLWidget {
             } else {
                 this.stretchSpring.value = Math.min(this.stretchSpring.value, STRETCH_OVERSHOOT_CAP * this.uiScale);
             }
-            final float shrinkTarget = this.pressed ? fast / (1f + fast) : 0f;
+            final float shrinkTarget = dragging ? fast / (1f + fast) : 0f;
             this.dragShrink = MathUtils.approach(this.dragShrink, shrinkTarget, DRAG_SHRINK_SPEED, dt);
             final float shownSize = this.sizeAmount * (1f - DRAG_SHRINK * this.dragShrink);
             final float inset = (HIGHLIGHT_INSET + (GLASS_INSET - HIGHLIGHT_INSET) * shownSize) * this.uiScale;
             final float baseW = this.smoothedBaseW - inset * 2f;
             final float baseH = (this.getHeight() - inset * 2f) * BLOB_HEIGHT_SCALE;
             final float stretch = Math.max(0f, this.stretchSpring.value);
-            final float pastLeft = this.pressed ? Math.max(0f, this.getX() - mouseX) : 0f;
-            final float pastRight = this.pressed ? Math.max(0f, mouseX - (this.getX() + this.getWidth())) : 0f;
+            final float pastLeft = dragging ? Math.max(0f, this.getX() - mouseX) : 0f;
+            final float pastRight = dragging ? Math.max(0f, mouseX - (this.getX() + this.getWidth())) : 0f;
             final float past = pastRight > 0f ? pastRight : -pastLeft;
             final float pull = Math.abs(past) / (EDGE_STRETCH_REACH * this.uiScale);
             final float edgeTarget = Math.signum(past) * EDGE_STRETCH_MAX * this.uiScale * (pull / (1f + pull));
@@ -436,7 +437,7 @@ public class CategoryTabBar extends WLWidget {
             blended.refractionStrength(this.hoverStyle.getRefStrength() * lensEase);
             blended.refractionFactor(1f + (this.hoverStyle.getRefFactor() - 1f) * lensEase);
             blended.refractionDispersion(this.hoverStyle.getRefDispersion() * lensEase);
-            blended.textRefract(this.pressed ? 1f : 0f);
+            blended.textRefract(dragging ? 1f : 0f);
             blended.holdText(true);
             blended.textWarp(BLOB_TEXT_WARP * lensEase);
             blended.textTint(Theme.get().accentRgb(), 1f);

@@ -4,7 +4,6 @@ import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.UiStyle;
-import main.walksy.lib.core.gui.WalksyLibPanelScreen;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.gui.WLScreen;
@@ -24,7 +23,7 @@ import java.util.List;
 public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.ExtendedPaint {
     private static final float TEXT_SIZE = Type.HEADLINE.size();
     private static final float CARD_RADIUS = 6f;
-    private static final int CARD_LAYER = WalksyLibPanelScreen.PANEL_LAYER + 1;
+    private final int cardLayer;
     private static final float TITLE_GAP = 3f;
     private static final float CARD_EDGE_WIDTH = 1f;
     private static final float CARD_EDGE_ROOM = 3f;
@@ -111,13 +110,13 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
         graphics.glass()
             .dimensions(x0, y0, x1 - x0, y1 - y0)
             .cornerRadius(r)
-            .style(cardGlass(fill & 0xFFFFFF, Theme.tintAlpha(fillAlpha), edge).scaled(this.uiScale))
+            .style(cardGlass(this.cardLayer, fill & 0xFFFFFF, Theme.tintAlpha(fillAlpha), edge).scaled(this.uiScale))
             .extract();
     }
 
-    private static GlassStyle cardGlass(final int rgb, final float tintAlpha, final int edge) {
+    private static GlassStyle cardGlass(final int layer, final int rgb, final float tintAlpha, final int edge) {
         return new GlassStyle()
-            .layer(CARD_LAYER)
+            .layer(layer)
             .blurRadius(LiquidGlassConstants.BLUR_CLEAR)
             .tint(rgb, tintAlpha)
             .opacity(1f)
@@ -147,13 +146,22 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
     }
 
     public OptionGroupHeaderWidget(final OptionGroup group, final int x, final int y, final int width, final int height) {
-        this(group.getName(), x, y, width, height);
+        this(group, x, y, width, height, RowContext.DEFAULT_CARD_LAYER);
+    }
+
+    public OptionGroupHeaderWidget(final OptionGroup group, final int x, final int y, final int width, final int height, final int cardLayer) {
+        this(group.getName(), x, y, width, height, cardLayer);
     }
 
     public OptionGroupHeaderWidget(final String title, final int x, final int y, final int width, final int height) {
+        this(title, x, y, width, height, RowContext.DEFAULT_CARD_LAYER);
+    }
+
+    public OptionGroupHeaderWidget(final String title, final int x, final int y, final int width, final int height, final int cardLayer) {
         super(x, y, width, height);
         this.title = title;
         this.uiScale = WLScreen.uiScaleFactor();
+        this.cardLayer = cardLayer;
     }
 
     public void addRow(final AbstractWidget row) {

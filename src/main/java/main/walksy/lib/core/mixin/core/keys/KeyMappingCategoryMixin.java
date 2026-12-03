@@ -14,7 +14,7 @@ public abstract class KeyMappingCategoryMixin {
     private void walksylib$categoryName(final CallbackInfoReturnable<Component> cir) {
         final String name = WLKeys.categoryName((KeyMapping.Category) (Object) this);
         if (name != null) {
-            cir.setReturnValue(Component.literal(name));
+            cir.setReturnValue(Component.translatable(name));
         }
     }
 }

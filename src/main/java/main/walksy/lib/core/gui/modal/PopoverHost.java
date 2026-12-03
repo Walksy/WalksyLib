@@ -14,6 +14,8 @@ import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
+import main.walksy.lib.core.utils.ColorUtils;
+import net.minecraft.util.Mth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -59,8 +61,6 @@ public class PopoverHost {
     private static final float PANEL_SHADOW_EXPAND = 12f;
     private static final float PANEL_SHADOW_OFFSET_Y = 6f;
     private static final float PANEL_CORNER_RADIUS = 14f;
-    private static final float CONTENT_REVEAL_THRESHOLD = 0.35f;
-    private static final float CONTENT_REVEAL_FULL = 0.75f;
     private static final float CLOSE_CONTENT_GONE = 0.35f;
     private static final float HANDOFF_TICKS = 12f;
     private static final float HANDOFF_DRIFT = 0.10f;
@@ -79,7 +79,7 @@ public class PopoverHost {
     private static final float CORE_FLASH_GROWTH = 1.2f;
     private static final float FROST_START_TICKS = 0.8f;
     private static final float FROST_END_TICKS = 3.0f;
-    private static final float ALPHA_REVEAL_TICKS = 4f;
+    private static final int CONTENT_BLUR_TAPS = 8;
     private static final float FADE_TICKS = 4f;
     private static final float LENS_ENDPOINT_HOLD = 0.35f;
     private static final float RIDE_REST_PX = 0.25f;
@@ -98,6 +98,7 @@ public class PopoverHost {
     private long rideLast;
     private Supplier<int[]> rideClip;
     private boolean rideMoved;
+    private boolean resizing;
     private DoubleSupplier retiringRide;
     private long retiringRideLast;
     private Supplier<int[]> retiringRideClip;
@@ -521,6 +522,39 @@ public class PopoverHost {
         }
     }
 
+    private void applyCloseFlash(final GlassStyle emitted) {
+        final MorphProfile profile = this.morph.profile();
+        if (profile.closeFlash <= 0f || !this.morph.isClosing() || UiStyle.minecraft()) {
+            return;
+        }
+        final float flash = profile.closeFlash * (float) Math.exp(-this.closeClock / Math.max(0.01f, profile.closeFlashTicks));
+        if (flash <= 0.005f) {
+            return;
+        }
+        emitted.tint(ColorUtils.lerpColor(emitted.getTintColor(), 0xFFFFFF, flash), Mth.lerp(flash, emitted.getTintAlpha(), 1.1f));
+    }
+
+    private void extractContent(final WLGraphics2D graphics, final int px, final int py, final int pw, final int ph, final int mx, final int my, final float delta, final float alpha) {
+        final float blur = this.morph.profile().contentBlur * WLScreen.uiScaleFactor() * (1f - Mth.clamp(alpha, 0f, 1f));
+        if (blur < 0.1f || alpha <= 0.001f || UiStyle.minecraft()) {
+            this.content.extract(graphics, px, py, pw, ph, mx, my, delta, alpha);
+            return;
+        }
+        final float each = 1f - (float) Math.pow(1f - Math.min(alpha, 0.999f), 1.0 / CONTENT_BLUR_TAPS);
+        final var pose = graphics.pose();
+        for (int i = 0; i < CONTENT_BLUR_TAPS; i++) {
+            final float r = blur * (float) Math.sqrt((i + 0.5f) / CONTENT_BLUR_TAPS);
+            final float angle = i * GOLDEN_ANGLE;
+            pose.pushMatrix();
+            pose.translate(r * (float) Math.cos(angle), r * (float) Math.sin(angle));
+            try {
+                this.content.extract(graphics, px, py, pw, ph, mx, my, i == 0 ? delta : 0f, each);
+            } finally {
+                pose.popMatrix();
+            }
+        }
+    }
+
     private float handoffFade() {
         if (this.content == null) {
             return 0f;
@@ -632,6 +666,7 @@ public class PopoverHost {
         this.ride = null;
         this.rideClip = null;
         this.rideMoved = false;
+        this.resizing = false;
         OPEN_HOSTS.add(this);
         this.content = content;
         this.handoffEmitted = 0f;
@@ -870,6 +905,10 @@ public class PopoverHost {
                 final LiquidRect next = this.layoutPanel(w, h, false);
                 this.morph.retarget(next);
                 this.panelRect = next;
+                this.resizing = true;
+                if (UiStyle.minecraft()) {
+                    this.morph.update(0f);
+                }
             }
         }
         final boolean stillOpening = !this.morph.isClosing() && this.animT < DURATION_TICKS;
@@ -909,13 +948,14 @@ public class PopoverHost {
             this.content.landing(landing);
         }
         emitted.opacity(emitted.getOpacity() * this.hostAlpha);
+        this.applyCloseFlash(emitted);
         this.content.hostAlpha(this.hostAlpha);
         this.emitLanding(graphics, this.content, this.morph, emitted, this.panelLayer, origin != null ? 1f - panelMix : landingAmount(this.morph));
         final int bloom = this.content.bloomColor();
         final float v = Math.max(0f, Math.min(1f, this.morph.value()));
         if (bloom != 0) {
             final float fade = this.morph.isClosing() ? Math.min(1f, this.closeClock) * Math.min(1f, v * 4f) : (float) Math.exp(-this.animT / BLOOM_DECAY_TICKS);
-            final float alpha = ((bloom >>> 24) & 0xFF) / 255f * fade * this.hostAlpha;
+            final float alpha = ((bloom >>> 24) & 0xFF) / 255f * fade * this.hostAlpha * this.morph.profile().openGlow;
             if (alpha > 0.01f) {
                 final float radius = this.bloomSeedRadius * (1.4f + 2.6f * v);
                 final int glow = (Math.round(alpha * 255f) << 24) | (bloom & 0x00FFFFFF);
@@ -935,8 +975,10 @@ public class PopoverHost {
         } else if (this.morph.isClosing()) {
             reveal = Math.max(0f, Math.min(1f, (v - CLOSE_CONTENT_GONE) / 0.5f));
         } else if (stillOpening) {
-            final float gate = Math.max(0f, Math.min(1f, (v - CONTENT_REVEAL_THRESHOLD) / (CONTENT_REVEAL_FULL - CONTENT_REVEAL_THRESHOLD)));
-            reveal = Math.min(gate, Math.min(1f, this.animT / ALPHA_REVEAL_TICKS));
+            final MorphProfile profile = this.morph.profile();
+            final float span = Math.max(0.01f, profile.contentRevealFull - profile.contentRevealStart);
+            final float gate = Math.max(0f, Math.min(1f, (v - profile.contentRevealStart) / span));
+            reveal = Math.min(gate, Math.min(1f, this.animT / Math.max(0.01f, profile.contentAlphaTicks)));
         } else {
             reveal = 1f;
         }
@@ -964,7 +1006,10 @@ public class PopoverHost {
             final float panelCy = this.panelRect.centerY();
             final float fit = Math.max(1e-3f, Math.min(current.w() / this.panelRect.w(), current.h() / this.panelRect.h()));
             final float drift = Math.max(Math.abs(fit - 1f) * 0.5f * Math.max(this.panelRect.w(), this.panelRect.h()), Math.max(Math.abs(current.centerX() - panelCx), Math.abs(current.centerY() - panelCy)));
-            final boolean riding = this.content.ridesContent() && drift >= RIDE_REST_PX;
+            if (drift < RIDE_REST_PX || this.morph.isClosing()) {
+                this.resizing = false;
+            }
+            final boolean riding = this.content.ridesContent() && !this.resizing && drift >= RIDE_REST_PX;
             final float ride = riding ? fit : 1f;
             int mx = mouseX;
             int my = mouseY;
@@ -981,7 +1026,7 @@ public class PopoverHost {
                 pose.translate(-panelCx, -panelCy);
             }
             try {
-                this.content.extract(graphics, px, py, pw, ph, mx, my, delta, reveal * this.hostAlpha);
+                this.extractContent(graphics, px, py, pw, ph, mx, my, delta, reveal * this.hostAlpha);
             } finally {
                 if (riding) {
                     pose.popMatrix();

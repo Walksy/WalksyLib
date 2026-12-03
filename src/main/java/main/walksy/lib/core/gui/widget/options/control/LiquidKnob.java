@@ -67,6 +67,7 @@ public final class LiquidKnob {
     private final GlassStyle glassStyle;
     private final long fadeKey;
     private float availFade = 1f;
+    private ToggleMotion motion = ToggleMotion.DEFAULT;
 
     public static int ACCENT_COLOR() {
         return Theme.get().accentRgb();
@@ -138,6 +139,11 @@ public final class LiquidKnob {
         this.fadeKey = fadeKey;
         this.restStyle = restKnobStyle(knobLayer);
         this.glassStyle = lensedKnobStyle(knobLayer);
+    }
+
+    public LiquidKnob motion(final ToggleMotion motion) {
+        this.motion = motion == null ? ToggleMotion.DEFAULT : motion;
+        return this;
     }
 
     LiquidKnob restWidthRatio(final float ratio) {
@@ -294,21 +300,24 @@ public final class LiquidKnob {
     }
 
     public void extract(final WLGraphics2D graphics, float dt, final float target01, final boolean pressed, final boolean dragging, final float travelMin, final float travelMax, final float centerY, final float restH, final float pressH, final float alpha) {
+        final ToggleMotion m = this.motion;
         if (!Float.isFinite(dt) || dt < 0f) {
             dt = 0f;
         }
-        this.posSpring.step(target01, dragging ? DRAG_STIFFNESS : SETTLE_STIFFNESS, dragging ? DRAG_DAMPING : SETTLE_DAMPING, dt);
+        this.posSpring.step(target01, dragging ? m.dragStiffness : m.settleStiffness, dragging ? m.dragDamping : m.settleDamping, dt);
         if (!Float.isFinite(this.posSpring.value)) {
             this.posSpring.value = target01;
             this.posSpring.velocity = 0f;
         }
         final float slideGlass = Mth.clamp(Math.abs(this.posSpring.value - target01) / MELT_BLEND_SPAN, 0f, 1f);
         final float materialTarget = UiStyle.minecraft() ? 0f : pressed ? 1f : slideGlass;
-        this.materialAmount = MathUtils.approach(this.materialAmount, materialTarget, materialTarget > this.materialAmount ? MATERIAL_IN_SPEED : MATERIAL_OUT_SPEED, dt);
+        this.materialAmount = MathUtils.approach(this.materialAmount, materialTarget, materialTarget > this.materialAmount ? m.materialIn : m.materialOut, dt);
         if (pressed) {
-            this.sizeSpring.step(this.materialAmount, SIZE_STIFFNESS, SIZE_DAMPING, dt);
+            this.sizeSpring.step(this.materialAmount, m.sizeStiffness, m.sizeDamping, dt);
+        } else if (m.springRelease) {
+            this.sizeSpring.step(this.materialAmount, m.releaseStiffness, m.releaseDamping, dt);
         } else {
-            this.sizeSpring.value = MathUtils.approach(this.sizeSpring.value, this.materialAmount, SIZE_FOLLOW_SPEED, dt);
+            this.sizeSpring.value = MathUtils.approach(this.sizeSpring.value, this.materialAmount, m.sizeFollow, dt);
             this.sizeSpring.velocity = 0f;
         }
         if (!Float.isFinite(this.sizeSpring.value)) {
@@ -318,22 +327,39 @@ public final class LiquidKnob {
         final float sizeAmount = Math.max(0f, Math.min(1.25f, this.sizeSpring.value));
         final float travelPx = travelMax - travelMin;
         final float speedPx = Math.abs(this.posSpring.velocity) * travelPx;
-        final float stretchTarget = Math.min(MAX_KNOB_STRETCH * this.uiScale, speedPx * STRETCH_PER_VELOCITY);
-        this.stretchSpring.step(stretchTarget, STRETCH_STIFFNESS, STRETCH_DAMPING, dt);
+        final float stretchTarget = Math.min(m.maxStretch * this.uiScale, speedPx * m.stretchPerVelocity);
+        this.stretchSpring.step(stretchTarget, m.stretchStiffness, m.stretchDamping, dt);
         if (!Float.isFinite(this.stretchSpring.value)) {
             this.stretchSpring.value = 0f;
             this.stretchSpring.velocity = 0f;
         } else {
-            this.stretchSpring.value = Math.min(this.stretchSpring.value, MAX_KNOB_STRETCH * 1.5f * this.uiScale);
+            this.stretchSpring.value = Math.min(this.stretchSpring.value, m.maxStretch * 1.5f * this.uiScale);
         }
         final float stretch = Math.max(0f, this.stretchSpring.value);
         final float baseH = restH + (pressH - restH) * sizeAmount;
-        final float ratio = this.restWidthRatio + (this.widthRatio - this.restWidthRatio) * Math.min(1f, sizeAmount);
+        final float pressRatio = m.pressWidthRatio > 0f ? m.pressWidthRatio : this.widthRatio;
+        final float ratio = this.restWidthRatio + (pressRatio - this.restWidthRatio) * Math.min(1f, sizeAmount);
         final float baseW = baseH * ratio;
         final float knobW = baseW + stretch;
-        final float knobH = baseH * Math.max(MIN_HEIGHT_SCALE, baseW / knobW);
-        final float cx = travelMin + travelPx * Mth.clamp(this.posSpring.value, 0f, 1f);
+        final float knobH = baseH * Math.max(m.minHeightScale, baseW / knobW);
+        final float pos = Mth.clamp(this.posSpring.value, 0f, 1f);
+        final float cx = travelMin + travelPx * pos + m.pressShift * restH * sizeAmount * (2f * pos - 1f);
         GlassStyle knob = GlassStyle.lerp(this.restStyle, this.glassStyle, this.materialAmount);
+        if (m.lensRefraction != 1f && this.materialAmount > 0f) {
+            final float k = 1f + (m.lensRefraction - 1f) * this.materialAmount;
+            knob.refractionReach(knob.getRefractionReach() * k).refractionThickness(knob.getRefThickness() * k);
+        }
+        if (m.lensRim != 1f && this.materialAmount > 0f && knob.hasEdgeProfile()) {
+            final float k = 1f + (m.lensRim - 1f) * this.materialAmount;
+            knob.edgeProfile(knob.getEdgeGlowBand(), knob.getEdgeTopGlow() * k, knob.getEdgeBottomRing() * k, knob.getEdgeBottomGlow() * k, knob.getEdgeOutlineTop(), knob.getEdgeOutlineBottom());
+            if (knob.getRimLightIntensity() < 0f) {
+                knob.innerRim(knob.getRimLightColor(), -knob.getRimLightIntensity() * k, false);
+            }
+        }
+        final float milk = Mth.clamp(m.lensTint * this.materialAmount + m.releaseFrost * sizeAmount * (1f - this.materialAmount), 0f, 1f);
+        if (milk > 0.001f) {
+            knob.tint(ColorUtils.lerpColor(knob.getTintColor(), Theme.get().knobBody(), milk), Mth.lerp(milk, knob.getTintAlpha(), 0.95f));
+        }
         knob = dimmed(knob, this.availFade);
         knob = knob.fadeKey(this.fadeKey).scaled(this.uiScale).opacity(knob.getOpacity() * alpha);
         graphics.glass()
@@ -341,5 +367,9 @@ public final class LiquidKnob {
             .cornerRadius(knobH / 2f)
             .style(knob)
             .extract();
+    }
+
+    public float pressAmount() {
+        return Math.max(0f, Math.min(1f, this.sizeSpring.value));
     }
 }

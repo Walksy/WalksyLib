@@ -26,6 +26,7 @@ import main.walksy.lib.core.toast.WLToast;
 import main.walksy.lib.core.toast.ToastCorner;
 import main.walksy.lib.core.toast.WLToastManager;
 import main.walksy.lib.api.config.PathUtils;
+import net.minecraft.util.Mth;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -402,6 +403,7 @@ public final class AppearanceConfig {
         final GlassStyle restyled = style.copy().blurRadius(Math.min(LiquidGlassConstants.MAX_BLUR_RADIUS, blur));
         if (tinted) {
             restyled.tint(glass.tintColor(style.getTintColor()), glass.tintAlpha(style.getTintAlpha()));
+            fadeToneWithTint(restyled, style, glass.tintStrength() / 100f);
         }
         if (refracted) {
             restyled.refractionReach(adjust(style.getRefractionReach(), glass.refraction() / 100f, defaults.refraction() / 100f))
@@ -424,6 +426,22 @@ public final class AppearanceConfig {
             applyAdvanced(restyled, surface.look.get(), glass);
         }
         return restyled;
+    }
+
+    private static void fadeToneWithTint(final GlassStyle restyled, final GlassStyle source, final float strength) {
+        if (strength >= 1f) {
+            return;
+        }
+        final float keep = Math.max(0f, strength);
+        restyled.chroma(Mth.lerp(keep, 1f, source.getChroma()));
+        if (source.getToneCeiling() <= source.getToneFloor()) {
+            return;
+        }
+        if (keep <= 0f) {
+            restyled.toneRange(0f, 0f);
+            return;
+        }
+        restyled.toneRange(Mth.lerp(keep, 0f, source.getToneFloor()), Mth.lerp(keep, 1f, source.getToneCeiling()));
     }
 
     private static void applyAdvanced(final GlassStyle style, final GlassStyle reference, final LiquidGlass glass) {

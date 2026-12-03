@@ -10,6 +10,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.core.platform.WLKeys;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ public final class KeyBinds {
     private Config config;
     private int revision;
     private int builtRevision = -1;
+    private Language builtLanguage;
 
     public void register(final WLKeyMapping keymapping) {
         this.registry.add(keymapping);
@@ -75,7 +77,8 @@ public final class KeyBinds {
     }
 
     public Config config() {
-        if (this.config != null && this.builtRevision == this.revision) {
+        final Language language = Language.getInstance();
+        if (this.config != null && this.builtRevision == this.revision && this.builtLanguage == language) {
             return this.config;
         }
         if (this.config != null) {
@@ -85,6 +88,7 @@ public final class KeyBinds {
         rebuilt.load();
         this.config = rebuilt;
         this.builtRevision = this.revision;
+        this.builtLanguage = language;
         return this.config;
     }
 
@@ -101,14 +105,18 @@ public final class KeyBinds {
             categories.add(keymapping.category());
         }
         for (final String groupName : categories) {
-            final OptionGroup.Builder group = OptionGroup.builder(groupName);
+            final OptionGroup.Builder group = OptionGroup.builder(translated(groupName));
             for (final WLKeyMapping keymapping : this.registry) {
                 if (keymapping.category().equals(groupName)) {
-                    group.option(Options.ofKeybind(keymapping).build());
+                    group.option(Options.ofKeybind(translated(keymapping.name()), keymapping).saveKey(keymapping.name()).build());
                 }
             }
             category.group(group.build());
         }
         return Config.builder().path(PathUtils.ofLibraryDir("walksylib")).sharedFile().category(category.build()).build();
+    }
+
+    private static String translated(final String key) {
+        return Component.translatable(key).getString();
     }
 }
