@@ -4,9 +4,7 @@
 	"plugin": "main.walksy.lib.core.integration.WalksyLibMixinPlugin",
 	"compatibilityLevel": "JAVA_${java_version}",
 	"client": [
-		"modmenu.ModListEntryMixin",
 		"modmenu.ModsScreenMixin",
-		"modmenu.ModListWidgetMixin",
 		"events.ClientPlayNetworkMixin",
 		"events.ConnectionMixin",
 		"events.HudMixin",
