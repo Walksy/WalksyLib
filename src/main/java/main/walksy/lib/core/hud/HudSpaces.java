@@ -20,11 +20,21 @@ import java.util.Map;
 
 public final class HudSpaces {
     private static final String KEY = "hud";
+    private static final long LIVE_CROSSHAIR_GRACE_FRAMES = 2L;
     private final Map<String, HudSpace> spaces = new LinkedHashMap<>();
     private final List<HudSpace> created = new ArrayList<>();
     private boolean dirty;
     private boolean loaded;
     private JsonObject saved;
+    private boolean inHudPass;
+    private long liveCrosshairFrame = -LIVE_CROSSHAIR_GRACE_FRAMES - 1L;
+    private long crosshairLayerFrame = -1L;
+
+    private enum Layer {
+        ALL,
+        HUD,
+        CROSSHAIR
+    }
 
     private static Path file() {
         return PathUtils.ofLibraryDir("walksylib");
@@ -48,6 +58,43 @@ public final class HudSpaces {
     }
 
     public synchronized void renderAll(final WLGraphics2D graphics) {
+        this.renderLayer(graphics, Layer.ALL);
+    }
+
+    public synchronized void beginHudPass() {
+        this.inHudPass = true;
+    }
+
+    public synchronized void renderHud(final WLGraphics2D graphics) {
+        this.renderLayer(graphics, Layer.HUD);
+    }
+
+    public synchronized void renderWithCrosshair(final WLGraphics2D graphics) {
+        final long frame = WLRenderSystem.frameId();
+        if (!this.inHudPass) {
+            this.liveCrosshairFrame = frame;
+        } else if (this.crosshairDrawnOutsideHud()) {
+            return;
+        }
+        this.crosshairLayerFrame = frame;
+        this.renderLayer(graphics, Layer.CROSSHAIR);
+    }
+
+    public synchronized void endHudPass(final WLGraphics2D graphics) {
+        this.inHudPass = false;
+        final long frame = WLRenderSystem.frameId();
+        if (this.crosshairLayerFrame == frame || this.crosshairDrawnOutsideHud()) {
+            return;
+        }
+        this.crosshairLayerFrame = frame;
+        this.renderLayer(graphics, Layer.CROSSHAIR);
+    }
+
+    private boolean crosshairDrawnOutsideHud() {
+        return WLRenderSystem.frameId() - this.liveCrosshairFrame <= LIVE_CROSSHAIR_GRACE_FRAMES;
+    }
+
+    private void renderLayer(final WLGraphics2D graphics, final Layer layer) {
         if (HudEditScreen.isOpen()) {
             return;
         }
@@ -55,6 +102,9 @@ public final class HudSpaces {
         WLRenderSystem.beginHud();
         try {
             for (final HudSpace space : this.spaces.values()) {
+                if (!inLayer(space, layer)) {
+                    continue;
+                }
                 if (space.element().visible() && !WalksyLib.getInstance().getServerOptOuts().isModDisabled(ownerOf(space.id()))) {
                     space.render(graphics, false);
                 }
@@ -63,6 +113,14 @@ public final class HudSpaces {
             WLRenderSystem.endHud();
             graphics.context().flushHud();
         }
+    }
+
+    private static boolean inLayer(final HudSpace space, final Layer layer) {
+        return switch (layer) {
+            case ALL -> true;
+            case HUD -> !space.element().drawsWithCrosshair();
+            case CROSSHAIR -> space.element().drawsWithCrosshair();
+        };
     }
 
     private static String ownerOf(final String id) {

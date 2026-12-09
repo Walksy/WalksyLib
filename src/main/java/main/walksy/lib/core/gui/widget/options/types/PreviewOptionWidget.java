@@ -14,11 +14,11 @@ import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.api.render.PreviewCanvas;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.Mth;
 
 public class PreviewOptionWidget extends OptionRowWidget<Preview> implements ScrollPanel.ExtendedPaint {
     private static final float CANVAS_HEIGHT = 150f;
@@ -74,7 +74,7 @@ public class PreviewOptionWidget extends OptionRowWidget<Preview> implements Scr
 
     @Override
     public void setHeaderAlpha(final float alpha) {
-        this.headerAlpha = Mth.clamp(alpha, 0f, 1f);
+        this.headerAlpha = MathUtils.clamp(alpha, 0f, 1f);
     }
 
     @Override
@@ -164,7 +164,7 @@ public class PreviewOptionWidget extends OptionRowWidget<Preview> implements Scr
             return false;
         }
         this.yaw += (float) dragX * DRAG_SENSITIVITY;
-        this.pitch = Mth.clamp(this.pitch + (float) dragY * DRAG_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+        this.pitch = MathUtils.clamp(this.pitch + (float) dragY * DRAG_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
         return true;
     }
 

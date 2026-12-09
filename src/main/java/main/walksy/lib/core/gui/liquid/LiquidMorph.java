@@ -7,6 +7,7 @@ import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
@@ -341,7 +342,7 @@ public final class LiquidMorph {
             this.radius.snap();
             return;
         }
-        final float frame = Mth.clamp(delta, 0f, MAX_FRAME_TICKS);
+        final float frame = MathUtils.clamp(delta, 0f, MAX_FRAME_TICKS);
         if (this.swelling && !this.closing) {
             this.swellClock += frame;
             if (this.swellClock >= this.profile.swellTicks) {
@@ -397,13 +398,13 @@ public final class LiquidMorph {
             return this.closing ? 0f : 1f;
         }
         final float remaining = Math.abs(this.panel.x() - this.x0.shown()) + Math.abs(this.panel.y() - this.y0.shown()) + Math.abs(this.panel.x() + this.panel.w() - this.x1.shown()) + Math.abs(this.panel.y() + this.panel.h() - this.y1.shown());
-        return Mth.clamp(1f - remaining / total, 0f, 1f);
+        return MathUtils.clamp(1f - remaining / total, 0f, 1f);
     }
 
     private float anchorSeparation() {
         final float gap = Math.abs(this.x0.shown() - this.anchor.x()) + Math.abs(this.y0.shown() - this.anchor.y()) + Math.abs(this.x1.shown() - (this.anchor.x() + this.anchor.w())) + Math.abs(this.y1.shown() - (this.anchor.y() + this.anchor.h()));
         final float span = Math.max(1f, 0.5f * (this.anchor.w() + this.anchor.h()));
-        final float t = Mth.clamp(gap / span, 0f, 1f);
+        final float t = MathUtils.clamp(gap / span, 0f, 1f);
         return t * t * (3f - 2f * t);
     }
 
@@ -451,7 +452,7 @@ public final class LiquidMorph {
         if (!this.closing) {
             return 1f;
         }
-        final float t = Mth.clamp(this.value() / ROUND_LAND_SPAN, 0f, 1f);
+        final float t = MathUtils.clamp(this.value() / ROUND_LAND_SPAN, 0f, 1f);
         return t * t * (3f - 2f * t);
     }
 
@@ -484,8 +485,8 @@ public final class LiquidMorph {
             if (rw > 1.5f && rh > 1.5f) {
                 final float acx = this.anchor.centerX();
                 final float acy = this.anchor.centerY();
-                final float tx = Mth.clamp(acx, body.x(), body.x() + body.w()) - acx;
-                final float ty = Mth.clamp(acy, body.y(), body.y() + body.h()) - acy;
+                final float tx = MathUtils.clamp(acx, body.x(), body.x() + body.w()) - acx;
+                final float ty = MathUtils.clamp(acy, body.y(), body.y() + body.h()) - acy;
                 final float len = (float) Math.hypot(tx, ty);
                 float cx = acx;
                 float cy = acy;
@@ -547,13 +548,13 @@ public final class LiquidMorph {
             return 0f;
         }
         final float span = this.closing ? Math.min(CLOSE_FILL_SPAN, this.profile.anchorResidue) : this.profile.anchorResidue;
-        float s = 1f - Mth.clamp(this.value() / span, 0f, 1f);
+        float s = 1f - MathUtils.clamp(this.value() / span, 0f, 1f);
         s = s * s * (3f - 2f * s);
         return s * this.anchorSeparation() * merged(gap(body, this.anchorRect()), mergePx);
     }
 
     private static float merged(final float gap, final float mergePx) {
-        final float t = Mth.clamp((gap - MERGE_FULL * mergePx) / Math.max(1e-3f, (MERGE_GONE - MERGE_FULL) * mergePx), 0f, 1f);
+        final float t = MathUtils.clamp((gap - MERGE_FULL * mergePx) / Math.max(1e-3f, (MERGE_GONE - MERGE_FULL) * mergePx), 0f, 1f);
         return 1f - t * t * (3f - 2f * t);
     }
 

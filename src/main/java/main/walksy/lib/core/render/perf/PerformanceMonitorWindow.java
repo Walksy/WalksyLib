@@ -9,9 +9,9 @@ import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.render.Cursors;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.msdf.MsdfFont;
-import net.minecraft.util.Mth;
 
 import java.util.Arrays;
+import main.walksy.lib.core.utils.MathUtils;
 
 public final class PerformanceMonitorWindow {
     private static final float WIDTH = 260f;
@@ -130,8 +130,8 @@ public final class PerformanceMonitorWindow {
             this.height = this.layout(null, 0, 0);
         }
         this.place(screenW, screenH);
-        this.x = Mth.clamp(this.x, 0f, Math.max(0f, screenW - this.width));
-        this.y = Mth.clamp(this.y, 0f, Math.max(0f, screenH - this.height));
+        this.x = MathUtils.clamp(this.x, 0f, Math.max(0f, screenW - this.width));
+        this.y = MathUtils.clamp(this.y, 0f, Math.max(0f, screenH - this.height));
         this.rowLeft = this.x + PAD * this.scale;
         final TextQueueMark textMark = WLRenderSystem.textMark();
         UiProfiler.begin(UiProfiler.Section.MONITOR);
@@ -353,7 +353,7 @@ public final class PerformanceMonitorWindow {
     private float costRow(final WLGraphics2D graphics, final float left, final float right, final float top, final String label, final double ms, final double basis, final int barColor, final Theme theme) {
         final float s = this.scale;
         if (graphics != null) {
-            final float share = (float) Mth.clamp(ms / basis, 0.0, 1.0);
+            final float share = (float) MathUtils.clamp(ms / basis, 0.0, 1.0);
             if (share > 0.002f) {
                 final int fill = argb(barColor & 0xFFFFFF, 0.22f);
                 graphics.fillRoundedGradient(left - 3f * s, top - 1f * s, left - 3f * s + (this.rowWidth + 6f * s) * share, top + ROW_HEIGHT * s - 2f * s, fill, fill, fill, fill, 2.5f * s);
@@ -503,7 +503,7 @@ public final class PerformanceMonitorWindow {
     }
 
     private static int argb(final int rgb, final float alpha) {
-        return (Math.round(Mth.clamp(alpha, 0f, 1f) * 255f) << 24) | (rgb & 0xFFFFFF);
+        return (Math.round(MathUtils.clamp(alpha, 0f, 1f) * 255f) << 24) | (rgb & 0xFFFFFF);
     }
 
     private static String whole(final UiProfiler.Counter counter) {

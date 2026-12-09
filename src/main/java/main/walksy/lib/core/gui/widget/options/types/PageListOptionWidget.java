@@ -17,6 +17,7 @@ import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -29,7 +30,6 @@ import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.OptionWidgetFactory;
 import main.walksy.lib.core.gui.widget.options.RowContext;
-import net.minecraft.util.Mth;
 
 public class PageListOptionWidget extends OptionRowWidget<List<String>> {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x9A6E51L);
@@ -300,7 +300,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
         final float size = this.entryHeight();
         final float addY = this.getY() + (this.headerHeight() - size) / 2f;
         if (this.readOnly) {
-            final float labelSize = Mth.clamp(size * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
+            final float labelSize = MathUtils.clamp(size * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
             final float buttonW = Fonts.SFPRO_DISPLAY.width(EDIT_GLOBAL_LABEL, labelSize) + size;
             this.layoutTextButton(graphics, this.editGlobalButton, this.contentRight() - buttonW, addY, buttonW, size, mouseX, mouseY, dt, alpha, available, hoverEnabled);
         } else if (!this.pickerActive) {
@@ -322,7 +322,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
         final float iconSize = this.addButton.getWidth() * ICON_RATIO;
         final float ix = this.addButton.getX() + (this.addButton.getWidth() - iconSize) / 2f;
         final float iy = this.addButton.getY() + (this.addButton.getHeight() - iconSize) / 2f;
-        Icons.PLUS.extract(graphics, ix, iy, iconSize, ColorUtils.withAlpha(Theme.get().label(), alpha * Mth.clamp(this.getAlpha(), 0f, 1f)));
+        Icons.PLUS.extract(graphics, ix, iy, iconSize, ColorUtils.withAlpha(Theme.get().label(), alpha * MathUtils.clamp(this.getAlpha(), 0f, 1f)));
     }
 
     private void extractIconButton(final WLGraphics2D graphics, final WLButton button, final Icons.Icon icon, final float rotationDegrees, final float x, final float y, final float size, final int mouseX, final int mouseY, final float delta, final float alpha, final boolean available, final boolean hoverEnabled, final int iconColor) {

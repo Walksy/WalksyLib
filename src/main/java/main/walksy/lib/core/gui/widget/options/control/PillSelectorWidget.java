@@ -29,7 +29,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.RowContext;
-import net.minecraft.util.Mth;
 
 public final class PillSelectorWidget<T> {
     private final PressFeel feel = new PressFeel();
@@ -248,7 +247,7 @@ public final class PillSelectorWidget<T> {
 
         @Override
         public GlassStyle originStyle() {
-            final float lin = Mth.clamp(this.materialize, 0f, 1f);
+            final float lin = MathUtils.clamp(this.materialize, 0f, 1f);
             final float m = lin * lin * (3f - 2f * lin);
             return GlassStyle.lerp(this.flatBase, this.glassBase, m).scaled(PillSelectorWidget.this.uiScale);
         }
@@ -338,8 +337,8 @@ public final class PillSelectorWidget<T> {
                 this.extractRows(graphics, panelX, panelY, panelW, panelH, mouseX, mouseY, dtSeconds, reveal, 0f);
                 return;
             }
-            this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, max);
-            this.scrollY = Mth.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, max);
+            this.scrollY = MathUtils.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
             graphics.enableScissor(panelX, panelY, panelX + panelW, panelY + panelH);
             try {
                 this.extractRows(graphics, panelX, panelY, panelW, panelH, mouseX, mouseY, dtSeconds, reveal, ScrollGlide.shown(this.scrollY));
@@ -357,7 +356,7 @@ public final class PillSelectorWidget<T> {
                 return;
             }
             final float thumbH = Math.max(this.rowHeight * 0.5f, trackH * (trackH / (trackH + max)));
-            final float thumbY = trackTop + (trackH - thumbH) * Mth.clamp(this.scrollY / max, 0f, 1f);
+            final float thumbY = trackTop + (trackH - thumbH) * MathUtils.clamp(this.scrollY / max, 0f, 1f);
             final float barW = SCROLL_BAR_W * uiScale;
             final float x0 = x + w - SCROLL_BAR_INSET * uiScale - barW;
             final int color = ColorUtils.withAlpha(Theme.get().label(), 0.28f * alpha);
@@ -366,7 +365,7 @@ public final class PillSelectorWidget<T> {
 
         private void extractRows(final WLGraphics2D graphics, final int panelX, final int panelY, final int panelW, final int panelH, final int mouseX, final int mouseY, final float dtSeconds, final float reveal, final float scroll) {
             final float uiScale = PillSelectorWidget.this.uiScale;
-            this.materialize = UiStyle.minecraft() ? (this.closing ? 0f : 1f) : Mth.clamp(this.materialize + (this.closing ? -dtSeconds / MATERIALIZE_OUT_SECONDS : dtSeconds / MATERIALIZE_IN_SECONDS), 0f, 1f);
+            this.materialize = UiStyle.minecraft() ? (this.closing ? 0f : 1f) : MathUtils.clamp(this.materialize + (this.closing ? -dtSeconds / MATERIALIZE_OUT_SECONDS : dtSeconds / MATERIALIZE_IN_SECONDS), 0f, 1f);
             final float capHeight = this.textSize * 0.59043f;
             final float rowInsetX = ROW_INSET_X * uiScale;
             final float rowInsetY = ROW_INSET_Y * uiScale;
@@ -410,7 +409,7 @@ public final class PillSelectorWidget<T> {
             if (this.closing || max <= 0f) {
                 return false;
             }
-            this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * this.rowHeight, 0f, max);
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * this.rowHeight, 0f, max);
             return true;
         }
 

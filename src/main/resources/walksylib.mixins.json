@@ -19,6 +19,7 @@
 		"core.render.perf.LoadingOverlayWarmupMixin",
 		"core.render.liquidglass.logical.LiquidGlassGameRendererMixin",
 		"core.render.item.GuiItemAtlasMixin",
+		"core.render.msdf.GameRendererAccessor",
 		"core.render.msdf.MsdfGuiRendererMixin",
 		"core.render.preview.PictureInPictureCaptureMixin",
 		"core.render.toast.ToastManagerMixin",

@@ -23,7 +23,6 @@ import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -258,7 +257,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
     }
 
     private float dissolve(final float leaving, final float fadeBand) {
-        final float linear = fadeBand <= 0f ? 1f : Mth.clamp(leaving / fadeBand, 0f, 1f);
+        final float linear = fadeBand <= 0f ? 1f : MathUtils.clamp(leaving / fadeBand, 0f, 1f);
         return linear >= 1f ? 1f : (float) Math.pow(linear, TOP_FADE_CURVE);
     }
 
@@ -293,7 +292,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
         this.search.setWidth(Math.max(1, Math.round(w)));
         this.search.setHeight(Math.max(1, Math.round(h)));
         this.search.setCornerRadius(0.5f * Math.min(w, h));
-        this.search.setTextSize(Mth.clamp(h * 0.50f, Type.CAPTION1.size() * this.s(), Type.TITLE3.size() * this.s()));
+        this.search.setTextSize(MathUtils.clamp(h * 0.50f, Type.CAPTION1.size() * this.s(), Type.TITLE3.size() * this.s()));
         this.search.active = true;
         this.search.setAlpha(alpha);
         graphics.widget(this.search, mouseX, mouseY, delta);
@@ -308,8 +307,8 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
             return;
         }
         final float max = this.maxScroll(panelY, panelH);
-        this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, max);
-        this.scrollY = this.draggingThumb ? this.scrollTarget : Mth.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
+        this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, max);
+        this.scrollY = this.draggingThumb ? this.scrollTarget : MathUtils.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
         this.lastListTop = restY;
         this.lastListHeight = bottom - restY;
         this.lastThumbX = panelX + panelW - PAD * s + SCROLLBAR_GAP * s;
@@ -428,7 +427,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
 
     private float thumbY() {
         final float max = this.lastMaxScroll();
-        final float t = max <= 0f ? 0f : Mth.clamp(this.scrollY / max, 0f, 1f);
+        final float t = max <= 0f ? 0f : MathUtils.clamp(this.scrollY / max, 0f, 1f);
         return this.lastListTop + this.thumbTravel(this.lastListHeight) * t;
     }
 
@@ -496,7 +495,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
             final float travel = this.thumbTravel(this.lastListHeight);
             final float max = this.lastMaxScroll();
             final float t = travel <= 0f ? 0f : ((float) event.y() - this.thumbGrabOffset - this.lastListTop) / travel;
-            this.scrollTarget = Mth.clamp(t * max, 0f, max);
+            this.scrollTarget = MathUtils.clamp(t * max, 0f, max);
             this.scrollY = this.scrollTarget;
             return true;
         }
@@ -512,7 +511,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
 
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY, final int panelX, final int panelY, final int panelW, final int panelH) {
-        this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * SCROLL_STEP * this.s(), 0f, this.maxScroll(panelY, panelH));
+        this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * SCROLL_STEP * this.s(), 0f, this.maxScroll(panelY, panelH));
         return true;
     }
 

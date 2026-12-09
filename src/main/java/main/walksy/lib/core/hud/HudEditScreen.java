@@ -18,6 +18,7 @@ import main.walksy.lib.core.render.Cursors;
 import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.gui.widget.ScrollPanel;
 import main.walksy.lib.core.gui.widget.options.EmptyStateWidget;
+import main.walksy.lib.core.gui.widget.options.OptionGroupHeaderWidget;
 import main.walksy.lib.core.gui.widget.options.OptionWidgetFactory;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
@@ -31,13 +32,18 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import main.walksy.lib.core.platform.WLClient;
+import main.walksy.lib.core.platform.WLInput;
+import main.walksy.lib.core.render.texture.Icons;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class HudEditScreen extends WLScreen {
     private static final float HINT_SIZE = 11f;
@@ -79,8 +85,25 @@ public final class HudEditScreen extends WLScreen {
     private static final String RESET_LABEL = "Reset Position";
     private static final String EMPTY_TITLE = "No settings";
     private static final String EMPTY_DETAIL = "Drag it to move it, or drag its corner to resize it";
+    private static final float LIST_WIDTH = 196f;
+    private static final float LIST_ROW_HEIGHT = 22f;
+    private static final float LIST_MAX_HEIGHT_RATIO = 0.45f;
+    private static final String LIST_TITLE = "HUD Elements";
+    private static final String LIST_SUBTITLE = "Hide entries on this screen to click ones under them";
+    private static final String SHOW_ALL_LABEL = "Show All";
+    private static final float SUBTITLE_GAP = 6f;
+    private static final float GRABBER_WIDTH = 30f;
+    private static final float GRABBER_HEIGHT = 4f;
+    private static final float GRABBER_TOP = 6f;
+    private static final float GRABBER_SPACE = 8f;
+    private static final float WINDOW_GAP = 6f;
+    private static final float CARD_EDGE_ROOM = 3f;
+    private static final Set<String> HIDDEN = new HashSet<>();
     private static float panelPosX = Float.NaN;
     private static float panelPosY = Float.NaN;
+    private static float listPosX = Float.NaN;
+    private static float listPosY = Float.NaN;
+    private static boolean listMinimized;
     private final float uiScale = WLScreen.uiScaleFactor();
     private final GlassStyle chipStyle = LiquidKnob.bevelKnobStyle(LiquidKnob.knobLayer())
         .blurRadius(CHIP_BLUR)
@@ -109,6 +132,18 @@ public final class HudEditScreen extends WLScreen {
     private boolean draggingPanel;
     private float panelGrabX;
     private float panelGrabY;
+    private @Nullable ScrollPanel list;
+    private @Nullable ResetButton showAllButton;
+    private @Nullable HudIconButton minimizeButton;
+    private List<String> listSubtitle = List.of();
+    private int listFullW;
+    private int listX;
+    private int listY;
+    private int listW;
+    private int listH;
+    private boolean draggingList;
+    private float listGrabX;
+    private float listGrabY;
     private PressTarget pressTarget = PressTarget.NONE;
     private final Deque<Change> undoStack = new ArrayDeque<>();
     private final Deque<Change> redoStack = new ArrayDeque<>();
@@ -130,6 +165,10 @@ public final class HudEditScreen extends WLScreen {
         super.init();
         this.content = null;
         this.resetButton = null;
+        this.list = null;
+        this.showAllButton = null;
+        this.minimizeButton = null;
+        this.buildList();
         if (this.selected != null) {
             this.buildPanel(this.selected);
         }
@@ -156,7 +195,152 @@ public final class HudEditScreen extends WLScreen {
         super.removed();
     }
 
+    private static boolean hidden(final HudSpace space) {
+        return HIDDEN.contains(space.id());
+    }
+
+    private void setShown(final HudSpace space, final boolean shown) {
+        if (shown) {
+            HIDDEN.remove(space.id());
+            return;
+        }
+        HIDDEN.add(space.id());
+        if (this.selected == space) {
+            this.select(null);
+        }
+    }
+
+    private void showAll() {
+        HIDDEN.clear();
+    }
+
+    private boolean anyHidden() {
+        for (final HudSpace space : WalksyLib.getInstance().getHudSpaces().all()) {
+            if (hidden(space)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void buildList() {
+        final List<HudSpace> spaces = WalksyLib.getInstance().getHudSpaces().all();
+        if (spaces.isEmpty()) {
+            return;
+        }
+        this.listFullW = Math.round(LIST_WIDTH * this.uiScale);
+        this.listW = this.listFullW;
+        final int pad = Math.round(PANEL_PADDING * this.uiScale);
+        this.listSubtitle = Fonts.SFPRO_DISPLAY.wrap(LIST_SUBTITLE, Type.FOOTNOTE.size() * this.uiScale, this.listFullW - pad * 2f);
+        final int rowH = Math.round(LIST_ROW_HEIGHT * this.uiScale);
+        final ScrollPanel scroll = new ScrollPanel(0, 0, this.listFullW - pad * 2, 1);
+        final int edge = this.cardEdgeRoom();
+        scroll.setContentInsetTop(edge);
+        scroll.setContentInsetBottom(edge);
+        scroll.setScrollbarInsets(PANEL_PADDING / 2f, 0f);
+        final OptionGroupHeaderWidget card = scroll.addChild(0, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, CARD_LAYER));
+        for (final HudSpace space : spaces) {
+            card.addRow(scroll.addChild(0, space, (x, y, w) -> new HudEntryRow(x, y, w, rowH, space, () -> !hidden(space), shown -> this.setShown(space, shown), () -> this.selected == space, () -> this.select(space))));
+        }
+        this.list = scroll;
+        this.addRenderableWidget(scroll);
+        final int buttonH = Math.round(RESET_HEIGHT * this.uiScale);
+        final ResetButton showAll = new ResetButton(0, 0, ResetButton.preferredWidth(SHOW_ALL_LABEL, buttonH), buttonH, SHOW_ALL_LABEL, this::showAll);
+        this.showAllButton = showAll;
+        this.addRenderableWidget(showAll);
+        final HudIconButton minimize = new HudIconButton(0, 0, buttonH, () -> listMinimized ? Icons.PLUS : Icons.MINUS, this::toggleListMinimized);
+        this.minimizeButton = minimize;
+        this.addRenderableWidget(minimize);
+        this.layoutList();
+    }
+
+    private void toggleListMinimized() {
+        listMinimized = !listMinimized;
+        this.layoutList();
+    }
+
+    private int cardEdgeRoom() {
+        return Math.round(CARD_EDGE_ROOM * this.uiScale);
+    }
+
+    private float headerTop() {
+        return (PANEL_PADDING + GRABBER_SPACE) * this.uiScale;
+    }
+
+    private float listTitleRow() {
+        return Math.max(Type.HEADLINE.size() * this.uiScale, Math.round(RESET_HEIGHT * this.uiScale));
+    }
+
+    private float listSubtitleTop() {
+        return this.headerTop() + this.listTitleRow() + SUBTITLE_GAP * this.uiScale;
+    }
+
+    private int listHeaderHeight() {
+        if (listMinimized) {
+            return Math.round(this.headerTop() + this.listTitleRow() + PANEL_PADDING * this.uiScale);
+        }
+        return Math.round(this.listSubtitleTop() + this.listSubtitle.size() * Type.FOOTNOTE.lineHeight() * this.uiScale + HEADER_GAP * this.uiScale);
+    }
+
+    private void layoutList() {
+        final ScrollPanel scroll = this.list;
+        final ResetButton showAll = this.showAllButton;
+        final HudIconButton minimize = this.minimizeButton;
+        if (scroll == null || showAll == null || minimize == null) {
+            return;
+        }
+        final float s = this.uiScale;
+        final int pad = Math.round(PANEL_PADDING * s);
+        final int gap = Math.round(RESET_GAP * s);
+        final int header = this.listHeaderHeight();
+        WLInput.setVisible(scroll, !listMinimized);
+        WLInput.setVisible(showAll, !listMinimized);
+        if (listMinimized) {
+            this.listW = Math.min(this.listFullW, Math.round(pad * 2 + Fonts.SFPRO_DISPLAY_BOLD.width(LIST_TITLE, Type.HEADLINE.size() * s) + gap + minimize.getWidth()));
+            this.listH = header;
+        } else {
+            final int edge = this.cardEdgeRoom();
+            final int maxContent = Math.max(1, Math.round(this.height * LIST_MAX_HEIGHT_RATIO) - header - pad + edge);
+            final int contentHeight = Math.max(1, Math.min(scroll.contentHeight() + edge, maxContent));
+            if (scroll.getHeight() != contentHeight) {
+                scroll.setHeight(contentHeight);
+            }
+            this.listW = this.listFullW;
+            this.listH = header + contentHeight + pad - edge;
+        }
+        final int margin = Math.round(PANEL_MARGIN * this.uiScale);
+        final float wantedX = Float.isNaN(listPosX) ? margin : listPosX;
+        final float wantedY = Float.isNaN(listPosY) ? margin : listPosY;
+        final int[] placed = this.place(wantedX, wantedY, this.listW, this.listH, this.draggingList ? this.panelRect() : null, this.listX, this.listY);
+        this.listX = placed[0];
+        this.listY = placed[1];
+        if (scroll.getX() != this.listX + pad || scroll.getY() != this.listY + header) {
+            scroll.moveTo(this.listX + pad, this.listY + header);
+        }
+        final int buttonY = Math.round(this.listY + this.headerTop() + (this.listTitleRow() - minimize.getHeight()) / 2f);
+        minimize.setX(this.listX + this.listW - pad - minimize.getWidth());
+        minimize.setY(buttonY);
+        showAll.setX(minimize.getX() - gap - showAll.getWidth());
+        showAll.setY(Math.round(this.listY + this.headerTop()));
+        showAll.active = this.anyHidden();
+    }
+
+    private boolean inList(final double x, final double y) {
+        return this.list != null && x >= this.listX && x < this.listX + this.listW && y >= this.listY && y < this.listY + this.listH;
+    }
+
+    private boolean inListHeader(final double x, final double y) {
+        return this.inList(x, y) && y < this.listY + this.listHeaderHeight() && (this.showAllButton == null || !this.showAllButton.isMouseOver(x, y)) && (this.minimizeButton == null || !this.minimizeButton.isMouseOver(x, y));
+    }
+
+    private boolean inWindow(final double x, final double y) {
+        return this.inPanel(x, y) || this.inList(x, y);
+    }
+
     private void select(final @Nullable HudSpace space) {
+        if (space != null) {
+            HIDDEN.remove(space.id());
+        }
         if (space == this.selected) {
             return;
         }
@@ -182,7 +366,7 @@ public final class HudEditScreen extends WLScreen {
         this.panelW = Math.round(PANEL_WIDTH * this.uiScale);
         final int pad = Math.round(PANEL_PADDING * this.uiScale);
         final ScrollPanel scroll = new ScrollPanel(0, 0, this.panelW - pad * 2, 1);
-        scroll.setContentInsetBottom(pad);
+        scroll.setContentInsetBottom(this.cardEdgeRoom());
         scroll.setScrollbarInsets(PANEL_PADDING / 2f, 0f);
         OptionWidgetFactory.populateGroups(scroll, options.groups(), this.rowContext(), (x, y, w) -> new EmptyStateWidget(EMPTY_TITLE, EMPTY_DETAIL, x, y, w, EmptyStateWidget.preferredHeight()));
         this.content = scroll;
@@ -204,7 +388,7 @@ public final class HudEditScreen extends WLScreen {
 
     private int headerHeight() {
         final float s = this.uiScale;
-        return Math.round((PANEL_PADDING + TITLE_GAP + HEADER_GAP) * s + Type.TITLE3.size() * s + Type.SUBHEADLINE.size() * s);
+        return Math.round(this.headerTop() + (TITLE_GAP + HEADER_GAP) * s + Type.TITLE3.size() * s + Type.SUBHEADLINE.size() * s);
     }
 
     private void layoutPanel() {
@@ -215,23 +399,75 @@ public final class HudEditScreen extends WLScreen {
         }
         final int pad = Math.round(PANEL_PADDING * this.uiScale);
         final int header = this.headerHeight();
-        final int maxContent = Math.max(1, Math.round(this.height * PANEL_MAX_HEIGHT_RATIO) - header);
-        final int contentHeight = Math.max(1, Math.min(scroll.contentHeight() + pad, maxContent));
+        final int edge = this.cardEdgeRoom();
+        final int maxContent = Math.max(1, Math.round(this.height * PANEL_MAX_HEIGHT_RATIO) - header - pad + edge);
+        final int contentHeight = Math.max(1, Math.min(scroll.contentHeight() + edge, maxContent));
         if (scroll.getHeight() != contentHeight) {
             scroll.setHeight(contentHeight);
         }
-        this.panelH = header + contentHeight;
+        this.panelH = header + contentHeight + pad - edge;
         final int margin = Math.round(PANEL_MARGIN * this.uiScale);
         final float wantedX = Float.isNaN(panelPosX) ? (this.panelOnRight ? this.width - margin - this.panelW : margin) : panelPosX;
         final float wantedY = Float.isNaN(panelPosY) ? margin : panelPosY;
-        this.panelX = Math.round(Math.max(margin, Math.min(Math.max(margin, this.width - margin - this.panelW), wantedX)));
-        this.panelY = Math.round(Math.max(margin, Math.min(Math.max(margin, this.height - margin - this.panelH), wantedY)));
+        final int[] placed = this.place(wantedX, wantedY, this.panelW, this.panelH, this.listRect(), this.draggingPanel ? this.panelX : wantedX, this.draggingPanel ? this.panelY : wantedY);
+        this.panelX = placed[0];
+        this.panelY = placed[1];
+        if (!this.draggingPanel && (placed[0] != this.clampWindow(wantedX, this.panelW, this.width, margin) || placed[1] != this.clampWindow(wantedY, this.panelH, this.height, margin))) {
+            panelPosX = placed[0];
+            panelPosY = placed[1];
+        }
         if (scroll.getX() != this.panelX + pad || scroll.getY() != this.panelY + header) {
             scroll.moveTo(this.panelX + pad, this.panelY + header);
         }
         reset.setX(this.panelX + this.panelW - pad - reset.getWidth());
-        reset.setY(this.panelY + pad);
+        reset.setY(Math.round(this.panelY + this.headerTop()));
         reset.active = !this.selected.isDefault();
+    }
+
+    private int[] place(final float wantedX, final float wantedY, final int w, final int h, final @Nullable int[] other, final float fromX, final float fromY) {
+        final int margin = Math.round(PANEL_MARGIN * this.uiScale);
+        final int x = this.clampWindow(wantedX, w, this.width, margin);
+        final int y = this.clampWindow(wantedY, h, this.height, margin);
+        if (other == null || !this.windowsOverlap(x, y, w, h, other)) {
+            return new int[] {x, y};
+        }
+        final int gap = Math.round(WINDOW_GAP * this.uiScale);
+        final int[][] candidates = {
+            {this.clampWindow(other[0] - gap - w, w, this.width, margin), y},
+            {this.clampWindow(other[0] + other[2] + gap, w, this.width, margin), y},
+            {x, this.clampWindow(other[1] - gap - h, h, this.height, margin)},
+            {x, this.clampWindow(other[1] + other[3] + gap, h, this.height, margin)}
+        };
+        int[] best = null;
+        float bestDistance = Float.MAX_VALUE;
+        for (final int[] candidate : candidates) {
+            if (this.windowsOverlap(candidate[0], candidate[1], w, h, other)) {
+                continue;
+            }
+            final float distance = Math.abs(candidate[0] - fromX) + Math.abs(candidate[1] - fromY);
+            if (distance < bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+        return best != null ? best : new int[] {x, y};
+    }
+
+    private int clampWindow(final float wanted, final int size, final int screen, final int margin) {
+        return Math.round(Math.max(margin, Math.min(Math.max(margin, screen - margin - size), wanted)));
+    }
+
+    private boolean windowsOverlap(final int x, final int y, final int w, final int h, final int[] other) {
+        final int gap = Math.round(WINDOW_GAP * this.uiScale);
+        return x < other[0] + other[2] + gap && other[0] < x + w + gap && y < other[1] + other[3] + gap && other[1] < y + h + gap;
+    }
+
+    private @Nullable int[] listRect() {
+        return this.list == null ? null : new int[] {this.listX, this.listY, this.listW, this.listH};
+    }
+
+    private @Nullable int[] panelRect() {
+        return this.panelShown() ? new int[] {this.panelX, this.panelY, this.panelW, this.panelH} : null;
     }
 
     private boolean panelShown() {
@@ -285,6 +521,7 @@ public final class HudEditScreen extends WLScreen {
         graphics.fill(0, 0, this.width, this.height, BACKDROP, null);
         this.extractGameHud(graphics);
         graphics.nextStratum();
+        this.layoutList();
         this.layoutPanel();
         final List<HudSpace> spaces = WalksyLib.getInstance().getHudSpaces().all();
         final LiquidGlassUniforms glass = WLRenderSystem.glassUniforms();
@@ -298,6 +535,7 @@ public final class HudEditScreen extends WLScreen {
         graphics.nextStratum();
         glass.requestGlassPass(graphics);
         graphics.fill(0, 0, 1, 1, BLUR_KEEPER, null);
+        this.extractList(graphics, mouseX, mouseY);
         if (this.panelShown()) {
             this.extractPanel(graphics, mouseX, mouseY);
         } else if (spaces.isEmpty()) {
@@ -307,17 +545,20 @@ public final class HudEditScreen extends WLScreen {
     }
 
     private void extractSpaces(final WLGraphics2D graphics, final List<HudSpace> spaces, final int mouseX, final int mouseY) {
-        final boolean idle = this.dragging == null && this.resizing == null && !this.draggingPanel && !this.inPanel(mouseX, mouseY) && !this.popover.isOpen();
+        final boolean idle = this.dragging == null && this.resizing == null && !this.draggingPanel && !this.draggingList && !this.inWindow(mouseX, mouseY) && !this.popover.isOpen();
         final HudSpace handle = idle ? this.handleAt(mouseX, mouseY) : this.resizing;
         final HudSpace pointed = idle ? (handle != null ? handle : this.at(mouseX, mouseY)) : (this.dragging != null ? this.dragging : this.resizing);
         for (final HudSpace space : spaces) {
             final float x = space.screenX();
             final float y = space.screenY();
+            if (hidden(space)) {
+                continue;
+            }
             final boolean hovered = pointed == space;
             if (hovered) {
                 WLRenderSystem.cursors().request(handle == space ? Cursors.Cursor.RESIZE_DIAGONAL : Cursors.Cursor.MOVE);
             }
-            this.extractBox(graphics, x, y, space.width(), space.height(), hovered, this.selected == space, space.element().visible());
+            this.extractBox(graphics, x, y, space.width(), space.height(), hovered || this.selected == space ? Theme.get().accent() : ColorUtils.withAlpha(0xFFFFFFFF, space.element().visible() ? 0.85f : 0.35f));
             this.extractElement(graphics, space);
             if (hovered || this.selected == space) {
                 this.extractHandle(graphics, space, handle == space);
@@ -354,10 +595,12 @@ public final class HudEditScreen extends WLScreen {
             .cornerRadius(PANEL_RADIUS * s)
             .style(WalksyLibPanelScreen.panelStyle().layer(PANEL_LAYER).scaled(s))
             .extract();
-        WLRenderSystem.cursors().requestIf(this.draggingPanel || (this.dragging == null && this.resizing == null && this.inPanelHeader(mouseX, mouseY)), Cursors.Cursor.MOVE);
+        final boolean grabbing = this.draggingPanel || (this.dragging == null && this.resizing == null && !this.draggingList && this.inPanelHeader(mouseX, mouseY));
+        WLRenderSystem.cursors().requestIf(grabbing, Cursors.Cursor.MOVE);
         final Theme theme = Theme.get();
         final float pad = PANEL_PADDING * s;
         final float left = this.panelX + pad;
+        final float top = this.panelY + this.headerTop();
         final float titleSize = Type.TITLE3.size() * s;
         final float subtitleSize = Type.SUBHEADLINE.size() * s;
         final float titleRoom = (this.resetButton == null ? this.panelX + this.panelW - pad : this.resetButton.getX() - RESET_GAP * s) - left;
@@ -365,12 +608,58 @@ public final class HudEditScreen extends WLScreen {
         final TextQueueMark textMark = WLRenderSystem.textMark();
         WLRenderSystem.contentStratum().begin();
         try {
-            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, Fonts.SFPRO_DISPLAY_BOLD.truncate(space.name(), titleSize, titleRoom), left, this.panelY + pad, titleSize, theme.label());
-            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(subtitle, subtitleSize, this.panelW - pad * 2f), left, this.panelY + pad + titleSize + TITLE_GAP * s, subtitleSize, theme.secondaryLabel());
+            this.extractGrabber(graphics, this.panelX, this.panelY, this.panelW, grabbing);
+            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, Fonts.SFPRO_DISPLAY_BOLD.truncate(space.name(), titleSize, titleRoom), left, top, titleSize, theme.label());
+            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(subtitle, subtitleSize, this.panelW - pad * 2f), left, top + titleSize + TITLE_GAP * s, subtitleSize, theme.secondaryLabel());
         } finally {
             WLRenderSystem.contentStratum().end();
             WLRenderSystem.markContentText(textMark);
         }
+    }
+
+    private void extractList(final WLGraphics2D graphics, final int mouseX, final int mouseY) {
+        if (this.list == null) {
+            return;
+        }
+        final float s = this.uiScale;
+        graphics.glass()
+            .dimensions(this.listX, this.listY, this.listW, this.listH)
+            .cornerRadius(PANEL_RADIUS * s)
+            .style(WalksyLibPanelScreen.panelStyle().layer(PANEL_LAYER).scaled(s))
+            .extract();
+        final boolean grabbing = this.draggingList || (this.dragging == null && this.resizing == null && !this.draggingPanel && !this.inPanel(mouseX, mouseY) && this.inListHeader(mouseX, mouseY));
+        WLRenderSystem.cursors().requestIf(grabbing, Cursors.Cursor.MOVE);
+        final Theme theme = Theme.get();
+        final float pad = PANEL_PADDING * s;
+        final float left = this.listX + pad;
+        final float titleSize = Type.HEADLINE.size() * s;
+        final float subtitleSize = Type.FOOTNOTE.size() * s;
+        final float lineHeight = Type.FOOTNOTE.lineHeight() * s;
+        final float titleTop = this.listY + this.headerTop() + (this.listTitleRow() - titleSize) / 2f;
+        final float subtitleTop = this.listY + this.listSubtitleTop();
+        final AbstractWidget rightmost = listMinimized ? this.minimizeButton : this.showAllButton;
+        final float titleRoom = (rightmost == null ? this.listX + this.listW - pad : rightmost.getX() - RESET_GAP * s) - left;
+        final TextQueueMark textMark = WLRenderSystem.textMark();
+        WLRenderSystem.contentStratum().begin();
+        try {
+            this.extractGrabber(graphics, this.listX, this.listY, this.listW, grabbing);
+            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, Fonts.SFPRO_DISPLAY_BOLD.truncate(LIST_TITLE, titleSize, titleRoom + 1f), left, titleTop, titleSize, theme.label());
+            for (int i = 0; !listMinimized && i < this.listSubtitle.size(); i++) {
+                Fonts.SFPRO_DISPLAY.extract(graphics, this.listSubtitle.get(i), left, subtitleTop + i * lineHeight, subtitleSize, theme.secondaryLabel());
+            }
+        } finally {
+            WLRenderSystem.contentStratum().end();
+            WLRenderSystem.markContentText(textMark);
+        }
+    }
+
+    private void extractGrabber(final WLGraphics2D graphics, final float x, final float y, final float w, final boolean active) {
+        final float width = GRABBER_WIDTH * this.uiScale;
+        final float height = DevicePixels.snapSizeY(GRABBER_HEIGHT * this.uiScale);
+        final float x0 = DevicePixels.snapX(x + (w - width) / 2f);
+        final float y0 = DevicePixels.snapY(y + GRABBER_TOP * this.uiScale);
+        final int color = active ? Theme.get().secondaryLabel() : Theme.get().tertiaryLabel();
+        graphics.fillRoundedGradient(x0, y0, x0 + width, y0 + height, color, color, color, color, height / 2f);
     }
 
     private void chipText(final WLGraphics2D graphics, final String text, final float cx, final float top, final float size) {
@@ -404,10 +693,9 @@ public final class HudEditScreen extends WLScreen {
         }
     }
 
-    private void extractBox(final WLGraphics2D graphics, final float x, final float y, final float w, final float h, final boolean hovered, final boolean selected, final boolean live) {
+    private void extractBox(final WLGraphics2D graphics, final float x, final float y, final float w, final float h, final int edge) {
         final float pad = OUTLINE_PAD * this.uiScale;
         final float line = DevicePixels.snapSizeY(WLScreen.hairlinePx());
-        final int edge = hovered || selected ? Theme.get().accent() : ColorUtils.withAlpha(0xFFFFFFFF, live ? 0.85f : 0.35f);
         final float x0 = DevicePixels.snapX(x - pad);
         final float y0 = DevicePixels.snapY(y - pad);
         final float x1 = DevicePixels.snapX(x + w + pad);
@@ -446,7 +734,7 @@ public final class HudEditScreen extends WLScreen {
         final float reach = HANDLE_GRAB * this.uiScale / 2f;
         for (int i = spaces.size() - 1; i >= 0; i--) {
             final HudSpace space = spaces.get(i);
-            if (Math.abs(x - this.handleX(space)) <= reach && Math.abs(y - this.handleY(space)) <= reach) {
+            if (!hidden(space) && Math.abs(x - this.handleX(space)) <= reach && Math.abs(y - this.handleY(space)) <= reach) {
                 return space;
             }
         }
@@ -595,6 +883,9 @@ public final class HudEditScreen extends WLScreen {
         final float minimum = MIN_GRAB * this.uiScale;
         for (int i = spaces.size() - 1; i >= 0; i--) {
             final HudSpace space = spaces.get(i);
+            if (hidden(space)) {
+                continue;
+            }
             final float w = Math.max(minimum, space.width());
             final float h = Math.max(minimum, space.height());
             final float left = space.screenX() - (w - space.width()) / 2f;
@@ -623,6 +914,17 @@ public final class HudEditScreen extends WLScreen {
                 this.draggingPanel = true;
                 this.panelGrabX = (float) event.x() - this.panelX;
                 this.panelGrabY = (float) event.y() - this.panelY;
+                return true;
+            }
+            this.pressTarget = PressTarget.WIDGETS;
+            super.mouseClicked(event, doubleClick);
+            return true;
+        }
+        if (this.inList(event.x(), event.y())) {
+            if (left && this.inListHeader(event.x(), event.y())) {
+                this.draggingList = true;
+                this.listGrabX = (float) event.x() - this.listX;
+                this.listGrabY = (float) event.y() - this.listY;
                 return true;
             }
             this.pressTarget = PressTarget.WIDGETS;
@@ -666,6 +968,12 @@ public final class HudEditScreen extends WLScreen {
             this.layoutPanel();
             return true;
         }
+        if (this.draggingList) {
+            listPosX = (float) event.x() - this.listGrabX;
+            listPosY = (float) event.y() - this.listGrabY;
+            this.layoutList();
+            return true;
+        }
         if (this.resizing != null) {
             final float reach = (float) (event.x() - this.resizeLeft + event.y() - this.resizeTop);
             final HudSpace space = this.resizing;
@@ -689,9 +997,18 @@ public final class HudEditScreen extends WLScreen {
         if (target == PressTarget.POPOVER) {
             return this.popover.mouseReleased(event);
         }
-        if (this.draggingPanel || this.dragging != null || this.resizing != null) {
+        if (this.draggingPanel || this.draggingList || this.dragging != null || this.resizing != null) {
+            if (this.draggingPanel) {
+                panelPosX = this.panelX;
+                panelPosY = this.panelY;
+            }
+            if (this.draggingList) {
+                listPosX = this.listX;
+                listPosY = this.listY;
+            }
             this.endGesture();
             this.draggingPanel = false;
+            this.draggingList = false;
             this.dragging = null;
             this.resizing = null;
             return true;
@@ -705,7 +1022,7 @@ public final class HudEditScreen extends WLScreen {
             this.popover.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             return true;
         }
-        if (this.inPanel(mouseX, mouseY)) {
+        if (this.inWindow(mouseX, mouseY)) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
         final HudSpace hit = this.at(mouseX, mouseY);

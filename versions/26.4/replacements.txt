@@ -1,0 +1,5 @@
+com\.mojang\.renderpearl\.api\.pipeline\.RenderPipeline\b => com.mojang.blaze3d.pipeline.RenderPipeline
+com\.mojang\.renderpearl\.api\.pipeline\.ShaderSource\b => com.mojang.blaze3d.pipeline.ShaderSource
+com\.mojang\.renderpearl\.api\.vertex\. => com.mojang.blaze3d.vertex.
+net\.minecraft\.client\.renderer\.RenderPipelines\b => net.minecraft.client.renderer.pipeline.RenderPipelines
+com\.mojang\.blaze3d\.systems\.ScissorState\b => com.mojang.renderpearl.util.ScissorState

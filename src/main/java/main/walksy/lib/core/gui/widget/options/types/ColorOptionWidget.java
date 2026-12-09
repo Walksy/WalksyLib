@@ -33,7 +33,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
-import net.minecraft.util.Mth;
 
 public class ColorOptionWidget extends OptionRowWidget<WLColor> {
     private final PressGate gate = new PressGate();
@@ -568,7 +567,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             final float travelMin = x0 + restH * SLIDER_KNOB_RATIO / 2f;
             final float travelMax = x1 - restH * SLIDER_KNOB_RATIO / 2f;
             knob.extract(graphics, dt, target01, dragging, dragging, travelMin, travelMax, sy0 + h / 2f, restH, SLIDER_KNOB_PRESS_H * this.s(), reveal);
-            final float fillW = travelMin + (travelMax - travelMin) * Mth.clamp(knob.position01(), 0f, 1f) - x0;
+            final float fillW = travelMin + (travelMax - travelMin) * MathUtils.clamp(knob.position01(), 0f, 1f) - x0;
             graphics.glass()
                 .dimensions(x0, sy0, fillW, h)
                 .cornerRadius(h / 2f)
@@ -598,14 +597,14 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         }
 
         private float alphaT(final double mouseX, final float x0, final float x1) {
-            return Mth.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f);
+            return MathUtils.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f);
         }
 
         private float sliderT(final double mouseX, final float x0, final float x1) {
             final float restH = SLIDER_KNOB_REST_H * this.s();
             final float travelMin = x0 + restH * SLIDER_KNOB_RATIO / 2f;
             final float travelMax = x1 - restH * SLIDER_KNOB_RATIO / 2f;
-            return Mth.clamp((float) ((mouseX - travelMin) / (travelMax - travelMin)), 0f, 1f);
+            return MathUtils.clamp((float) ((mouseX - travelMin) / (travelMax - travelMin)), 0f, 1f);
         }
 
         @Override
@@ -722,7 +721,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
                     if (this.chromaDragStarted) {
                         final float travelMin = this.chromaTravelMin(x1);
                         final float travelMax = this.chromaTravelMax(x1);
-                        this.dragT = Mth.clamp((float) ((mx - travelMin) / (travelMax - travelMin)), 0f, 1f);
+                        this.dragT = MathUtils.clamp((float) ((mx - travelMin) / (travelMax - travelMin)), 0f, 1f);
                     }
                 }
                 default -> {

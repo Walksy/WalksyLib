@@ -39,6 +39,7 @@ public final class WLGpu {
     private static final boolean VULKANMOD = FabricLoader.getInstance().isModLoaded("vulkanmod");
     private static final Map<String, WLPipeline> PIPELINES = new HashMap<>();
     private static final BlendFunction PREMULTIPLIED = new BlendFunction(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA);
+    private static final BlendFunction INVERT = new BlendFunction(SourceFactor.ONE_MINUS_DST_COLOR, DestFactor.ONE_MINUS_SRC_COLOR, SourceFactor.ONE, DestFactor.ZERO);
     private static final List<WLUniformBuffer> TRANSFORMS = new ArrayList<>();
     private static int transformCursor;
     private static WLUniformBuffer defaultProjection;
@@ -69,6 +70,7 @@ public final class WLGpu {
             case OPAQUE -> builder.withoutBlend();
             case TRANSLUCENT -> builder.withBlend(BlendFunction.TRANSLUCENT);
             case PREMULTIPLIED -> builder.withBlend(PREMULTIPLIED);
+            case INVERT -> builder.withBlend(INVERT);
         }
         final WLPipeline pipeline = new WLPipeline(builder.build(), spec);
         program(pipeline);

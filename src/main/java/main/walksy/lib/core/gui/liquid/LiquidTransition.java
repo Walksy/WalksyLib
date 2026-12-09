@@ -4,6 +4,7 @@ import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.gui.animation.ScreenAnimation;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
@@ -116,7 +117,7 @@ public final class LiquidTransition {
         if (this.reshaping) {
             return 1f;
         }
-        return ScreenAnimation.ease(this.profile.easing, Mth.clamp(this.progress, 0f, 1f));
+        return ScreenAnimation.ease(this.profile.easing, MathUtils.clamp(this.progress, 0f, 1f));
     }
 
     public void update(final float delta) {
@@ -134,7 +135,7 @@ public final class LiquidTransition {
     }
 
     public void setProgress(final float p) {
-        this.progress = Mth.clamp(p, 0f, 1f);
+        this.progress = MathUtils.clamp(p, 0f, 1f);
     }
 
     public LiquidRect currentPrimary() {
@@ -144,7 +145,7 @@ public final class LiquidTransition {
         if (this.from == null) {
             return this.to;
         }
-        final float t = ScreenAnimation.ease(this.profile.easing, Mth.clamp(this.progress, 0f, 1f));
+        final float t = ScreenAnimation.ease(this.profile.easing, MathUtils.clamp(this.progress, 0f, 1f));
         final LiquidRect r = LiquidRect.lerp(this.from, this.to, t);
         return new LiquidRect(r.x(), r.y(), r.w(), r.h(), r.clampedRadius());
     }
@@ -153,7 +154,7 @@ public final class LiquidTransition {
         if (this.to == null || this.from == null) {
             return new LiquidShape(List.of(), this.profile.restSmoothing);
         }
-        final float raw = Mth.clamp(this.progress, 0f, 1f);
+        final float raw = MathUtils.clamp(this.progress, 0f, 1f);
         final float t = ScreenAnimation.ease(this.profile.easing, raw);
         final float melt = (float) Math.sin(raw * Math.PI);
         final LiquidRect base = LiquidRect.lerp(this.from, this.to, t);
@@ -177,7 +178,7 @@ public final class LiquidTransition {
             return new LiquidShape(blobs, 0f);
         }
         if (this.profile.anchorResidue > 0f) {
-            float s = 1f - Mth.clamp(raw / this.profile.anchorResidue, 0f, 1f);
+            float s = 1f - MathUtils.clamp(raw / this.profile.anchorResidue, 0f, 1f);
             s = s * s * (3f - 2f * s);
             final float rw = this.from.w() * s;
             final float rh = this.from.h() * s;

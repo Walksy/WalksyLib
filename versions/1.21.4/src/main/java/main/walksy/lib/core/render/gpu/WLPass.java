@@ -85,6 +85,10 @@ public final class WLPass implements AutoCloseable {
                 GlStateManager._enableBlend();
                 GlStateManager._blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
             }
+            case INVERT -> {
+                GlStateManager._enableBlend();
+                GlStateManager._blendFuncSeparate(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_COLOR, GL11.GL_ONE, GL11.GL_ZERO);
+            }
         }
         return this;
     }

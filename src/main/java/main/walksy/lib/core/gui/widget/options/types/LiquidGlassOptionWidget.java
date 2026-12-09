@@ -693,10 +693,10 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
             }
             final float dtSeconds = delta / 20f;
             final float coverTarget = this.colorPopover.isOpen() && this.pickerCovers ? 1f : 0f;
-            this.cover = Mth.clamp(this.cover + Math.signum(coverTarget - this.cover) * dtSeconds * COVER_FADE_SPEED, Math.min(this.cover, coverTarget), Math.max(this.cover, coverTarget));
+            this.cover = MathUtils.clamp(this.cover + Math.signum(coverTarget - this.cover) * dtSeconds * COVER_FADE_SPEED, Math.min(this.cover, coverTarget), Math.max(this.cover, coverTarget));
             this.tabAnim = MathUtils.approach(this.tabAnim, this.advanced ? 1f : 0f, TAB_SPEED, dtSeconds);
             this.switchFade = MathUtils.approach(this.switchFade, 1f, SWITCH_FADE_SPEED, dtSeconds);
-            this.scroll += (this.scrollTarget - this.scroll) * Mth.clamp(dtSeconds * SCROLL_EASE, 0f, 1f);
+            this.scroll += (this.scrollTarget - this.scroll) * MathUtils.clamp(dtSeconds * SCROLL_EASE, 0f, 1f);
             final float shown = 1f - this.cover;
             final Layout l = LiquidGlassOptionWidget.this.computeLayout(panelY);
             final float x0 = panelX + LiquidGlassOptionWidget.this.pad();
@@ -857,8 +857,8 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
 
         private void extractAdvanced(final WLGraphics2D graphics, final LiquidGlass glass, final float x0, final float x1, final float rowH, final float dtSeconds, final int mouseX, final int mouseY, final float delta, final float a) {
             final float s = this.s();
-            this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, this.maxScroll());
-            this.scroll = Mth.clamp(this.scroll, 0f, this.maxScroll());
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, this.maxScroll());
+            this.scroll = MathUtils.clamp(this.scroll, 0f, this.maxScroll());
             final float hair = WLScreen.hairlinePx();
             final float rowInset = ROW_INSET * s;
             final float rowLabelSize = Type.SUBHEADLINE.size() * s;
@@ -1191,7 +1191,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
             if (!this.advanced || !this.inView(mouseX, mouseY)) {
                 return false;
             }
-            this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * CARD_ROW_H * SCROLL_ROWS * this.s(), 0f, this.maxScroll());
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * CARD_ROW_H * SCROLL_ROWS * this.s(), 0f, this.maxScroll());
             return true;
         }
 

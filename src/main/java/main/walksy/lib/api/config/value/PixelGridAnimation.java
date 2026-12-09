@@ -1,8 +1,8 @@
 package main.walksy.lib.api.config.value;
 
 import main.walksy.lib.core.render.WLGraphics2D;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 
 import java.util.ArrayList;
@@ -89,7 +89,7 @@ public final class PixelGridAnimation implements Tickable, CopyableValue<PixelGr
     }
 
     public void setAnimationSpeed(final int speed) {
-        this.animationSpeed = Mth.clamp(speed, 1, 100);
+        this.animationSpeed = MathUtils.clamp(speed, 1, 100);
     }
 
     public int getAnimationSpeed() {
@@ -101,7 +101,7 @@ public final class PixelGridAnimation implements Tickable, CopyableValue<PixelGr
             return null;
         }
         if (this.currentFrame >= this.frames.size() || this.currentFrame < 0) {
-            this.currentFrame = Mth.clamp(this.currentFrame, 0, this.frames.size() - 1);
+            this.currentFrame = MathUtils.clamp(this.currentFrame, 0, this.frames.size() - 1);
         }
         return this.frames.get(this.currentFrame);
     }
@@ -140,11 +140,11 @@ public final class PixelGridAnimation implements Tickable, CopyableValue<PixelGr
         if (index <= this.currentFrame) {
             this.currentFrame--;
         }
-        this.currentFrame = Mth.clamp(this.currentFrame, 0, this.frames.size() - 1);
+        this.currentFrame = MathUtils.clamp(this.currentFrame, 0, this.frames.size() - 1);
     }
 
     public void setCurrentFrame(final int index) {
-        this.currentFrame = Mth.clamp(index, 0, this.frames.size() - 1);
+        this.currentFrame = MathUtils.clamp(index, 0, this.frames.size() - 1);
     }
 
     public Vec2 getAbsolutePosition() {
@@ -195,7 +195,7 @@ public final class PixelGridAnimation implements Tickable, CopyableValue<PixelGr
     }
 
     public void setSize(final float size) {
-        this.size = Mth.clamp(size, 0.1f, 10.0f);
+        this.size = MathUtils.clamp(size, 0.1f, 10.0f);
     }
 
     public float getSize() {

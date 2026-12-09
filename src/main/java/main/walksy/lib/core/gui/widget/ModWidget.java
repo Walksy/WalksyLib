@@ -22,7 +22,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import net.minecraft.util.Mth;
 
 public class ModWidget extends WLWidget {
     private final PressGate gate = new PressGate();
@@ -145,7 +144,7 @@ public class ModWidget extends WLWidget {
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
         final boolean selected = this.selectedModSupplier != null && this.selectedModSupplier.get() == this.mod;
         final float highlight = selected ? 1f : this.hoverAnim * HOVER_HIGHLIGHT;
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f);
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f);
         if (alpha <= 0.001f) {
             return;
         }

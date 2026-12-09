@@ -5,6 +5,8 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
@@ -32,6 +34,7 @@ import java.util.function.Supplier;
 public final class WLGpu {
     private static final boolean VULKANMOD = FabricLoader.getInstance().isModLoaded("vulkanmod");
     private static final Map<String, WLPipeline> PIPELINES = new HashMap<>();
+    private static final BlendFunction INVERT = new BlendFunction(SourceFactor.ONE_MINUS_DST_COLOR, DestFactor.ONE_MINUS_SRC_COLOR, SourceFactor.ONE, DestFactor.ZERO);
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1f, 1f, 1f, 1f);
     private static final Vector3f MODEL_OFFSET = new Vector3f();
     private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
@@ -65,6 +68,7 @@ public final class WLGpu {
             case OPAQUE -> builder.withoutBlend();
             case TRANSLUCENT -> builder.withBlend(BlendFunction.TRANSLUCENT);
             case PREMULTIPLIED -> builder.withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA);
+            case INVERT -> builder.withBlend(INVERT);
         }
         final RenderPipeline built = builder.build();
         RenderSystem.getDevice().precompilePipeline(built);

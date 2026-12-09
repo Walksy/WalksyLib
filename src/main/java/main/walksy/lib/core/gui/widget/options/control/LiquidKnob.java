@@ -52,6 +52,7 @@ public final class LiquidKnob {
     static final float MATERIAL_IN_SPEED = 40f;
     static final float MATERIAL_OUT_SPEED = 12f;
     static final float MELT_BLEND_SPAN = 0.4f;
+    private static final float CLEAR_LENS_DELAY = 0.05f;
     static final float SIZE_STIFFNESS = 400f;
     static final float SIZE_DAMPING = 20f;
     static final float SIZE_FOLLOW_SPEED = 40f;
@@ -68,6 +69,10 @@ public final class LiquidKnob {
     private final long fadeKey;
     private float availFade = 1f;
     private ToggleMotion motion = ToggleMotion.DEFAULT;
+    private boolean clearsWhenPressed;
+    private boolean pressActive;
+    private float pressSeconds;
+    private boolean clearLens;
 
     public static int ACCENT_COLOR() {
         return Theme.get().accentRgb();
@@ -143,6 +148,11 @@ public final class LiquidKnob {
 
     public LiquidKnob motion(final ToggleMotion motion) {
         this.motion = motion == null ? ToggleMotion.DEFAULT : motion;
+        return this;
+    }
+
+    LiquidKnob clearsWhenPressed() {
+        this.clearsWhenPressed = true;
         return this;
     }
 
@@ -297,6 +307,30 @@ public final class LiquidKnob {
         this.sizeSpring.velocity = 0f;
         this.stretchSpring.value = 0f;
         this.stretchSpring.velocity = 0f;
+        this.pressActive = false;
+        this.pressSeconds = 0f;
+        this.clearLens = false;
+    }
+
+    private void trackClearLens(final boolean pressed, final float dt) {
+        if (!this.clearsWhenPressed) {
+            return;
+        }
+        if (pressed) {
+            this.pressActive = true;
+        }
+        if (!this.pressActive) {
+            return;
+        }
+        this.pressSeconds += dt;
+        if (this.pressSeconds >= CLEAR_LENS_DELAY) {
+            this.clearLens = true;
+        }
+        if (!pressed && this.materialAmount <= 0.001f) {
+            this.pressActive = false;
+            this.pressSeconds = 0f;
+            this.clearLens = false;
+        }
     }
 
     public void extract(final WLGraphics2D graphics, float dt, final float target01, final boolean pressed, final boolean dragging, final float travelMin, final float travelMax, final float centerY, final float restH, final float pressH, final float alpha) {
@@ -309,9 +343,10 @@ public final class LiquidKnob {
             this.posSpring.value = target01;
             this.posSpring.velocity = 0f;
         }
-        final float slideGlass = Mth.clamp(Math.abs(this.posSpring.value - target01) / MELT_BLEND_SPAN, 0f, 1f);
+        final float slideGlass = MathUtils.clamp(Math.abs(this.posSpring.value - target01) / MELT_BLEND_SPAN, 0f, 1f);
         final float materialTarget = UiStyle.minecraft() ? 0f : pressed ? 1f : slideGlass;
         this.materialAmount = MathUtils.approach(this.materialAmount, materialTarget, materialTarget > this.materialAmount ? m.materialIn : m.materialOut, dt);
+        this.trackClearLens(pressed, dt);
         if (pressed) {
             this.sizeSpring.step(this.materialAmount, m.sizeStiffness, m.sizeDamping, dt);
         } else if (m.springRelease) {
@@ -342,7 +377,7 @@ public final class LiquidKnob {
         final float baseW = baseH * ratio;
         final float knobW = baseW + stretch;
         final float knobH = baseH * Math.max(m.minHeightScale, baseW / knobW);
-        final float pos = Mth.clamp(this.posSpring.value, 0f, 1f);
+        final float pos = MathUtils.clamp(this.posSpring.value, 0f, 1f);
         final float cx = travelMin + travelPx * pos + m.pressShift * restH * sizeAmount * (2f * pos - 1f);
         GlassStyle knob = GlassStyle.lerp(this.restStyle, this.glassStyle, this.materialAmount);
         if (m.lensRefraction != 1f && this.materialAmount > 0f) {
@@ -356,9 +391,12 @@ public final class LiquidKnob {
                 knob.innerRim(knob.getRimLightColor(), -knob.getRimLightIntensity() * k, false);
             }
         }
-        final float milk = Mth.clamp(m.lensTint * this.materialAmount + m.releaseFrost * sizeAmount * (1f - this.materialAmount), 0f, 1f);
+        final float milk = MathUtils.clamp(m.lensTint * this.materialAmount + m.releaseFrost * sizeAmount * (1f - this.materialAmount), 0f, 1f);
         if (milk > 0.001f) {
             knob.tint(ColorUtils.lerpColor(knob.getTintColor(), Theme.get().knobBody(), milk), Mth.lerp(milk, knob.getTintAlpha(), 0.95f));
+        }
+        if (this.clearLens) {
+            knob.blurRadius(LiquidGlassConstants.BLUR_CLEAR);
         }
         knob = dimmed(knob, this.availFade);
         knob = knob.fadeKey(this.fadeKey).scaled(this.uiScale).opacity(knob.getOpacity() * alpha);

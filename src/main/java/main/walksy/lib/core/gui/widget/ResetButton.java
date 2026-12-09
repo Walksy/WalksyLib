@@ -18,7 +18,6 @@ import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.atomic.AtomicLong;
@@ -65,7 +64,7 @@ public class ResetButton extends WLWidget {
         this.label = label == null ? "" : label;
         this.onRelease = onRelease;
         this.cornerRadius = 0.5f * Math.min(width, height);
-        this.textSize = Mth.clamp(height * TEXT_SIZE_HEIGHT_RATIO, TEXT_SIZE_MIN * this.uiScale, TEXT_SIZE_MAX * this.uiScale);
+        this.textSize = MathUtils.clamp(height * TEXT_SIZE_HEIGHT_RATIO, TEXT_SIZE_MIN * this.uiScale, TEXT_SIZE_MAX * this.uiScale);
         this.style = knobStyle(glassLayer).fadeKey(FADE_KEYS.incrementAndGet());
         this.popoverContent = glassLayer > PopoverHost.PANEL_LAYER;
         this.setMessage(Component.literal(this.label));
@@ -105,6 +104,10 @@ public class ResetButton extends WLWidget {
         }
     }
 
+    public void shown(final boolean shown) {
+        this.visible = shown;
+    }
+
     public void icon(@Nullable final String itemId, final boolean dimmed) {
         this.iconItem = itemId;
         this.iconDimmed = dimmed;
@@ -112,7 +115,7 @@ public class ResetButton extends WLWidget {
 
     public static int preferredWidth(final String label, final int height) {
         final float uiScale = WLScreen.uiScaleFactor();
-        final float textSize = Mth.clamp(height * TEXT_SIZE_HEIGHT_RATIO, TEXT_SIZE_MIN * uiScale, TEXT_SIZE_MAX * uiScale);
+        final float textSize = MathUtils.clamp(height * TEXT_SIZE_HEIGHT_RATIO, TEXT_SIZE_MIN * uiScale, TEXT_SIZE_MAX * uiScale);
         final float textWidth = Fonts.SFPRO_DISPLAY.width(label, textSize);
         final float padding = height * HORIZONTAL_PADDING_RATIO;
         return Math.max(height, Math.round(textWidth + padding * 2f));
@@ -148,7 +151,7 @@ public class ResetButton extends WLWidget {
         this.warpX = MathUtils.approach(this.warpX, held && !UiStyle.minecraft() ? WLButton.warpTarget(mouseX, this.getX() + this.getWidth() / 2f, this.getWidth() / 2f, this.uiScale) : 0f, WLButton.WARP_SPEED, dt);
         this.warpY = MathUtils.approach(this.warpY, held && !UiStyle.minecraft() ? WLButton.warpTarget(mouseY, this.getY() + this.getHeight() / 2f, this.getHeight() / 2f, this.uiScale) : 0f, WLButton.WARP_SPEED, dt);
         this.availAnim = MathUtils.approach(this.availAnim, this.active ? 1f : 0f, AVAIL_SPEED, dt);
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f);
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f);
         if (alpha <= 0.001f) {
             return;
         }

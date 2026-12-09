@@ -25,6 +25,7 @@ import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.LegacyText;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -49,7 +50,6 @@ import main.walksy.lib.core.gui.widget.options.control.ToggleControl;
 import main.walksy.lib.core.gui.widget.options.control.TextFieldControl;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.ScrollGlide;
-import net.minecraft.util.Mth;
 
 public final class ItemEditorPopover implements PopoverHost.PopoverContent {
     private final PressGate paletteGate = new PressGate();
@@ -344,7 +344,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
             final float sx = x0 + (index % CONTAINER_COLUMNS) * (slot + gap);
             final float sy = cursorY + (index / CONTAINER_COLUMNS) * (slot + gap);
             final boolean active = index == this.activeContentsSlot;
-            final float showing = active ? alpha * Mth.clamp(this.activeContentsFade, 0f, 1f) : alpha;
+            final float showing = active ? alpha * MathUtils.clamp(this.activeContentsFade, 0f, 1f) : alpha;
             if (showing <= 0.004f) {
                 continue;
             }
@@ -466,7 +466,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
 
     private void trackContentsHandoff(final int index, final float handoff) {
         if (this.activeContentsSlot == index) {
-            this.activeContentsFade = Mth.clamp(handoff, 0f, 1f);
+            this.activeContentsFade = MathUtils.clamp(handoff, 0f, 1f);
         }
     }
 
@@ -666,8 +666,8 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
         this.lastBodyClipBottom = panelY + panelH;
         this.lastThumbX = panelX + panelW - PAD * s + SCROLLBAR_GAP * s;
         final float max = this.maxScroll();
-        this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, max);
-        this.scrollY = this.draggingThumb ? this.scrollTarget : Mth.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
+        this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, max);
+        this.scrollY = this.draggingThumb ? this.scrollTarget : MathUtils.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
         graphics.enableScissor(panelX, Math.round(this.lastBodyClipTop), panelX + panelW, Math.round(this.lastBodyClipBottom));
         try {
             this.extractSections(graphics, panelX, panelW, top - ScrollGlide.shown(this.scrollY), mouseX, mouseY, delta, dtSeconds, reveal);
@@ -962,7 +962,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
 
     private float thumbY() {
         final float max = this.maxScroll();
-        final float t = max <= 0f ? 0f : Mth.clamp(this.scrollY / max, 0f, 1f);
+        final float t = max <= 0f ? 0f : MathUtils.clamp(this.scrollY / max, 0f, 1f);
         return this.lastBodyTop + Math.max(0f, this.lastBodyHeight - this.thumbHeight()) * t;
     }
 
@@ -1314,7 +1314,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
             final float travel = Math.max(0f, this.lastBodyHeight - this.thumbHeight());
             final float max = this.maxScroll();
             final float t = travel <= 0f ? 0f : ((float) event.y() - this.thumbGrabOffset - this.lastBodyTop) / travel;
-            this.scrollTarget = Mth.clamp(t * max, 0f, max);
+            this.scrollTarget = MathUtils.clamp(t * max, 0f, max);
             this.scrollY = this.scrollTarget;
             return true;
         }
@@ -1438,7 +1438,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
             this.nbtHost.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             return true;
         }
-        this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * SCROLL_STEP * this.s(), 0f, this.maxScroll());
+        this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * SCROLL_STEP * this.s(), 0f, this.maxScroll());
         return true;
     }
 

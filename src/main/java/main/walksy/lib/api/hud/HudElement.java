@@ -32,6 +32,10 @@ public interface HudElement {
         return true;
     }
 
+    default boolean drawsWithCrosshair() {
+        return false;
+    }
+
     default float defaultAnchorX() {
         return 0.5f;
     }

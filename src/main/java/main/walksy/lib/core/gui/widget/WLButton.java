@@ -21,7 +21,6 @@ import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.atomic.AtomicLong;
@@ -71,7 +70,7 @@ public class WLButton extends WLWidget {
         this.label = label == null ? "" : label;
         this.onPress = onPress;
         this.cornerRadius = 0.5f * Math.min(width, height);
-        this.textSize = Mth.clamp(height * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
+        this.textSize = MathUtils.clamp(height * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
         this.style = (chromeGlass ? LiquidKnob.bevelKnobStyle(LiquidGlassConstants.DEFAULT_LAYER).innerShadow(Theme.get().innerShadow()).labelled() : ResetButton.knobStyle(LiquidGlassConstants.DEFAULT_LAYER)).fadeKey(FADE_KEYS.incrementAndGet());
         this.setMessage(Component.literal(this.label));
     }
@@ -114,7 +113,7 @@ public class WLButton extends WLWidget {
         this.pressAnim = MathUtils.approach(this.pressAnim, held ? 1f : 0f, held ? PRESS_IN_SPEED : PRESS_OUT_SPEED, dt);
         this.warpX = MathUtils.approach(this.warpX, held ? warpTarget(mouseX, this.getX() + this.getWidth() / 2f, this.getWidth() / 2f, this.uiScale) : 0f, WARP_SPEED, dt);
         this.warpY = MathUtils.approach(this.warpY, held ? warpTarget(mouseY, this.getY() + this.getHeight() / 2f, this.getHeight() / 2f, this.uiScale) : 0f, WARP_SPEED, dt);
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f);
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f);
         if (alpha <= 0.001f) {
             this.stretch = null;
             return;

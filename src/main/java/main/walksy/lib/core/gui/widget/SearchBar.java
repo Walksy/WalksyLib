@@ -22,7 +22,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
-import net.minecraft.util.Mth;
 
 public class SearchBar extends AbstractTextEditWidget {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x5EA2C0L);
@@ -52,7 +51,7 @@ public class SearchBar extends AbstractTextEditWidget {
         this.onChanged = onChanged;
         this.uiScale = WLScreen.uiScaleFactor();
         this.cornerRadius = 0.5f * Math.min(width, height);
-        this.textSize = Mth.clamp(height * 0.50f, Type.CAPTION1.size() * this.uiScale, Type.TITLE3.size() * this.uiScale);
+        this.textSize = MathUtils.clamp(height * 0.50f, Type.CAPTION1.size() * this.uiScale, Type.TITLE3.size() * this.uiScale);
         this.style = barStyle(FIELD_LAYER).fadeKey(FADE_KEYS.incrementAndGet());
     }
 
@@ -87,7 +86,7 @@ public class SearchBar extends AbstractTextEditWidget {
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
         this.focusAnim = MathUtils.approach(this.focusAnim, focused ? 1f : 0f, FOCUS_SPEED, dt);
         this.caretTimer += dt;
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f);
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f);
         if (alpha <= 0.001f) {
             return;
         }

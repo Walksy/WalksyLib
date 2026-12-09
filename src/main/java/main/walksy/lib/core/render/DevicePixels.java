@@ -1,8 +1,8 @@
 package main.walksy.lib.core.render;
 
 import main.walksy.lib.core.render.element.WLRect;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 import org.joml.Matrix3x2f;
 
 public final class DevicePixels {
@@ -132,10 +132,10 @@ public final class DevicePixels {
         final int maxY = Math.max(0, window.getHeight());
         final float sx = perLogicalX();
         final float sy = perLogicalY();
-        final int left = Mth.clamp((int) Math.floor(scissor.left() * sx), 0, maxX);
-        final int top = Mth.clamp((int) Math.floor(scissor.top() * sy), 0, maxY);
-        final int right = Mth.clamp((int) Math.ceil((scissor.left() + scissor.width()) * sx), left, maxX);
-        final int bottom = Mth.clamp((int) Math.ceil((scissor.top() + scissor.height()) * sy), top, maxY);
+        final int left = MathUtils.clamp((int) Math.floor(scissor.left() * sx), 0, maxX);
+        final int top = MathUtils.clamp((int) Math.floor(scissor.top() * sy), 0, maxY);
+        final int right = MathUtils.clamp((int) Math.ceil((scissor.left() + scissor.width()) * sx), left, maxX);
+        final int bottom = MathUtils.clamp((int) Math.ceil((scissor.top() + scissor.height()) * sy), top, maxY);
         return new int[] {left, top, right - left, bottom - top};
     }
 

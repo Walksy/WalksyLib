@@ -166,6 +166,7 @@ public final class WLGpu {
             case OPAQUE -> ColorTargetState.DEFAULT;
             case TRANSLUCENT -> new ColorTargetState(BlendFunction.TRANSLUCENT);
             case PREMULTIPLIED -> new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA);
+            case INVERT -> new ColorTargetState(BlendFunction.INVERT);
         };
     }
 }

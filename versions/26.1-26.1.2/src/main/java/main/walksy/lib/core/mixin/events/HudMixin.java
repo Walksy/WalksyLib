@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class HudMixin {
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void onExtractRenderState(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker, final CallbackInfo ci) {
+        WalksyLib.getInstance().getHudSpaces().beginHudPass();
         if (Minecraft.getInstance().options.hideGui) {
             walksylib$renderHud(graphics, deltaTracker);
         }
@@ -27,9 +28,25 @@ public abstract class HudMixin {
         walksylib$renderHud(graphics, deltaTracker);
     }
 
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void walksylib$endHudPass(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker, final CallbackInfo ci) {
+        WalksyLib.getInstance().getHudSpaces().endHudPass(GuiContext.graphics(graphics));
+    }
+
+    @Inject(method = "extractCrosshair", at = @At("RETURN"))
+    private void walksylib$renderWithCrosshair(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker, final CallbackInfo ci) {
+        graphics.pose().pushMatrix();
+        graphics.pose().identity();
+        try {
+            WalksyLib.getInstance().getHudSpaces().renderWithCrosshair(GuiContext.graphics(graphics));
+        } finally {
+            graphics.pose().popMatrix();
+        }
+    }
+
     @Unique
     private static void walksylib$renderHud(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
         WalksyLibEvents.RENDER_HUD.invoker().render(GuiContext.graphics(graphics), deltaTracker);
-        WalksyLib.getInstance().getHudSpaces().renderAll(GuiContext.graphics(graphics));
+        WalksyLib.getInstance().getHudSpaces().renderHud(GuiContext.graphics(graphics));
     }
 }

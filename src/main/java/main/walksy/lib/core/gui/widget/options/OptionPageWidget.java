@@ -17,7 +17,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.List;
 import main.walksy.lib.core.gui.widget.options.control.TextFieldControl;
-import net.minecraft.util.Mth;
 
 public class OptionPageWidget extends WLWidget {
     private static final float LABEL_SIZE = Type.SUBHEADLINE.size();
@@ -80,7 +79,7 @@ public class OptionPageWidget extends WLWidget {
         if (hovered && this.ctx != null && this.ctx.onFocusDescription() != null) {
             this.ctx.onFocusDescription().accept(this.option);
         }
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f) * this.availAnim;
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f) * this.availAnim;
         if (alpha <= 0.001f) {
             return;
         }

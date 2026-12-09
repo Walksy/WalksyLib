@@ -34,6 +34,9 @@ final class VulkanModRenderer {
     private static final int GL_ONE = 1;
     private static final int GL_SRC_ALPHA = 770;
     private static final int GL_ONE_MINUS_SRC_ALPHA = 771;
+    private static final int GL_ZERO = 0;
+    private static final int GL_ONE_MINUS_SRC_COLOR = 769;
+    private static final int GL_ONE_MINUS_DST_COLOR = 775;
 
     private VulkanModRenderer() {
     }
@@ -126,6 +129,10 @@ final class VulkanModRenderer {
             case PREMULTIPLIED -> {
                 VRenderSystem.enableBlend();
                 VRenderSystem.blendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            }
+            case INVERT -> {
+                VRenderSystem.enableBlend();
+                VRenderSystem.blendFuncSeparate(GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_ONE, GL_ZERO);
             }
         }
         if (scissor == null) {

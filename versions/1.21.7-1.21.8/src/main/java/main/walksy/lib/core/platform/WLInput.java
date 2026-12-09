@@ -6,6 +6,7 @@ import main.walksy.lib.core.platform.input.KeyEvent;
 import main.walksy.lib.core.platform.input.MouseButtonEvent;
 import main.walksy.lib.core.platform.input.MouseButtonInfo;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import org.lwjgl.glfw.GLFW;
 
@@ -78,5 +79,21 @@ public final class WLInput {
     }
 
     public static void textFocusChanged(final Object owner, final boolean focused) {
+    }
+
+    public static double cursorX() {
+        return Minecraft.getInstance().mouseHandler.xpos();
+    }
+
+    public static double cursorY() {
+        return Minecraft.getInstance().mouseHandler.ypos();
+    }
+
+    public static boolean isVisible(final AbstractWidget widget) {
+        return widget.visible;
+    }
+
+    public static void setVisible(final AbstractWidget widget, final boolean visible) {
+        widget.visible = visible;
     }
 }

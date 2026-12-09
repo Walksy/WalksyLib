@@ -10,7 +10,6 @@ import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.MathUtils;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.WLScreen;
@@ -112,7 +111,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     }
 
     protected final float bandAlphaAt(final float y) {
-        return Mth.clamp(this.getAlpha(), 0f, 1f) * this.fadeAt(y);
+        return MathUtils.clamp(this.getAlpha(), 0f, 1f) * this.fadeAt(y);
     }
 
     protected float controlFadeY() {
@@ -222,7 +221,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         }
         final float size = DESCRIPTION_SIZE * this.uiScale;
         final float lineHeight = size * DESCRIPTION_LINE_SPACING;
-        final float baseAlpha = Mth.clamp(this.getAlpha(), 0f, 1f) * (this.dimsDescription() ? this.availAnim : 1f);
+        final float baseAlpha = MathUtils.clamp(this.getAlpha(), 0f, 1f) * (this.dimsDescription() ? this.availAnim : 1f);
         float y = top;
         for (final String line : this.descriptionLines()) {
             final float lineAlpha = baseAlpha * this.fadeAt(y + lineHeight / 2f);
@@ -257,7 +256,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         if (hovered && this.ctx != null && this.ctx.onFocusDescription() != null) {
             this.ctx.onFocusDescription().accept(this.option);
         }
-        if (Mth.clamp(this.getAlpha(), 0f, 1f) * this.availAnim <= 0.001f) {
+        if (MathUtils.clamp(this.getAlpha(), 0f, 1f) * this.availAnim <= 0.001f) {
             return;
         }
         final float alpha = this.bandAlpha() * this.availAnim;

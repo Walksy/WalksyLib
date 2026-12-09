@@ -15,6 +15,7 @@ import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.util.Mth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.CharacterEvent;
@@ -535,7 +536,7 @@ public class PopoverHost {
     }
 
     private void extractContent(final WLGraphics2D graphics, final int px, final int py, final int pw, final int ph, final int mx, final int my, final float delta, final float alpha) {
-        final float blur = this.morph.profile().contentBlur * WLScreen.uiScaleFactor() * (1f - Mth.clamp(alpha, 0f, 1f));
+        final float blur = this.morph.profile().contentBlur * WLScreen.uiScaleFactor() * (1f - MathUtils.clamp(alpha, 0f, 1f));
         if (blur < 0.1f || alpha <= 0.001f || UiStyle.minecraft()) {
             this.content.extract(graphics, px, py, pw, ph, mx, my, delta, alpha);
             return;

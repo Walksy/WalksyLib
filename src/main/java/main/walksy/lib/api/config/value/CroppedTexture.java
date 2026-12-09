@@ -1,7 +1,7 @@
 package main.walksy.lib.api.config.value;
 
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 public record CroppedTexture(@Nullable Identifier texture, float u0, float v0, float u1, float v1) {
@@ -9,10 +9,10 @@ public record CroppedTexture(@Nullable Identifier texture, float u0, float v0, f
     private static final float MIN_SPAN = 0.001f;
 
     public CroppedTexture {
-        u0 = Mth.clamp(u0, 0f, 1f - MIN_SPAN);
-        v0 = Mth.clamp(v0, 0f, 1f - MIN_SPAN);
-        u1 = Mth.clamp(u1, u0 + MIN_SPAN, 1f);
-        v1 = Mth.clamp(v1, v0 + MIN_SPAN, 1f);
+        u0 = MathUtils.clamp(u0, 0f, 1f - MIN_SPAN);
+        v0 = MathUtils.clamp(v0, 0f, 1f - MIN_SPAN);
+        u1 = MathUtils.clamp(u1, u0 + MIN_SPAN, 1f);
+        v1 = MathUtils.clamp(v1, v0 + MIN_SPAN, 1f);
     }
 
     public static CroppedTexture of(@Nullable final Identifier texture) {

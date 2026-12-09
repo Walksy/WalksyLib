@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.util.Mth;
 
 public final class ToggleControl {
     public static final float TRACK_W = 30f;
@@ -54,7 +53,7 @@ public final class ToggleControl {
         this.fadeKeyBase = fadeKeyBase;
         this.onCommit = onCommit;
         final int knobLayer = layerBase != null ? layerBase + 1 : ControlLayers.KNOB;
-        this.knob = new LiquidKnob(value.getAsBoolean() ? 1f : 0f, KNOB_WIDTH_RATIO, uiScale, fadeKeyBase + 1, knobLayer, true);
+        this.knob = new LiquidKnob(value.getAsBoolean() ? 1f : 0f, KNOB_WIDTH_RATIO, uiScale, fadeKeyBase + 1, knobLayer, true).clearsWhenPressed();
         this.trackOffStyle = LiquidKnob.grayTrackStyle();
         if (layerBase != null) {
             this.trackOffStyle.layer(layerBase);
@@ -194,7 +193,7 @@ public final class ToggleControl {
         if (this.dragStarted) {
             final float min = this.knobTravelMin();
             final float max = this.knobTravelMax();
-            this.dragT = Mth.clamp((float) ((event.x() - min) / (max - min)), 0f, 1f);
+            this.dragT = MathUtils.clamp((float) ((event.x() - min) / (max - min)), 0f, 1f);
         }
         return true;
     }
@@ -234,6 +233,6 @@ public final class ToggleControl {
 
     private static int premul(final int offCh, final float offA, final int onCh, final float onA, final float t, final float mixA) {
         final float v = (offCh * offA * (1f - t) + onCh * onA * t) / mixA;
-        return (int) Mth.clamp(Math.round(v), 0f, 255f);
+        return (int) MathUtils.clamp(Math.round(v), 0f, 255f);
     }
 }

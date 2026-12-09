@@ -61,6 +61,7 @@ import main.walksy.lib.core.gui.animation.ScreenAnimation;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.utils.MathUtils;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.ModMetadata;
 import net.fabricmc.loader.api.metadata.Person;
@@ -69,7 +70,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
 
@@ -438,7 +438,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         if (from == null || this.pendingSwap != null || this.appearanceSwap >= 1f) {
             return live;
         }
-        final float t = Mth.clamp((this.appearanceSwap - APPEARANCE_SWAP_FLIP) / (1f - APPEARANCE_SWAP_FLIP), 0f, 1f);
+        final float t = MathUtils.clamp((this.appearanceSwap - APPEARANCE_SWAP_FLIP) / (1f - APPEARANCE_SWAP_FLIP), 0f, 1f);
         return GlassStyle.lerp(from, live, t * t * (3f - 2f * t));
     }
 
@@ -515,7 +515,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             this.transition.open(this.getBounds());
         }
         final float sidebarMin = Math.min(128f * scale, this.targetW * 0.32f);
-        this.sidebarW = (int) Mth.clamp(this.targetW * 0.208f, sidebarMin, 208f * scale);
+        this.sidebarW = (int) MathUtils.clamp(this.targetW * 0.208f, sidebarMin, 208f * scale);
         this.sidebarX = this.targetX + sidebarMargin;
         this.sidebarY = this.targetY + sidebarMargin;
         this.sidebarH = this.targetH - sidebarMargin * 2;
@@ -832,7 +832,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             return;
         }
         final boolean hasConfig = !this.showingAllMods && this.selectedMod != null && this.selectedMod.hasConfig();
-        this.resetButton.visible = hasConfig;
+        this.resetButton.shown(hasConfig);
         this.resetButton.active = hasConfig && this.hasChangesToReset();
     }
 
@@ -1348,7 +1348,7 @@ public class WalksyLibPanelScreen extends WLScreen {
 
     @Override
     protected float contentOpacity() {
-        return Mth.clamp(this.transition.value(), 0f, 1f) * this.swapContentAlpha();
+        return MathUtils.clamp(this.transition.value(), 0f, 1f) * this.swapContentAlpha();
     }
 
     @Override
@@ -1421,7 +1421,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             return;
         }
         final LiquidRect r = this.toContentRect(this.sidebarX, this.sidebarY, this.sidebarW, this.sidebarH, this.sidebarCornerRadius);
-        final float op = Mth.clamp(this.transition.value(), 0f, 1f);
+        final float op = MathUtils.clamp(this.transition.value(), 0f, 1f);
         if (op <= 0.001f) {
             return;
         }

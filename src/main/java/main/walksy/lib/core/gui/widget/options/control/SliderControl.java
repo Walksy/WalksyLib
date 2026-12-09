@@ -9,6 +9,7 @@ import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -17,7 +18,6 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleSupplier;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
-import net.minecraft.util.Mth;
 
 public final class SliderControl {
     private final DoubleSupplier value;
@@ -88,7 +88,7 @@ public final class SliderControl {
     }
 
     private double value01(final double v) {
-        return this.max > this.min ? Mth.clamp((v - this.min) / (this.max - this.min), 0f, 1f) : 0f;
+        return this.max > this.min ? MathUtils.clamp((v - this.min) / (this.max - this.min), 0f, 1f) : 0f;
     }
 
     private double snap(final double raw) {
@@ -101,7 +101,7 @@ public final class SliderControl {
     }
 
     private double fromT(final float t) {
-        return this.snap(this.min + Mth.clamp(t, 0f, 1f) * (this.max - this.min));
+        return this.snap(this.min + MathUtils.clamp(t, 0f, 1f) * (this.max - this.min));
     }
 
     private float travelMin() {
@@ -115,7 +115,7 @@ public final class SliderControl {
     private float tAt(final double mouseX) {
         final float min = this.travelMin();
         final float max = this.travelMax();
-        return Mth.clamp((float) ((mouseX - min) / (max - min)), 0f, 1f);
+        return MathUtils.clamp((float) ((mouseX - min) / (max - min)), 0f, 1f);
     }
 
     public boolean isOverTrack(final double mouseX, final double mouseY) {
@@ -181,7 +181,7 @@ public final class SliderControl {
             .extract();
         final float knobTarget = this.dragging ? this.dragT : (float) this.value01(this.value.getAsDouble());
         this.knob.extract(graphics, dt, knobTarget, this.dragging, this.dragging, this.travelMin(), this.travelMax(), trackY + trackH / 2f, this.metrics.knobRestH() * this.uiScale, this.metrics.knobPressH() * this.uiScale, alpha);
-        final float fillW = this.travelMin() + (this.travelMax() - this.travelMin()) * Mth.clamp(this.knob.position01(), 0f, 1f) - x0;
+        final float fillW = this.travelMin() + (this.travelMax() - this.travelMin()) * MathUtils.clamp(this.knob.position01(), 0f, 1f) - x0;
         graphics.glass()
             .dimensions(x0, trackY, Math.max(0f, fillW), trackH)
             .cornerRadius(trackH / 2f)

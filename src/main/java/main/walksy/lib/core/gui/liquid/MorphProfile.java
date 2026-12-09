@@ -1,6 +1,6 @@
 package main.walksy.lib.core.gui.liquid;
 
-import net.minecraft.util.Mth;
+import main.walksy.lib.core.utils.MathUtils;
 
 public final class MorphProfile {
     public float roundnessSwell = 1f;
@@ -66,12 +66,12 @@ public final class MorphProfile {
     }
 
     public MorphProfile roundnessSwell(final float v) {
-        this.roundnessSwell = Mth.clamp(v, 0f, 1f);
+        this.roundnessSwell = MathUtils.clamp(v, 0f, 1f);
         return this;
     }
 
     public MorphProfile roundSetAt(final float v) {
-        this.roundSetAt = Mth.clamp(v, 0f, 1f);
+        this.roundSetAt = MathUtils.clamp(v, 0f, 1f);
         return this;
     }
 
@@ -81,7 +81,7 @@ public final class MorphProfile {
     }
 
     public MorphProfile anchorResidue(final float v) {
-        this.anchorResidue = Mth.clamp(v, 0f, 1f);
+        this.anchorResidue = MathUtils.clamp(v, 0f, 1f);
         return this;
     }
 

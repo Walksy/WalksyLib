@@ -24,7 +24,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 import main.walksy.lib.core.gui.widget.ScrollGlide;
-import net.minecraft.util.Mth;
 
 public class CategoryOverflowButton extends WLWidget {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x5C0FF0L);
@@ -71,7 +70,7 @@ public class CategoryOverflowButton extends WLWidget {
 
     @Override
     protected void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float a) {
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f);
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f);
         if (alpha <= 0.001f || this.popoverActive) {
             if (this.popoverActive) {
                 this.hoverAnim = 0f;
@@ -158,7 +157,7 @@ public class CategoryOverflowButton extends WLWidget {
 
         @Override
         public void extractTriggerHandoff(final WLGraphics2D graphics, final float handoff) {
-            CategoryOverflowButton.this.extractChevron(graphics, handoff * Mth.clamp(CategoryOverflowButton.this.getAlpha(), 0f, 1f));
+            CategoryOverflowButton.this.extractChevron(graphics, handoff * MathUtils.clamp(CategoryOverflowButton.this.getAlpha(), 0f, 1f));
         }
 
         @Override
@@ -175,8 +174,8 @@ public class CategoryOverflowButton extends WLWidget {
         public void extract(final WLGraphics2D graphics, final int panelX, final int panelY, final int panelW, final int panelH, final int mouseX, final int mouseY, final float delta, final float reveal) {
             final float dtSeconds = delta / 20f;
             final float max = this.list.maxScroll(panelH);
-            this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, max);
-            this.scrollY = Mth.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, max);
+            this.scrollY = MathUtils.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
             graphics.enableScissor(panelX, panelY, panelX + panelW, panelY + panelH);
             try {
                 this.list.extract(graphics, panelX, panelY, panelW, panelH, mouseX, mouseY, dtSeconds, reveal, ScrollGlide.shown(this.scrollY));
@@ -192,7 +191,7 @@ public class CategoryOverflowButton extends WLWidget {
             if (max <= 0f) {
                 return false;
             }
-            this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * SCROLL_ROWS * this.list.rowHeight(), 0f, max);
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * SCROLL_ROWS * this.list.rowHeight(), 0f, max);
             return true;
         }
 

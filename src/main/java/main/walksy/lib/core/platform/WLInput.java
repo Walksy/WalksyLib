@@ -1,5 +1,6 @@
 package main.walksy.lib.core.platform;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -30,5 +31,21 @@ public final class WLInput {
     }
 
     public static void textFocusChanged(final Object owner, final boolean focused) {
+    }
+
+    public static double cursorX() {
+        return Minecraft.getInstance().mouseHandler.xpos();
+    }
+
+    public static double cursorY() {
+        return Minecraft.getInstance().mouseHandler.ypos();
+    }
+
+    public static boolean isVisible(final AbstractWidget widget) {
+        return widget.visible;
+    }
+
+    public static void setVisible(final AbstractWidget widget, final boolean visible) {
+        widget.visible = visible;
     }
 }

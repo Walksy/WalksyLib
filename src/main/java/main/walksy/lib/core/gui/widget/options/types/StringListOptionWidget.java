@@ -41,7 +41,6 @@ import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.widget.options.OptionWidgetFactory;
 import main.walksy.lib.core.gui.widget.options.RowContext;
 import main.walksy.lib.core.gui.widget.ScrollGlide;
-import net.minecraft.util.Mth;
 
 public class StringListOptionWidget extends OptionRowWidget<List<String>> {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x517157L);
@@ -287,7 +286,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             final Entry entry = this.entries.get(i);
             final float slot = this.entryY(i);
             if (entry == this.dragEntry) {
-                final float pinned = Mth.clamp(this.dragPointerY - this.dragGrabOffset, this.entryY(0), this.entryY(this.entries.size() - 1));
+                final float pinned = MathUtils.clamp(this.dragPointerY - this.dragGrabOffset, this.entryY(0), this.entryY(this.entries.size() - 1));
                 entry.slotOffset = pinned - slot;
             } else {
                 entry.slotOffset = MathUtils.approach(entry.slotOffset, 0f, REORDER_SPEED, dt);
@@ -400,7 +399,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
         }
         final float centre = this.dragPointerY - this.dragGrabOffset + this.entryHeight() / 2f;
         int to = Math.round((centre - this.entryY(0) - this.entryHeight() / 2f) / this.entryStride());
-        to = (int) Mth.clamp(to, 0f, this.entries.size() - 1f);
+        to = (int) MathUtils.clamp(to, 0f, this.entries.size() - 1f);
         if (to == from) {
             return;
         }
@@ -697,7 +696,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
         }
 
         private float dissolve(final float leaving, final float fadeBand) {
-            final float linear = fadeBand <= 0f ? 1f : Mth.clamp(leaving / fadeBand, 0f, 1f);
+            final float linear = fadeBand <= 0f ? 1f : MathUtils.clamp(leaving / fadeBand, 0f, 1f);
             return linear >= 1f ? 1f : (float) Math.pow(linear, TOP_FADE_CURVE);
         }
 
@@ -736,7 +735,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             this.search.setWidth(Math.max(1, Math.round(w)));
             this.search.setHeight(Math.max(1, Math.round(h)));
             this.search.setCornerRadius(0.5f * Math.min(w, h));
-            this.search.setTextSize(Mth.clamp(h * 0.50f, Type.CAPTION1.size() * this.s(), Type.TITLE3.size() * this.s()));
+            this.search.setTextSize(MathUtils.clamp(h * 0.50f, Type.CAPTION1.size() * this.s(), Type.TITLE3.size() * this.s()));
             this.search.active = true;
             this.search.setAlpha(alpha);
             graphics.widget(this.search, mouseX, mouseY, delta);
@@ -751,8 +750,8 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
                 return;
             }
             final float max = this.maxScroll(panelY, panelH);
-            this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, max);
-            this.scrollY = this.draggingThumb ? this.scrollTarget : Mth.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, max);
+            this.scrollY = this.draggingThumb ? this.scrollTarget : MathUtils.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dtSeconds), 0f, max);
             this.lastListTop = restY;
             this.lastListHeight = bottom - restY;
             this.lastThumbX = panelX + panelW - PAD * s + SCROLLBAR_GAP * s;
@@ -820,7 +819,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
 
         private float thumbY() {
             final float max = this.lastMaxScroll();
-            final float t = max <= 0f ? 0f : Mth.clamp(this.scrollY / max, 0f, 1f);
+            final float t = max <= 0f ? 0f : MathUtils.clamp(this.scrollY / max, 0f, 1f);
             return this.lastListTop + this.thumbTravel(this.lastListHeight) * t;
         }
 
@@ -910,7 +909,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
                 final float travel = this.thumbTravel(this.lastListHeight);
                 final float max = this.lastMaxScroll();
                 final float t = travel <= 0f ? 0f : ((float) event.y() - this.thumbGrabOffset - this.lastListTop) / travel;
-                this.scrollTarget = Mth.clamp(t * max, 0f, max);
+                this.scrollTarget = MathUtils.clamp(t * max, 0f, max);
                 this.scrollY = this.scrollTarget;
                 return true;
             }
@@ -926,7 +925,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
 
         @Override
         public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY, final int panelX, final int panelY, final int panelW, final int panelH) {
-            this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * SCROLL_STEP * this.s(), 0f, this.maxScroll(panelY, panelH));
+            this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * SCROLL_STEP * this.s(), 0f, this.maxScroll(panelY, panelH));
             return true;
         }
 

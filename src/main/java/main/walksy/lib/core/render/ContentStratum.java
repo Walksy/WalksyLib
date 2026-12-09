@@ -28,6 +28,7 @@ public final class ContentStratum {
     private static final List<String> MATRICES = List.of("Projection", "DynamicTransforms");
     private static final List<String> SAMPLER = List.of("Sampler0");
     private static final WLPipelineSpec COLOR = new WLPipelineSpec("content_color", "core/content_color", "program/content_color", WLVertexFormat.POSITION_COLOR, WLBlend.TRANSLUCENT, MATRICES, List.of());
+    private static final WLPipelineSpec INVERT_COLOR = new WLPipelineSpec("content_invert", "core/content_color", "program/content_color", WLVertexFormat.POSITION_COLOR, WLBlend.INVERT, MATRICES, List.of());
     private static final WLPipelineSpec TEXTURED = new WLPipelineSpec("content_tex", "core/msdf_text", "program/content_tex", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.TRANSLUCENT, MATRICES, SAMPLER);
     private static final WLPipelineSpec PREMULTIPLIED = new WLPipelineSpec("content_tex_premultiplied", "core/msdf_text", "program/content_tex", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.PREMULTIPLIED, MATRICES, SAMPLER);
     private static final WLPipelineSpec GRAYSCALE = new WLPipelineSpec("content_tex_grayscale", "core/msdf_text", "program/content_tex_grayscale", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.TRANSLUCENT, MATRICES, SAMPLER);
@@ -38,20 +39,25 @@ public final class ContentStratum {
     private static final WLPipelineSpec BITMAP_TEXT_PIXEL = new WLPipelineSpec("content_bitmap_text_pixel", "core/msdf_text", "program/bitmap_text_pixel", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.TRANSLUCENT, MATRICES, SAMPLER);
     private static final Supplier<String> PASS_LABEL = () -> "walksylib content stratum";
     private WLUniformBuffer projectionUbo;
-    private final Channel row = new Channel();
-    private final Channel early = new Channel();
-    private final Channel popover = new Channel();
-    private final Channel dev = new Channel();
-    private final Channel top = new Channel();
-    private final Channel direct = new Channel();
+    private final Channel row = new Channel(false);
+    private final Channel early = new Channel(false);
+    private final Channel popover = new Channel(false);
+    private final Channel dev = new Channel(false);
+    private final Channel top = new Channel(false);
+    private final Channel direct = new Channel(true);
     private static final int DEFAULT_POPOVER_BOUNDARY = 30;
     private int popoverContentBoundary = DEFAULT_POPOVER_BOUNDARY;
 
     private final class Channel {
         private final List<WLElement> queue = new ArrayList<>();
         private final ByteVertexSink sink = new ByteVertexSink();
+        private final boolean invert;
         private boolean active;
         private WLVertexBuffer vertices;
+
+        Channel(final boolean invert) {
+            this.invert = invert;
+        }
 
         boolean isActive() {
             return this.active;
@@ -97,7 +103,7 @@ public final class ContentStratum {
             final List<Group> groups = new ArrayList<>();
             Group current = null;
             for (final WLElement item : this.queue) {
-                final WLElementKind kind = batchKind(item);
+                final WLElementKind kind = batchKind(item, this.invert);
                 final WLRect scissor = item.scissorArea();
                 if (current == null || current.kind() != kind || !Objects.equals(current.texture(), item.texture()) || !Objects.equals(current.scissor(), scissor)) {
                     current = new Group(kind, item.texture(), scissor, new ArrayList<>());
@@ -173,13 +179,13 @@ public final class ContentStratum {
         }
     }
 
-    private static WLElementKind batchKind(final WLElement element) {
+    private static WLElementKind batchKind(final WLElement element, final boolean invert) {
         final WLElementKind kind = element.kind();
         if (kind == WLElementKind.CORNER || kind == WLElementKind.CHECKER) {
             return kind;
         }
         if (element.texture() == null) {
-            return WLElementKind.FLAT;
+            return invert && kind == WLElementKind.INVERT ? WLElementKind.INVERT : WLElementKind.FLAT;
         }
         if (kind == WLElementKind.PREMULTIPLIED || kind == WLElementKind.GRAYSCALE || kind == WLElementKind.ROUNDED_TEXTURED || kind == WLElementKind.BITMAP_TEXT || kind == WLElementKind.BITMAP_TEXT_PIXEL) {
             return kind;
@@ -189,7 +195,8 @@ public final class ContentStratum {
 
     private static WLPipeline pipelineFor(final WLElementKind kind) {
         return WLRenderSystem.pipeline(switch (kind) {
-            case FLAT, INVERT -> COLOR;
+            case FLAT -> COLOR;
+            case INVERT -> INVERT_COLOR;
             case TEXTURED -> TEXTURED;
             case PREMULTIPLIED -> PREMULTIPLIED;
             case GRAYSCALE -> GRAYSCALE;

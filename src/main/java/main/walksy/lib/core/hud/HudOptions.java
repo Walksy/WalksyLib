@@ -107,7 +107,7 @@ record HudOptions(String owner, List<OptionGroup> groups) {
         }
     }
 
-    private static String ownerName(final HudSpace space) {
+    static String ownerName(final HudSpace space) {
         final String id = space.id();
         if (id == null) {
             return "";

@@ -55,4 +55,9 @@ public final class WLClient {
         names.sort(String.CASE_INSENSITIVE_ORDER);
         return names;
     }
+
+    public static boolean hasCommand(final String name) {
+        final ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        return connection != null && connection.getCommands().getRoot().getChild(name) != null;
+    }
 }

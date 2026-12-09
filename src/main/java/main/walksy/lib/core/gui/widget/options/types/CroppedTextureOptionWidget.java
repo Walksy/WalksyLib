@@ -27,7 +27,6 @@ import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -419,8 +418,8 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
         }
 
         private void clampPosition() {
-            this.cropX = Mth.clamp(this.cropX, 0f, Math.max(0f, this.imageW - this.cropW));
-            this.cropY = Mth.clamp(this.cropY, 0f, Math.max(0f, this.imageH - this.cropH));
+            this.cropX = MathUtils.clamp(this.cropX, 0f, Math.max(0f, this.imageW - this.cropW));
+            this.cropY = MathUtils.clamp(this.cropY, 0f, Math.max(0f, this.imageH - this.cropH));
         }
 
         @Override
@@ -482,11 +481,11 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
             final float height;
             if (aspect > 0f) {
                 final float limit = Math.min(roomX, roomY * aspect);
-                width = Mth.clamp(Math.max(wantedW, wantedH * aspect), Math.min(this.minCropWidth(), limit), limit);
+                width = MathUtils.clamp(Math.max(wantedW, wantedH * aspect), Math.min(this.minCropWidth(), limit), limit);
                 height = width / aspect;
             } else {
-                width = Mth.clamp(wantedW, Math.min(this.minCropWidth(), roomX), roomX);
-                height = Mth.clamp(wantedH, Math.min(Math.max(1f, this.imageH * MIN_CROP_FRACTION), roomY), roomY);
+                width = MathUtils.clamp(wantedW, Math.min(this.minCropWidth(), roomX), roomX);
+                height = MathUtils.clamp(wantedH, Math.min(Math.max(1f, this.imageH * MIN_CROP_FRACTION), roomY), roomY);
             }
             this.cropW = width;
             this.cropH = height;
@@ -516,8 +515,8 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
             final float centerX = this.cropX + this.cropW / 2f;
             final float centerY = this.cropY + this.cropH / 2f;
             final float factor = scrollY > 0 ? 1f - ZOOM_STEP : 1f + ZOOM_STEP;
-            final float width = Mth.clamp(this.cropW * factor, this.minCropWidth(), this.maxCropWidth());
-            this.cropH = Math.min(this.heightFor(width, Mth.clamp(this.cropH * factor, 1f, this.imageH)), this.imageH);
+            final float width = MathUtils.clamp(this.cropW * factor, this.minCropWidth(), this.maxCropWidth());
+            this.cropH = Math.min(this.heightFor(width, MathUtils.clamp(this.cropH * factor, 1f, this.imageH)), this.imageH);
             this.cropW = width;
             this.cropX = centerX - this.cropW / 2f;
             this.cropY = centerY - this.cropH / 2f;

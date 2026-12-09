@@ -22,9 +22,9 @@ import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.Sheets;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.InventoryMenu;
 
@@ -328,7 +328,7 @@ public class InventoryOptionWidget extends OptionRowWidget<ItemInventory> {
         final float radius = size * SLOT_RADIUS_RATIO;
         final boolean hovered = slot == this.hoveredSlot || this.cursor.spreadsOver(slot);
         final boolean source = this.dragging && slot == this.pressedSlot;
-        final float showing = slot == this.activeSlot ? alpha * Mth.clamp(this.activeSlotFade, 0f, 1f) : alpha;
+        final float showing = slot == this.activeSlot ? alpha * MathUtils.clamp(this.activeSlotFade, 0f, 1f) : alpha;
         if (showing <= 0.004f) {
             return;
         }
@@ -670,7 +670,7 @@ public class InventoryOptionWidget extends OptionRowWidget<ItemInventory> {
 
     private void trackSlotHandoff(final int slot, final float handoff) {
         if (this.activeSlot == slot) {
-            this.activeSlotFade = Mth.clamp(handoff, 0f, 1f);
+            this.activeSlotFade = MathUtils.clamp(handoff, 0f, 1f);
         }
     }
 

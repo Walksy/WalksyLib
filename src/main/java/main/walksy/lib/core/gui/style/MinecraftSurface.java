@@ -2,6 +2,7 @@ package main.walksy.lib.core.gui.style;
 
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.util.Mth;
 
 public final class MinecraftSurface {
@@ -21,7 +22,7 @@ public final class MinecraftSurface {
     }
 
     public static GlassStyle blend(final GlassStyle source, final float amount) {
-        final float t = Mth.clamp(amount, 0f, 1f);
+        final float t = MathUtils.clamp(amount, 0f, 1f);
         final float keep = 1f - t;
         return source.copy()
             .refractionStrength(source.getRefStrength() * keep)

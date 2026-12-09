@@ -50,6 +50,8 @@ public final class WalksyLib {
     private static final WLLogger LOGGER = new WLLogger();
     private static final float LAUNCH_NOTICE_SECONDS = 10f;
     private static final float INSTALL_NOTICE_SECONDS = 12f;
+    private static final String LAUNCHER_BRAND_PROPERTY = "minecraft.launcher.brand";
+    private static final String ONECLIENT_BRAND = "OneClient";
     private static volatile WalksyLib instance;
     private final SoundAttributors soundAttributors;
     private final OptionChangeLogger optionChangeLogger;
@@ -239,7 +241,14 @@ public final class WalksyLib {
             .success());
     }
 
+    private static boolean launcherBundlesLibrary() {
+        return ONECLIENT_BRAND.equalsIgnoreCase(System.getProperty(LAUNCHER_BRAND_PROPERTY));
+    }
+
     private void notifyOutdated(final ModUpdate update) {
+        if (WalksyLibConstants.NAMESPACE.equals(update.modId()) && launcherBundlesLibrary()) {
+            return;
+        }
         this.toastManager.submit(WLToast.of(update.displayName() + " " + update.latestVersion() + " is out", "You have " + update.currentVersion() + ". Open the WalksyLib panel to install it.")
             .icon(Icons.UPDATE)
             .id("walksylib:update:" + update.modId())

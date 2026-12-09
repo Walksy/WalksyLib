@@ -1,7 +1,7 @@
 package main.walksy.lib.core.gui.animation;
 
 import main.walksy.lib.core.gui.style.UiStyle;
-import net.minecraft.util.Mth;
+import main.walksy.lib.core.utils.MathUtils;
 import org.jetbrains.annotations.NotNull;
 
 public final class ScreenAnimation {
@@ -49,7 +49,7 @@ public final class ScreenAnimation {
     }
 
     public float value() {
-        return this.ease(Mth.clamp(this.progress, 0f, 1f));
+        return this.ease(MathUtils.clamp(this.progress, 0f, 1f));
     }
 
     public void update(final float delta) {
@@ -67,7 +67,7 @@ public final class ScreenAnimation {
     }
 
     public PanelState compute(final int tx, final int ty, final int tw, final int th) {
-        final float raw = Mth.clamp(this.progress, 0f, 1f);
+        final float raw = MathUtils.clamp(this.progress, 0f, 1f);
         final float t = this.ease(raw);
         int x = tx;
         int y = ty;

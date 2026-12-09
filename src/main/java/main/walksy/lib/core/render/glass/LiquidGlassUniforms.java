@@ -1,5 +1,6 @@
 package main.walksy.lib.core.render.glass;
 
+import main.walksy.lib.core.platform.WLInput;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.glass.runtime.LiquidGlassAnim;
 import main.walksy.lib.core.WalksyLib;
@@ -14,7 +15,6 @@ import main.walksy.lib.core.render.gpu.Std140Size;
 import main.walksy.lib.core.render.gpu.Std140Writer;
 import main.walksy.lib.core.render.gpu.WLMapping;
 import main.walksy.lib.core.render.gpu.WLUniformBuffer;
-import net.minecraft.client.Minecraft;
 import org.joml.Matrix3x2f;
 
 import java.nio.ByteBuffer;
@@ -549,10 +549,9 @@ public final class LiquidGlassUniforms {
     private void stageSharedUniforms(final float popoverBoundary) {
         final AppearanceConfig appearance = WalksyLib.getInstance().getAppearancePage();
         final LiquidGlassAnim anim = WLRenderSystem.glassAnim();
-        final Minecraft mc = Minecraft.getInstance();
         final int outH = WLRenderSystem.targetHeight();
-        final double cursorX = mc.mouseHandler.xpos();
-        final double cursorY = mc.mouseHandler.ypos();
+        final double cursorX = WLInput.cursorX();
+        final double cursorY = WLInput.cursorY();
         final float scaleX = DevicePixels.perLogicalX();
         final float scaleY = DevicePixels.perLogicalY();
         final int fbH = outH;

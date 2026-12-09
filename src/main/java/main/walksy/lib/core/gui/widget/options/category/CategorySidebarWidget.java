@@ -10,12 +10,12 @@ import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.widget.WLWidget;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.gui.widget.ScrollGlide;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.util.Mth;
 
 public class CategorySidebarWidget extends WLWidget {
     private static final float PANEL_GAP = 10f;
@@ -95,8 +95,8 @@ public class CategorySidebarWidget extends WLWidget {
         if (!Float.isFinite(dt) || dt < 0f) {
             dt = 0f;
         }
-        final float slideT = smooth(Mth.clamp(p / SLIDE_END, 0f, 1f));
-        final float standT = smooth(Mth.clamp((p - SLIDE_END) / (1f - SLIDE_END), 0f, 1f));
+        final float slideT = smooth(MathUtils.clamp(p / SLIDE_END, 0f, 1f));
+        final float standT = smooth(MathUtils.clamp((p - SLIDE_END) / (1f - SLIDE_END), 0f, 1f));
         final float slide = (this.getWidth() + PANEL_GAP * this.uiScale) * (1f - slideT);
         final float scale = REST_SCALE + (1f - REST_SCALE) * standT;
         final float cx = this.getX() + this.getWidth() / 2f;
@@ -118,8 +118,8 @@ public class CategorySidebarWidget extends WLWidget {
                 .extract();
             graphics.enableScissor(Math.round(this.getX()), Math.round(this.getY()), Math.round(this.getX() + this.getWidth()), Math.round(this.getY() + this.getHeight()));
             try {
-                this.scrollTarget = Mth.clamp(this.scrollTarget, 0f, this.list.maxScroll(this.getHeight()));
-                this.scrollY = Mth.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dt), 0f, this.list.maxScroll(this.getHeight()));
+                this.scrollTarget = MathUtils.clamp(this.scrollTarget, 0f, this.list.maxScroll(this.getHeight()));
+                this.scrollY = MathUtils.clamp(this.glide.step(this.scrollY, this.scrollTarget, SCROLL_GLIDE_SPEED, dt), 0f, this.list.maxScroll(this.getHeight()));
                 final TextQueueMark textMark = WLRenderSystem.textMark();
                 WLRenderSystem.contentStratum().begin();
                 try {
@@ -144,7 +144,7 @@ public class CategorySidebarWidget extends WLWidget {
         if (max <= 0f || presence < 0.999f || !this.isMouseOver(mouseX, mouseY)) {
             return false;
         }
-        this.scrollTarget = Mth.clamp(this.scrollTarget - (float) scrollY * SCROLL_ROWS * this.list.rowHeight(), 0f, max);
+        this.scrollTarget = MathUtils.clamp(this.scrollTarget - (float) scrollY * SCROLL_ROWS * this.list.rowHeight(), 0f, max);
         return true;
     }
 

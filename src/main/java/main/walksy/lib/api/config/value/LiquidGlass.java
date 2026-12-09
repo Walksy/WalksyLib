@@ -4,12 +4,12 @@ import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
-import net.minecraft.util.Mth;
 
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import main.walksy.lib.core.utils.MathUtils;
 
 public record LiquidGlass(int blur, int tint, int tintStrength, int refraction, int shadow, int innerShadow, boolean shadows, int cornerRadius, float lensWidth, float fringe, Map<GlassParam, Float> advanced) {
     public static final int MAX_BLUR = 128;
@@ -36,15 +36,15 @@ public record LiquidGlass(int blur, int tint, int tintStrength, int refraction, 
     }
 
     public LiquidGlass {
-        blur = Mth.clamp(blur, 0, MAX_BLUR);
+        blur = MathUtils.clamp(blur, 0, MAX_BLUR);
         tint = tint < 0 ? THEME_TINT : tint & 0xFFFFFF;
-        tintStrength = Mth.clamp(tintStrength, 0, MAX_TINT_STRENGTH);
-        refraction = Mth.clamp(refraction, 0, MAX_REFRACTION);
-        shadow = Mth.clamp(shadow, 0, MAX_SHADOW);
-        innerShadow = Mth.clamp(innerShadow, 0, MAX_INNER_SHADOW);
-        cornerRadius = Mth.clamp(cornerRadius, 0, MAX_CORNER_RADIUS);
-        lensWidth = Mth.clamp(lensWidth, 0f, MAX_LENS_WIDTH);
-        fringe = Mth.clamp(fringe, 0f, MAX_FRINGE);
+        tintStrength = MathUtils.clamp(tintStrength, 0, MAX_TINT_STRENGTH);
+        refraction = MathUtils.clamp(refraction, 0, MAX_REFRACTION);
+        shadow = MathUtils.clamp(shadow, 0, MAX_SHADOW);
+        innerShadow = MathUtils.clamp(innerShadow, 0, MAX_INNER_SHADOW);
+        cornerRadius = MathUtils.clamp(cornerRadius, 0, MAX_CORNER_RADIUS);
+        lensWidth = MathUtils.clamp(lensWidth, 0f, MAX_LENS_WIDTH);
+        fringe = MathUtils.clamp(fringe, 0f, MAX_FRINGE);
         advanced = cleanAdvanced(advanced);
     }
 

@@ -9,6 +9,7 @@ import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -16,7 +17,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
-import net.minecraft.util.Mth;
 
 public final class TextFieldControl {
     public static final float ROW_HEIGHT_RATIO = 0.72f;
@@ -125,7 +125,7 @@ public final class TextFieldControl {
 
         @Override
         protected void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float a) {
-            final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f);
+            final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f);
             if (alpha <= 0.001f) {
                 return;
             }

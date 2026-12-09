@@ -1,6 +1,7 @@
 package main.walksy.lib.core.mixin.core.render.msdf;
 
 import main.walksy.lib.core.render.WLRenderSystem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,9 @@ public class MsdfGuiRendererMixin {
 
     @Inject(method = "draw", at = @At("RETURN"))
     private void walksylib$flushMsdfText(final CallbackInfo ci) {
+        if ((Object) this != ((GameRendererAccessor) Minecraft.getInstance().gameRenderer).walksylib$guiRenderer()) {
+            return;
+        }
         if (!this.draws.isEmpty()) {
             WLRenderSystem.flushText();
         }

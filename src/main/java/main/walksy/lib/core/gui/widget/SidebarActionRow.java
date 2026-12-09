@@ -11,7 +11,6 @@ import main.walksy.lib.core.utils.MathUtils;
 import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.function.BooleanSupplier;
-import net.minecraft.util.Mth;
 
 public final class SidebarActionRow extends WLWidget {
     private final PressGate gate = new PressGate();
@@ -50,7 +49,7 @@ public final class SidebarActionRow extends WLWidget {
         WLRenderSystem.cursors().requestControl(this.isHovered(), this.active);
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered ? 1f : 0f, HOVER_SPEED, dt);
         this.availAnim = MathUtils.approach(this.availAnim, this.active ? 1f : AVAIL_DIM, AVAIL_SPEED, dt);
-        final float alpha = Mth.clamp(this.getAlpha(), 0f, 1f) * this.availAnim;
+        final float alpha = MathUtils.clamp(this.getAlpha(), 0f, 1f) * this.availAnim;
         if (alpha <= 0.001f) {
             return;
         }

@@ -3,6 +3,8 @@ package main.walksy.lib.core.render;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -31,6 +33,7 @@ import org.joml.Matrix3x2fStack;
 public final class GuiContext {
     private static GuiGraphics lastExtractor;
     private static WLGraphics2D lastGraphics;
+    private static RenderPipeline invertPipeline;
     private static RenderPipeline cornerPipeline;
     private static RenderPipeline checkerPipeline;
     private static RenderPipeline bitmapTextPipeline;
@@ -165,7 +168,7 @@ public final class GuiContext {
     private static RenderPipeline pipeline(final WLElementKind kind) {
         return switch (kind) {
             case FLAT -> RenderPipelines.GUI;
-            case INVERT -> RenderPipelines.GUI_INVERT;
+            case INVERT -> invertPipeline();
             case TEXTURED, ROUNDED_TEXTURED -> RenderPipelines.GUI_TEXTURED;
             case PREMULTIPLIED -> RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA;
             case GRAYSCALE -> RenderPipelines.TEXT_INTENSITY;
@@ -174,6 +177,24 @@ public final class GuiContext {
             case BITMAP_TEXT -> bitmapTextPipeline();
             case BITMAP_TEXT_PIXEL -> pixelTextPipeline();
         };
+    }
+
+    private static RenderPipeline invertPipeline() {
+        if (invertPipeline == null) {
+            invertPipeline = RenderPipeline.builder()
+                .withLocation(Identifier.fromNamespaceAndPath("walksylib", "pipeline/gui_invert"))
+                .withVertexShader(Identifier.withDefaultNamespace("core/gui"))
+                .withFragmentShader(Identifier.withDefaultNamespace("core/gui"))
+                .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+                .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
+                .withBlend(new BlendFunction(SourceFactor.ONE_MINUS_DST_COLOR, DestFactor.ONE_MINUS_SRC_COLOR, SourceFactor.ONE, DestFactor.ZERO))
+                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withDepthWrite(false)
+                .build();
+            RenderSystem.getDevice().precompilePipeline(invertPipeline);
+        }
+        return invertPipeline;
     }
 
     private static RenderPipeline cornerPipeline() {

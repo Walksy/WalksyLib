@@ -25,7 +25,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
-import net.minecraft.util.Mth;
 
 public final class ColorPickerBody {
     private final PressGate swatchGate = new PressGate();
@@ -130,8 +129,8 @@ public final class ColorPickerBody {
     }
 
     public void applyBox(final double mouseX, final double mouseY, final float x0, final float x1, final float y0, final float y1) {
-        final float sat = Mth.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f);
-        final float v = Mth.clamp(1f - (float) ((mouseY - y0) / (y1 - y0)), 0f, 1f);
+        final float sat = MathUtils.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f);
+        final float v = MathUtils.clamp(1f - (float) ((mouseY - y0) / (y1 - y0)), 0f, 1f);
         this.onBox.accept(sat, v);
     }
 
@@ -162,7 +161,7 @@ public final class ColorPickerBody {
     }
 
     public void applyHue(final double mouseX, final float x0, final float x1) {
-        this.onHue.accept(Mth.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f));
+        this.onHue.accept(MathUtils.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f));
     }
 
     public void extractHexField(final WLGraphics2D graphics, final float x0, final float y0, final float w, final float h, final int mouseX, final int mouseY, final float delta, final float alpha) {

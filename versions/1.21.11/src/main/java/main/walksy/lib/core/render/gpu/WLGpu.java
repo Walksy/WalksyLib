@@ -65,6 +65,7 @@ public final class WLGpu {
             case OPAQUE -> builder.withoutBlend();
             case TRANSLUCENT -> builder.withBlend(BlendFunction.TRANSLUCENT);
             case PREMULTIPLIED -> builder.withBlend(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA);
+            case INVERT -> builder.withBlend(BlendFunction.INVERT);
         }
         final RenderPipeline built = builder.build();
         RenderSystem.getDevice().precompilePipeline(built);

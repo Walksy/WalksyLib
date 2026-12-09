@@ -18,6 +18,7 @@
 		"core.render.liquidglass.client.ScreenRenderMixin",
 		"core.render.perf.LoadingOverlayWarmupMixin",
 		"core.render.liquidglass.logical.LiquidGlassGameRendererMixin",
+		"core.render.msdf.GameRendererAccessor",
 		"core.render.msdf.MsdfGuiRendererMixin",
 		"core.render.preview.PictureInPictureCaptureMixin",
 		"core.render.preview.GuiRendererPreviewItemsMixin",

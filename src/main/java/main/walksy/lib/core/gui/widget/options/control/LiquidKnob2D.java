@@ -4,7 +4,6 @@ import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.utils.MathUtils;
-import net.minecraft.util.Mth;
 
 public final class LiquidKnob2D {
     private static final float AUTO_STIFFNESS = 3600f;
@@ -70,7 +69,7 @@ public final class LiquidKnob2D {
         final float dx = this.posSpringX.value - targetX01;
         final float dy = this.posSpringY.value - targetY01;
         final float dist = (float) Math.sqrt(dx * dx + dy * dy);
-        final float slideGlass = Mth.clamp(dist / LiquidKnob.MELT_BLEND_SPAN, 0f, 1f);
+        final float slideGlass = MathUtils.clamp(dist / LiquidKnob.MELT_BLEND_SPAN, 0f, 1f);
         final float materialTarget = UiStyle.minecraft() ? 0f : live ? 1f : slideGlass;
         this.materialAmount = MathUtils.approach(this.materialAmount, materialTarget, materialTarget > this.materialAmount ? LiquidKnob.MATERIAL_IN_SPEED : LiquidKnob.MATERIAL_OUT_SPEED, dt);
         if (live) {
@@ -86,8 +85,8 @@ public final class LiquidKnob2D {
         final float sizeAmount = Math.max(0f, Math.min(1.25f, this.sizeSpring.value));
         final float baseD = this.restDiameter + (this.pressDiameter - this.restDiameter) * sizeAmount;
         final float d = baseD * this.uiScale;
-        final float cx = travelMinX + (travelMaxX - travelMinX) * Mth.clamp(this.posSpringX.value, 0f, 1f);
-        final float cy = travelMinY + (travelMaxY - travelMinY) * Mth.clamp(this.posSpringY.value, 0f, 1f);
+        final float cx = travelMinX + (travelMaxX - travelMinX) * MathUtils.clamp(this.posSpringX.value, 0f, 1f);
+        final float cy = travelMinY + (travelMaxY - travelMinY) * MathUtils.clamp(this.posSpringY.value, 0f, 1f);
         GlassStyle knob = GlassStyle.lerp(this.restStyle, this.glassStyle, this.materialAmount);
         final float reachEase = this.materialAmount <= LiquidKnob.REACH_GATE_START ? 0f : (this.materialAmount - LiquidKnob.REACH_GATE_START) / (1f - LiquidKnob.REACH_GATE_START);
         knob.refractionReach(LENS_REACH * reachEase);
