@@ -14,10 +14,8 @@ import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 public final class ShieldStateDataTracker implements ShieldState {
@@ -34,6 +32,7 @@ public final class ShieldStateDataTracker implements ShieldState {
     private int localShieldCooldownTicks;
     private int currentTick;
     private @Nullable PendingBreak pendingBreak;
+    private @Nullable ItemStack shieldStack;
 
     private record PendingBreak(UUID target, int createdTick) {
     }
@@ -74,26 +73,29 @@ public final class ShieldStateDataTracker implements ShieldState {
             return;
         }
         this.currentTick++;
-        final Set<UUID> present = new HashSet<>();
+        int using = 0;
         for (final Player player : level.players()) {
-            final UUID uuid = player.getUUID();
-            present.add(uuid);
             if (this.isUsingShieldItem(player)) {
-                this.shieldUseTicks.merge(uuid, 1, Integer::sum);
-            } else {
-                this.shieldUseTicks.remove(uuid);
+                this.shieldUseTicks.merge(player.getUUID(), 1, Integer::sum);
+                using++;
+            } else if (!this.shieldUseTicks.isEmpty()) {
+                this.shieldUseTicks.remove(player.getUUID());
             }
         }
-        this.shieldUseTicks.keySet().retainAll(present);
-        this.localShieldCooldownTicks = client.player != null && localShieldOnCooldown(client.player) ? this.localShieldCooldownTicks + 1 : 0;
+        if (this.shieldUseTicks.size() != using) {
+            this.shieldUseTicks.keySet().removeIf(uuid -> level.getPlayerByUUID(uuid) == null);
+        }
+        this.localShieldCooldownTicks = client.player != null && this.localShieldOnCooldown(client.player) ? this.localShieldCooldownTicks + 1 : 0;
         if (this.pendingBreak != null && this.currentTick - this.pendingBreak.createdTick() >= 1) {
-            if (client.player == null || !localShieldOnCooldown(client.player)) {
+            if (client.player == null || !this.localShieldOnCooldown(client.player)) {
                 this.disable(level.getPlayerByUUID(this.pendingBreak.target()));
             }
             this.pendingBreak = null;
         }
-        this.cooldowns.replaceAll((uuid, ticks) -> ticks - 1);
-        this.cooldowns.values().removeIf(ticks -> ticks <= 0);
+        if (!this.cooldowns.isEmpty()) {
+            this.cooldowns.replaceAll((uuid, ticks) -> ticks - 1);
+            this.cooldowns.values().removeIf(ticks -> ticks <= 0);
+        }
     }
 
     private boolean interceptLocalBreak(final SoundAttributor.SoundHeard heard) {
@@ -138,7 +140,7 @@ public final class ShieldStateDataTracker implements ShieldState {
         }
         final LocalPlayer local = Minecraft.getInstance().player;
         if (player == local) {
-            return localShieldOnCooldown(local);
+            return this.localShieldOnCooldown(local);
         }
         return this.cooldowns.containsKey(player.getUUID());
     }
@@ -150,7 +152,7 @@ public final class ShieldStateDataTracker implements ShieldState {
         }
         final LocalPlayer local = Minecraft.getInstance().player;
         if (player == local) {
-            return local.getCooldowns().getCooldownPercent(new ItemStack(Items.SHIELD), 0);
+            return local.getCooldowns().getCooldownPercent(this.shieldStack(), 0);
         }
         final int remaining = this.cooldowns.getOrDefault(player.getUUID(), 0);
         return Math.max(0f, Math.min(1f, remaining / (float) COOLDOWN_TICKS));
@@ -190,8 +192,15 @@ public final class ShieldStateDataTracker implements ShieldState {
         return player.getWeaponItem().is(ItemTags.AXES);
     }
 
-    private static boolean localShieldOnCooldown(final LocalPlayer player) {
-        return player.getCooldowns().isOnCooldown(new ItemStack(Items.SHIELD));
+    private boolean localShieldOnCooldown(final LocalPlayer player) {
+        return player.getCooldowns().isOnCooldown(this.shieldStack());
+    }
+
+    private ItemStack shieldStack() {
+        if (this.shieldStack == null) {
+            this.shieldStack = new ItemStack(Items.SHIELD);
+        }
+        return this.shieldStack;
     }
 
 }

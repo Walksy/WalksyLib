@@ -133,9 +133,7 @@ public final class WLColor implements Tickable, CopyableValue<WLColor> {
             if (this.hue > 1f) {
                 this.hue = 0f;
             }
-            final WLColor newColor = getHSBColor(this.hue, this.saturation, this.brightness);
-            final WLColor newColorAlpha = new WLColor(newColor.getRed(), newColor.getGreen(), newColor.getBlue(), this.getAlpha());
-            this.value = newColorAlpha.getRGB();
+            this.syncValueFromHsb();
         }
         this.handlePulse();
     }
@@ -146,9 +144,7 @@ public final class WLColor implements Tickable, CopyableValue<WLColor> {
         }
         this.pulseTime += (float) this.pulseSpeed / 1000f;
         this.brightness = (float) ((Math.sin(this.pulseTime * 2 * Math.PI) + 1) / 2);
-        final WLColor newColor = getHSBColor(this.hue, this.saturation, this.brightness);
-        final WLColor newColorAlpha = new WLColor(newColor.getRed(), newColor.getGreen(), newColor.getBlue(), this.getAlpha());
-        this.value = newColorAlpha.getRGB();
+        this.syncValueFromHsb();
     }
 
     public static WLColor getHSBColor(final float h, final float s, final float b) {

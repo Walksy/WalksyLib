@@ -128,6 +128,16 @@ public final class LiquidGlassUniforms {
     private final float[] fastCandidates = new float[MAX_WIDGETS * 8];
     private final boolean[] fastCandidate = new boolean[MAX_WIDGETS];
     private final float[] fastRects = new float[8];
+    private final float[][] slotAltFast = new float[MAX_LAYERS][];
+    private final int[] slotAltFastCount = new int[MAX_LAYERS];
+    private final float[] altFastScratch = new float[MAX_WIDGETS * 8];
+    private final boolean[] altFastScratchValid = new boolean[MAX_WIDGETS];
+    private final List<WLUniformBuffer> fastVariants = new ArrayList<>();
+    private final List<FastDraw> fastDraws = new ArrayList<>();
+    private final int[] fastOrder = new int[MAX_WIDGETS];
+    private ByteBuffer fastVariantStaging;
+    private int fastVariantsUsed;
+    private int customFastAt = -1;
     private final float[] fastKept = new float[8];
     private final float[] fastBodies = new float[MAX_WIDGETS * 4];
     private final float[] fastDepth = new float[MAX_WIDGETS];
@@ -149,6 +159,7 @@ public final class LiquidGlassUniforms {
     private static final int LIT_FROM_BLUR_MAX_RADIUS = 16;
     private static final int CUSTOM_VOLATILE_BYTES = 32;
     private static final float FAST_INTERIOR_EDGE_REACH = 28f;
+    private static final float FAST_TEXT_HOLE_PAD = 4f;
     private static final float LENS_ZONE = 3f;
     private static final float LENS_ZONE_FRAC = 0.9f;
     private static final float LENS_POWER = 4f;
@@ -228,7 +239,11 @@ public final class LiquidGlassUniforms {
         return (argb & 0xFF) / 255f;
     }
 
+    public record FastDraw(int x, int y, int width, int height, WLUniformBuffer custom) {
+    }
+
     public void beginFrame(final double dtSeconds) {
+        this.fastVariantsUsed = 0;
         if (this.uploaded) {
             this.fades.keySet().retainAll(this.fadesSeen);
             this.fadesSeen.clear();
@@ -599,6 +614,7 @@ public final class LiquidGlassUniforms {
                 b.putFloat(this.textUsed ? 1f : 0f);
                 b.putFloat(over && !layered ? 1f : 0f);
                 final boolean strata = this.slotHasStrata(slot);
+                this.customFastAt = (b.buffer().position() + 15) & ~15;
                 for (int rect = 0; rect < 2; rect++) {
                     final int at = slot * 8 + rect * 4;
                     if (strata) {
@@ -1143,6 +1159,7 @@ public final class LiquidGlassUniforms {
         this.slotReadRegionEmpty[slotIdx] = true;
         this.slotNeedsScene[slotIdx] = false;
         this.slotFastIndex[slotIdx] = 0;
+        this.slotAltFastCount[slotIdx] = 0;
         Arrays.fill(this.fastCandidate, false);
         this.fastBodyCount = 0;
         for (int rect = 0; rect < 2; rect++) {
@@ -1182,6 +1199,7 @@ public final class LiquidGlassUniforms {
             }
         }
         final boolean ownNormals = !repulsion && (positives <= 1 || maxSmoothing == 0f);
+        final float[] textHole = this.textUsed ? WLRenderSystem.earlyTextBounds().toDeviceRect() : null;
         final float smoothSlack = (positives > 1 ? kSum * 0.25f * fbH : 0f) + 2f;
         float bx0 = Float.MAX_VALUE;
         float by0 = Float.MAX_VALUE;
@@ -1258,16 +1276,15 @@ public final class LiquidGlassUniforms {
                 for (int rect = 0; rect < 2; rect++) {
                     final float insetX = rect == 0 ? corner : depth;
                     final float insetY = rect == 0 ? depth : corner;
-                    final float fx0 = Math.max(rx0 + insetX, scX0 + 1f);
-                    final float fy0 = Math.max(ry0 + insetY, scY0 + 1f);
-                    final float fx1 = Math.min(rx1 - insetX, scX1 - 1f);
-                    final float fy1 = Math.min(ry1 - insetY, scY1 - 1f);
                     final int ct = i * 8 + rect * 4;
-                    if (fx1 > fx0 && fy1 > fy0) {
-                        this.fastCandidates[ct] = fx0;
-                        this.fastCandidates[ct + 1] = fy0;
-                        this.fastCandidates[ct + 2] = fx1;
-                        this.fastCandidates[ct + 3] = fy1;
+                    this.fastCandidates[ct] = Math.max(rx0 + insetX, scX0 + 1f);
+                    this.fastCandidates[ct + 1] = Math.max(ry0 + insetY, scY0 + 1f);
+                    this.fastCandidates[ct + 2] = Math.min(rx1 - insetX, scX1 - 1f);
+                    this.fastCandidates[ct + 3] = Math.min(ry1 - insetY, scY1 - 1f);
+                    if (textHole != null) {
+                        carveFastRect(this.fastCandidates, ct, textHole);
+                    }
+                    if (this.fastCandidates[ct + 2] > this.fastCandidates[ct] && this.fastCandidates[ct + 3] > this.fastCandidates[ct + 1]) {
                         this.fastCandidate[i] = true;
                     } else {
                         this.fastCandidates[ct] = 1f;
@@ -1355,7 +1372,7 @@ public final class LiquidGlassUniforms {
                 this.slotWidgetBounds[slotIdx][wb + 3] = wy1;
             }
         }
-        this.pickFastInterior(slotIdx, slotWidgets.size(), repulsion, kSum * fbH);
+        this.pickFastInterior(slotIdx, slotWidgets, repulsion, kSum * fbH);
         final int base = slotIdx * 4;
         this.slotBounds[base] = bx0;
         this.slotBounds[base + 1] = by0;
@@ -1371,7 +1388,8 @@ public final class LiquidGlassUniforms {
         this.slotReadRegion[base + 3] = ty1;
     }
 
-    private void pickFastInterior(final int slotIdx, final int size, final boolean repulsion, final float kSumPx) {
+    private void pickFastInterior(final int slotIdx, final List<LiquidGlassGuiElementRenderState> slotWidgets, final boolean repulsion, final float kSumPx) {
+        final int size = slotWidgets.size();
         if (size == 1) {
             if (this.fastCandidate[0]) {
                 System.arraycopy(this.fastCandidates, 0, this.slotFastRect, slotIdx * 8, 8);
@@ -1420,6 +1438,8 @@ public final class LiquidGlassUniforms {
                     rects[rect * 4 + 3] = 0f;
                 }
             }
+            System.arraycopy(rects, 0, this.altFastScratch, i * 8, 8);
+            this.altFastScratchValid[i] = area > 0f;
             if (area > bestArea) {
                 bestArea = area;
                 best = i;
@@ -1429,14 +1449,154 @@ public final class LiquidGlassUniforms {
         if (best >= 0) {
             System.arraycopy(kept, 0, this.slotFastRect, slotIdx * 8, 8);
             this.slotFastIndex[slotIdx] = best;
+            this.collectAltFast(slotIdx, slotWidgets, best);
+        }
+    }
+
+    private void collectAltFast(final int slotIdx, final List<LiquidGlassGuiElementRenderState> slotWidgets, final int best) {
+        final GlassStyle bestStyle = slotWidgets.get(best).style();
+        if (this.slotAltFast[slotIdx] == null) {
+            this.slotAltFast[slotIdx] = new float[MAX_WIDGETS * 8];
+        }
+        int count = 0;
+        for (int i = 0; i < slotWidgets.size(); i++) {
+            if (!this.fastCandidate[i] || !this.altFastScratchValid[i] || !fastStyleEqual(slotWidgets.get(i).style(), bestStyle)) {
+                continue;
+            }
+            System.arraycopy(this.altFastScratch, i * 8, this.slotAltFast[slotIdx], count * 8, 8);
+            count++;
+        }
+        this.slotAltFastCount[slotIdx] = count;
+    }
+
+    private static boolean fastStyleEqual(final GlassStyle a, final GlassStyle b) {
+        return a.getTintColor() == b.getTintColor() && a.getTintAlpha() == b.getTintAlpha() && a.getBlurRadius() == b.getBlurRadius()
+            && a.hasBlurFalloff() == b.hasBlurFalloff() && a.getRefFresnelHardness() == b.getRefFresnelHardness()
+            && a.getRefFresnelFactor() == b.getRefFresnelFactor() && a.getGlareRange() == b.getGlareRange() && a.getGlareHardness() == b.getGlareHardness()
+            && a.getToneFloor() == b.getToneFloor() && a.getToneCeiling() == b.getToneCeiling() && a.getChroma() == b.getChroma()
+            && a.getBevelHeight() == b.getBevelHeight() && a.getOpacity() == b.getOpacity();
+    }
+
+    public @org.jetbrains.annotations.Nullable List<FastDraw> fastDraws(final int slot, final int[][] boxes) {
+        if (slot < 0 || slot >= this.slotCount || this.slotAltFastCount[slot] < 2 || this.slotHasStrata(slot) || this.customFastAt < 0 || this.customUploaded[slot] == null) {
+            return null;
+        }
+        final float[] alt = this.slotAltFast[slot];
+        final int altCount = this.slotAltFastCount[slot];
+        this.fastDraws.clear();
+        for (final int[] box : boxes) {
+            final int bx0 = box[0];
+            final int by0 = box[1];
+            final int bx1 = box[0] + box[2];
+            final int by1 = box[1] + box[3];
+            int found = 0;
+            for (int k = 0; k < altCount; k++) {
+                final int at = k * 8 + (alt[k * 8 + 2] > alt[k * 8] ? 0 : 4);
+                if (alt[at] < bx1 && alt[at + 2] > bx0 && alt[at + 1] < by1 && alt[at + 3] > by0) {
+                    this.fastOrder[found++] = k;
+                }
+            }
+            if (found == 0) {
+                this.fastDraws.add(new FastDraw(box[0], box[1], box[2], box[3], this.customUniforms[slot]));
+                continue;
+            }
+            for (int a = 1; a < found; a++) {
+                final int key = this.fastOrder[a];
+                int b = a - 1;
+                while (b >= 0 && altBottom(alt, this.fastOrder[b]) > altBottom(alt, key)) {
+                    this.fastOrder[b + 1] = this.fastOrder[b];
+                    b--;
+                }
+                this.fastOrder[b + 1] = key;
+            }
+            boolean stacked = true;
+            for (int a = 1; a < found && stacked; a++) {
+                stacked = altTop(alt, this.fastOrder[a - 1]) <= altBottom(alt, this.fastOrder[a]);
+            }
+            if (!stacked) {
+                this.fastDraws.add(new FastDraw(box[0], box[1], box[2], box[3], this.customUniforms[slot]));
+                continue;
+            }
+            int y = by0;
+            for (int a = 0; a < found; a++) {
+                final int k = this.fastOrder[a];
+                final int yEnd = a == found - 1 ? by1 : Math.max(y, Math.min(by1, (int) Math.floor((altTop(alt, k) + altBottom(alt, this.fastOrder[a + 1])) * 0.5f)));
+                if (yEnd > y) {
+                    this.fastDraws.add(new FastDraw(bx0, y, box[2], yEnd - y, this.fastVariant(slot, alt, k)));
+                }
+                y = yEnd;
+            }
+        }
+        return this.fastDraws;
+    }
+
+    private static float altBottom(final float[] alt, final int k) {
+        final int at = k * 8;
+        return Math.min(alt[at + 2] > alt[at] ? alt[at + 1] : Float.MAX_VALUE, alt[at + 6] > alt[at + 4] ? alt[at + 5] : Float.MAX_VALUE);
+    }
+
+    private static float altTop(final float[] alt, final int k) {
+        final int at = k * 8;
+        return Math.max(alt[at + 2] > alt[at] ? alt[at + 3] : -Float.MAX_VALUE, alt[at + 6] > alt[at + 4] ? alt[at + 7] : -Float.MAX_VALUE);
+    }
+
+    private WLUniformBuffer fastVariant(final int slot, final float[] alt, final int k) {
+        if (this.fastVariantsUsed == this.fastVariants.size()) {
+            this.fastVariants.add(WLRenderSystem.uniformBuffer("walksylib CustomUniforms fast " + this.fastVariants.size(), this.customUniformsSize));
+        }
+        final WLUniformBuffer target = this.fastVariants.get(this.fastVariantsUsed++);
+        if (this.fastVariantStaging == null || this.fastVariantStaging.capacity() != this.customUniformsSize) {
+            this.fastVariantStaging = ByteBuffer.allocateDirect(this.customUniformsSize).order(ByteOrder.nativeOrder());
+        }
+        final ByteBuffer staged = this.fastVariantStaging.clear();
+        staged.put(this.customUploaded[slot].clear());
+        for (int i = 0; i < 8; i++) {
+            staged.putFloat(this.customFastAt + i * 4, alt[k * 8 + i]);
+        }
+        try (final WLMapping map = target.map()) {
+            map.data().put(staged.clear());
+        }
+        return target;
+    }
+
+    private static void carveFastRect(final float[] rects, final int at, final float[] hole) {
+        final float fx0 = rects[at];
+        final float fy0 = rects[at + 1];
+        final float fx1 = rects[at + 2];
+        final float fy1 = rects[at + 3];
+        final float hx0 = hole[0] - FAST_TEXT_HOLE_PAD;
+        final float hy0 = hole[1] - FAST_TEXT_HOLE_PAD;
+        final float hx1 = hole[2] + FAST_TEXT_HOLE_PAD;
+        final float hy1 = hole[3] + FAST_TEXT_HOLE_PAD;
+        if (fx1 <= fx0 || fy1 <= fy0 || hx0 >= fx1 || hx1 <= fx0 || hy0 >= fy1 || hy1 <= fy0) {
+            return;
+        }
+        final float left = (Math.min(hx0, fx1) - fx0) * (fy1 - fy0);
+        final float right = (fx1 - Math.max(hx1, fx0)) * (fy1 - fy0);
+        final float below = (fx1 - fx0) * (Math.min(hy0, fy1) - fy0);
+        final float above = (fx1 - fx0) * (fy1 - Math.max(hy1, fy0));
+        final float best = Math.max(Math.max(left, right), Math.max(below, above));
+        if (best <= 0f) {
+            rects[at] = 1f;
+            rects[at + 1] = 1f;
+            rects[at + 2] = 0f;
+            rects[at + 3] = 0f;
+        } else if (best == left) {
+            rects[at + 2] = Math.min(hx0, fx1);
+        } else if (best == right) {
+            rects[at] = Math.max(hx1, fx0);
+        } else if (best == below) {
+            rects[at + 3] = Math.min(hy0, fy1);
+        } else {
+            rects[at + 1] = Math.max(hy1, fy0);
         }
     }
 
     private boolean fastInteriorAllowed(final GlassStyle s, final int blurRadius) {
-        if (blurRadius <= 0 || s.hasBlurFalloff() || s.getOpacity() < 1f || s.getSmoothing() < 0f || s.getRefractionShift() != 0f || LiquidGlassConstants.PIXELATED_GRID || WLRenderSystem.glassAnim().debugStep() <= 1.5f) {
+        if (blurRadius < 0 || s.hasBlurFalloff() || s.getOpacity() < 1f || s.getSmoothing() < 0f || s.getRefractionShift() != 0f || LiquidGlassConstants.PIXELATED_GRID || WLRenderSystem.glassAnim().debugStep() <= 1.5f) {
             return false;
         }
-        if (this.textUsed && (s.getBakesText() || s.getLayer() > this.earlyTextBoundary)) {
+        if (this.textUsed && (s.getLayer() > this.earlyTextBoundary || (s.getBakesText() && (s.holdsText() || Math.abs(s.getTextScale() - 1f) > 0.0001f)))) {
             return false;
         }
         if (this.contentUsed && s.getLayer() > CONTENT_LAYER) {

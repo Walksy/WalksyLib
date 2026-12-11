@@ -19,6 +19,7 @@ public final class ServerOptOuts {
     private static final int NOTICE_COOLDOWN_TICKS = 40;
     private final Map<String, Registered> registered = new LinkedHashMap<>();
     private int currentTick;
+    private boolean anyPending;
 
     private static final class Registered {
         private final Mod mod;
@@ -117,14 +118,20 @@ public final class ServerOptOuts {
 
     void tick() {
         this.currentTick++;
+        if (!this.anyPending) {
+            return;
+        }
+        this.anyPending = false;
         for (final Registered found : this.registered.values()) {
             if (found.pending && this.currentTick - found.lastNoticeTick >= NOTICE_COOLDOWN_TICKS) {
                 this.announce(found);
             }
+            this.anyPending |= found.pending;
         }
     }
 
     void reset() {
+        this.anyPending = false;
         for (final Map.Entry<String, Registered> entry : this.registered.entrySet()) {
             entry.getValue().optOut.apply(entry.getKey(), false, "", Map.of());
             entry.getValue().shown = ServerOptOut.Shown.NOTHING;
@@ -137,6 +144,7 @@ public final class ServerOptOuts {
     private void announce(final Registered found) {
         if (found.noticed && this.currentTick - found.lastNoticeTick < NOTICE_COOLDOWN_TICKS) {
             found.pending = true;
+            this.anyPending = true;
             return;
         }
         found.pending = false;

@@ -110,7 +110,9 @@ public final class SoundAttributor<T> {
 
     public void tick() {
         this.currentTick++;
-        this.entries.values().removeIf(this::isExpired);
+        if (!this.entries.isEmpty()) {
+            this.entries.values().removeIf(this::isExpired);
+        }
     }
 
     public void clear() {

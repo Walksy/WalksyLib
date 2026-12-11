@@ -14,6 +14,7 @@ import main.walksy.lib.api.config.PathUtils;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,8 @@ public final class HudSpaces {
     private static final long LIVE_CROSSHAIR_GRACE_FRAMES = 2L;
     private final Map<String, HudSpace> spaces = new LinkedHashMap<>();
     private final List<HudSpace> created = new ArrayList<>();
+    private final Map<String, List<HudSpace>> byMod = new HashMap<>();
+    private List<HudSpace> snapshot;
     private boolean dirty;
     private boolean loaded;
     private JsonObject saved;
@@ -142,6 +145,7 @@ public final class HudSpaces {
             this.applySaved(space);
         }
         this.spaces.put(id, space);
+        this.invalidate();
         return space;
     }
 
@@ -170,22 +174,38 @@ public final class HudSpaces {
         held.bind(id);
         this.applySaved(held);
         this.spaces.put(id, held);
+        this.invalidate();
     }
 
     public synchronized List<HudSpace> all() {
         this.ensureLoaded();
-        return List.copyOf(this.spaces.values());
+        if (this.snapshot == null) {
+            this.snapshot = List.copyOf(this.spaces.values());
+        }
+        return this.snapshot;
     }
 
-    public List<HudSpace> forMod(final String modId) {
+    public synchronized List<HudSpace> forMod(final String modId) {
+        final List<HudSpace> all = this.all();
+        final List<HudSpace> cached = this.byMod.get(modId);
+        if (cached != null) {
+            return cached;
+        }
         final String prefix = modId + ":";
         final List<HudSpace> mine = new ArrayList<>();
-        for (final HudSpace space : this.all()) {
+        for (final HudSpace space : all) {
             if (space.id() != null && space.id().startsWith(prefix)) {
                 mine.add(space);
             }
         }
-        return mine;
+        final List<HudSpace> result = List.copyOf(mine);
+        this.byMod.put(modId, result);
+        return result;
+    }
+
+    private void invalidate() {
+        this.snapshot = null;
+        this.byMod.clear();
     }
 
     public List<HudSpace> visible() {
@@ -272,6 +292,7 @@ public final class HudSpaces {
 
     public synchronized void reset() {
         this.spaces.clear();
+        this.invalidate();
         this.created.clear();
         this.loaded = false;
         this.dirty = false;

@@ -35,6 +35,14 @@ public final class OverlayBounds {
         this.any = true;
     }
 
+    public void add(final OverlayBounds other) {
+        if (!other.any) {
+            return;
+        }
+        this.add(other.left, other.top);
+        this.add(other.right, other.bottom);
+    }
+
     public boolean isEmpty() {
         return !this.any;
     }

@@ -13,20 +13,50 @@ public final class PixelGridRenderer {
     }
 
     public static void render(final WLGraphics2D graphics, final PixelGrid grid, final float x, final float y, final int pixelSize, final int gapSize, final boolean blend) {
-        final WLElementKind kind = blend ? WLElementKind.INVERT : WLElementKind.FLAT;
-        final Matrix3x2f pose = new Matrix3x2f(graphics.pose());
-        final WLRect scissor = graphics.scissor();
-        for (int gy = 0; gy < grid.getHeight(); gy++) {
-            for (int gx = 0; gx < grid.getWidth(); gx++) {
-                final int color = grid.getColor(gx, gy);
-                if (color == 0) {
-                    continue;
+        final int width = grid.getWidth();
+        final int height = grid.getHeight();
+        final int step = pixelSize + gapSize;
+        int count = 0;
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (int gy = 0; gy < height; gy++) {
+            for (int gx = 0; gx < width; gx++) {
+                if (grid.getColor(gx, gy) != 0) {
+                    count++;
+                    minX = Math.min(minX, gx);
+                    minY = Math.min(minY, gy);
+                    maxX = Math.max(maxX, gx);
+                    maxY = Math.max(maxY, gy);
                 }
-                final float px = x + gx * (pixelSize + gapSize);
-                final float py = y + gy * (pixelSize + gapSize);
-                add(graphics, new CellQuad(kind, pose, px, py, px + pixelSize, py + pixelSize, color, scissor));
             }
         }
+        if (count == 0) {
+            return;
+        }
+        final short[] cells = new short[count * 2];
+        final int[] colors = new int[count];
+        int index = 0;
+        for (int gy = minY; gy <= maxY; gy++) {
+            for (int gx = minX; gx <= maxX; gx++) {
+                final int color = grid.getColor(gx, gy);
+                if (color != 0) {
+                    cells[index * 2] = (short) gx;
+                    cells[index * 2 + 1] = (short) gy;
+                    colors[index] = color;
+                    index++;
+                }
+            }
+        }
+        final Matrix3x2f pose = new Matrix3x2f(graphics.pose());
+        final WLRect scissor = graphics.scissor();
+        final float left = x + minX * step;
+        final float top = y + minY * step;
+        final float right = x + maxX * step + pixelSize;
+        final float bottom = y + maxY * step + pixelSize;
+        final WLRect bounds = WLRect.clipped(new WLRect((int) left, (int) top, (int) (right - left), (int) (bottom - top)).transformMaxBounds(pose), scissor);
+        add(graphics, new GridQuads(blend ? WLElementKind.INVERT : WLElementKind.FLAT, pose, x, y, step, pixelSize, cells, colors, scissor, bounds));
     }
 
     private static void add(final WLGraphics2D graphics, final WLElement element) {
@@ -41,23 +71,20 @@ public final class PixelGridRenderer {
         }
     }
 
-    private record CellQuad(WLElementKind kind, Matrix3x2f pose, float x0, float y0, float x1, float y1, int col, @Nullable WLRect scissorArea, @Nullable WLRect bounds) implements WLElement {
-
-        CellQuad(final WLElementKind kind, final Matrix3x2f pose, final float x0, final float y0, final float x1, final float y1, final int col, final @Nullable WLRect scissorArea) {
-            this(kind, pose, x0, y0, x1, y1, col, scissorArea, boundsOf(x0, y0, x1, y1, pose, scissorArea));
-        }
-
-        private static @Nullable WLRect boundsOf(final float x0, final float y0, final float x1, final float y1, final Matrix3x2f pose, final @Nullable WLRect scissor) {
-            final WLRect rect = new WLRect((int) x0, (int) y0, (int) (x1 - x0), (int) (y1 - y0)).transformMaxBounds(pose);
-            return WLRect.clipped(rect, scissor);
-        }
-
+    private record GridQuads(WLElementKind kind, Matrix3x2f pose, float x, float y, int step, int pixelSize, short[] cells, int[] colors, @Nullable WLRect scissorArea, @Nullable WLRect bounds) implements WLElement {
         @Override
         public void emit(final WLVertexSink sink) {
-            sink.posed(this.pose, this.x0, this.y0).color(this.col);
-            sink.posed(this.pose, this.x0, this.y1).color(this.col);
-            sink.posed(this.pose, this.x1, this.y1).color(this.col);
-            sink.posed(this.pose, this.x1, this.y0).color(this.col);
+            for (int i = 0; i < this.colors.length; i++) {
+                final float x0 = this.x + this.cells[i * 2] * this.step;
+                final float y0 = this.y + this.cells[i * 2 + 1] * this.step;
+                final float x1 = x0 + this.pixelSize;
+                final float y1 = y0 + this.pixelSize;
+                final int col = this.colors[i];
+                sink.posed(this.pose, x0, y0).color(col);
+                sink.posed(this.pose, x0, y1).color(col);
+                sink.posed(this.pose, x1, y1).color(col);
+                sink.posed(this.pose, x1, y0).color(col);
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.gpu.WLFilter;
 import main.walksy.lib.core.render.gpu.WLPass;
 import main.walksy.lib.core.render.gpu.WLTexture;
+import main.walksy.lib.core.render.gpu.WLUniformBuffer;
 import main.walksy.lib.core.render.perf.UiProfiler;
 import org.jetbrains.annotations.Nullable;
 
@@ -279,6 +280,7 @@ public final class LiquidGlassComposite {
                 runtime.buildBlurs(over ? mainTarget : sceneView, radii, blurRegion);
             }
             final int[][] boxes = unscissored ? null : uniforms.getPassScissors(slot, fbW, fbH);
+            final List<LiquidGlassUniforms.FastDraw> draws = boxes == null ? null : uniforms.fastDraws(slot, boxes);
             final WLTexture fallback = over ? runtime.getBlurredViewForRadius(radii.get(0)) : sceneView;
             if (WalksyLibConstants.DEV_BUILD) {
                 UiProfiler.end(UiProfiler.Section.BLUR);
@@ -319,9 +321,21 @@ public final class LiquidGlassComposite {
                     pass.noScissor();
                     pass.drawFullscreenQuad();
                 } else {
-                    for (final int[] box : boxes) {
-                        pass.scissor(box[0], box[1], box[2], box[3]);
-                        pass.drawFullscreenQuad();
+                    if (draws == null) {
+                        for (final int[] box : boxes) {
+                            pass.scissor(box[0], box[1], box[2], box[3]);
+                            pass.drawFullscreenQuad();
+                        }
+                    } else {
+                        WLUniformBuffer bound = uniforms.getCustomUniformsBuffer(slot);
+                        for (final LiquidGlassUniforms.FastDraw draw : draws) {
+                            if (draw.custom() != bound) {
+                                bound = draw.custom();
+                                pass.uniform("CustomUniforms", bound);
+                            }
+                            pass.scissor(draw.x(), draw.y(), draw.width(), draw.height());
+                            pass.drawFullscreenQuad();
+                        }
                     }
                 }
             }

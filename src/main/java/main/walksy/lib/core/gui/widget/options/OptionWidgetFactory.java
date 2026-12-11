@@ -91,11 +91,7 @@ public final class OptionWidgetFactory {
             final int gapBefore = anyGroup ? groupGap : 0;
             anyGroup = true;
             final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(group, x, y, w, groupHeaderHeight, ctx.cardLayer()));
-            for (final Option<?> option : group.getOptions()) {
-                for (final AbstractWidget row : addRow(scroll, option, ctx, rowGap, rowHeight, rebuild, watch)) {
-                    header.addRow(row);
-                }
-            }
+            addCardRows(scroll, header, group.getOptions(), ctx, rowGap, rowHeight, rebuild, watch);
         }
         boolean firstLoose = true;
         for (final Option<?> option : looseOptions) {
@@ -197,11 +193,7 @@ public final class OptionWidgetFactory {
             final int gapBefore = first ? 0 : groupGap;
             first = false;
             final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(scope.heading(), x, y, w, groupHeaderHeight, ctx.cardLayer()));
-            for (final Option<?> option : matches) {
-                for (final AbstractWidget row : addRow(scroll, option, ctx, rowGap, rowHeight, rebuild, watch)) {
-                    header.addRow(row);
-                }
-            }
+            addCardRows(scroll, header, matches, ctx, rowGap, rowHeight, rebuild, watch);
         }
         if (!any && emptyState != null) {
             scroll.addChild(0, emptyState);
@@ -230,6 +222,38 @@ public final class OptionWidgetFactory {
                 }
             }
         }
+    }
+
+    private static void addCardRows(final ScrollPanel scroll, final OptionGroupHeaderWidget header, final List<Option<?>> options, final RowContext ctx, final int gap, final int rowHeight, final Runnable onPageChanged, final ShownWatch watch) {
+        final int groupGap = Math.round(GROUP_GAP_BASE * WLScreen.uiScaleFactor());
+        OptionGroupHeaderWidget card = header;
+        boolean split = false;
+        for (final Option<?> option : options) {
+            if (!watch.shown(option)) {
+                continue;
+            }
+            if (split) {
+                card = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, ctx.cardLayer()));
+            }
+            for (final AbstractWidget row : addRow(scroll, option, ctx, split ? 0 : gap, rowHeight, onPageChanged, watch)) {
+                card.addRow(row);
+            }
+            split = opensNestedCards(option, watch);
+        }
+    }
+
+    private static boolean opensNestedCards(final Option<?> option, final ShownWatch watch) {
+        if (option.isPageList()) {
+            return watch.anyShown(option.getActivePageOptions());
+        }
+        if (option.isPageSelector()) {
+            for (final Option<?> child : option.getActivePageOptions()) {
+                if (watch.shown(child) && opensNestedCards(child, watch)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static List<AbstractWidget> addRow(final ScrollPanel scroll, final Option<?> option, final RowContext ctx, final int gap, final int rowHeight, final Runnable onPageChanged, final ShownWatch watch) {
@@ -270,11 +294,7 @@ public final class OptionWidgetFactory {
         final List<OptionGroup> groups = option.getActivePageGroups();
         if (groups.isEmpty()) {
             OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(title, x, y, w, groupHeaderHeight, ctx.cardLayer()));
-            for (final Option<?> child : page) {
-                for (final AbstractWidget row : addRow(scroll, child, ctx, nestedRowGap, rowHeight, onPageChanged, watch)) {
-                    header.addRow(row);
-                }
-            }
+            addCardRows(scroll, header, page, ctx, nestedRowGap, rowHeight, onPageChanged, watch);
             return List.of(listRow);
         }
         boolean first = true;
@@ -285,11 +305,7 @@ public final class OptionWidgetFactory {
             final String groupTitle = first ? title : group.getName();
             first = false;
             final OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(groupTitle, x, y, w, groupHeaderHeight, ctx.cardLayer()));
-            for (final Option<?> child : group.getOptions()) {
-                for (final AbstractWidget row : addRow(scroll, child, ctx, nestedRowGap, rowHeight, onPageChanged, watch)) {
-                    header.addRow(row);
-                }
-            }
+            addCardRows(scroll, header, group.getOptions(), ctx, nestedRowGap, rowHeight, onPageChanged, watch);
         }
         return List.of(listRow);
     }

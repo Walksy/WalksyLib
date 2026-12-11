@@ -24,6 +24,8 @@ import org.joml.Matrix4f;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,8 +48,52 @@ public final class BitmapTextRenderQueue {
     private static final WLVertexBuffer DEV_VERTS = WLRenderSystem.vertexBuffer("walksylib bitmap text verts (dev)");
     private static final WLVertexBuffer TOP_VERTS = WLRenderSystem.vertexBuffer("walksylib bitmap text verts (top)");
     private static final Supplier<String> PASS_LABEL = () -> "walksylib bitmap text";
+    private static final Map<WLVertexBuffer, VertexCache> CACHES = new IdentityHashMap<>();
 
     private record Item(BitmapFontAtlas atlas, float layoutScale, String text, Matrix3x2f pose, float x, float y, int color, @Nullable WLRect scissor, @Nullable ContentStretch stretch, boolean snap) {}
+
+    private record Key(BitmapFontAtlas atlas, float layoutScale, String text, Matrix3x2f pose, float x, float y, int color, boolean snap, float perX, float perY) {}
+
+    private record Entry(Item item, @Nullable Built built) {}
+
+    private static final class Built {
+        private final int glyphs;
+        private final OverlayBounds bounds = new OverlayBounds();
+        private byte @Nullable [] bytes;
+
+        private Built(final int glyphs) {
+            this.glyphs = glyphs;
+        }
+    }
+
+    private static final class VertexCache {
+        private Map<Key, Built> current = new HashMap<>();
+        private Map<Key, Built> previous = new HashMap<>();
+
+        private void nextFrame() {
+            final Map<Key, Built> dropped = this.previous;
+            this.previous = this.current;
+            this.current = dropped;
+            this.current.clear();
+        }
+
+        private Built resolve(final Item item, final float perX, final float perY) {
+            final Key key = new Key(item.atlas(), item.layoutScale(), item.text(), item.pose(), item.x(), item.y(), item.color(), item.snap(), perX, perY);
+            final Built hit = this.current.get(key);
+            if (hit != null) {
+                return hit;
+            }
+            final Built last = this.previous.get(key);
+            final Built built = last != null && last.bytes != null ? last : new Built(last != null ? last.glyphs : item.atlas().countRenderable(item.text()));
+            if (last != null && built.bytes == null && built.glyphs > 0) {
+                final ByteBuffer heap = ByteBuffer.allocate(built.glyphs * 4 * MsdfRenderQueue.VERTEX_STRIDE).order(ByteOrder.nativeOrder());
+                item.atlas().buildVerticesRaw(heap, item.pose(), item.text(), item.x(), item.y(), item.color(), built.bounds, item.layoutScale(), null, item.snap());
+                built.bytes = heap.array();
+            }
+            this.current.put(key, built);
+            return built;
+        }
+    }
 
     private BitmapTextRenderQueue() {
     }
@@ -175,9 +221,13 @@ public final class BitmapTextRenderQueue {
             return;
         }
         record GroupKey(BitmapFontAtlas atlas, @Nullable WLRect scissor, boolean stretched, boolean smooth) {}
-        final Map<GroupKey, List<Item>> byAtlas = new LinkedHashMap<>();
+        final VertexCache cache = CACHES.computeIfAbsent(vertexSlot, slot -> new VertexCache());
+        cache.nextFrame();
+        final float perX = DevicePixels.perLogicalX();
+        final float perY = DevicePixels.perLogicalY();
+        final Map<GroupKey, List<Entry>> byAtlas = new LinkedHashMap<>();
         GroupKey key = null;
-        List<Item> bucket = null;
+        List<Entry> bucket = null;
         for (final Item item : queue) {
             final boolean stretched = item.stretch() != null;
             final boolean smooth = item.atlas().pixelArt() ? Math.abs(item.layoutScale() - Math.round(item.layoutScale())) > 1e-4f : !item.snap();
@@ -185,19 +235,19 @@ public final class BitmapTextRenderQueue {
                 key = new GroupKey(item.atlas(), item.scissor(), stretched, smooth);
                 bucket = byAtlas.computeIfAbsent(key, k -> new ArrayList<>());
             }
-            bucket.add(item);
+            bucket.add(new Entry(item, stretched ? null : cache.resolve(item, perX, perY)));
         }
         final Matrix4f modelView = MODEL_VIEW.setTranslation(0f, 0f, -11000f);
         final WLTransform transform = WLRenderSystem.transform(modelView);
-        record Group(BitmapFontAtlas atlas, @Nullable WLRect scissor, boolean stretched, boolean smooth, List<Item> items, int totalGlyphs, int byteOffset, int byteLength) {}
+        record Group(BitmapFontAtlas atlas, @Nullable WLRect scissor, boolean stretched, boolean smooth, List<Entry> items, int totalGlyphs, int byteOffset, int byteLength) {}
         final List<Group> groups = new ArrayList<>();
         int totalBytes = 0;
         for (final var entry : byAtlas.entrySet()) {
             final BitmapFontAtlas atlas = entry.getKey().atlas();
-            final List<Item> items = entry.getValue();
+            final List<Entry> items = entry.getValue();
             int totalGlyphs = 0;
-            for (final Item it : items) {
-                totalGlyphs += atlas.countRenderable(it.text());
+            for (final Entry it : items) {
+                totalGlyphs += it.built() != null ? it.built().glyphs : atlas.countRenderable(it.item().text());
             }
             if (totalGlyphs == 0) {
                 continue;
@@ -218,7 +268,16 @@ public final class BitmapTextRenderQueue {
             buf.order(ByteOrder.nativeOrder());
             for (final Group group : groups) {
                 buf.position(group.byteOffset());
-                for (final Item item : group.items()) {
+                for (final Entry entry : group.items()) {
+                    final Built built = entry.built();
+                    if (built != null && built.bytes != null) {
+                        buf.put(built.bytes);
+                        if (bounds != null) {
+                            bounds.add(built.bounds);
+                        }
+                        continue;
+                    }
+                    final Item item = entry.item();
                     group.atlas().buildVerticesRaw(buf, item.pose(), item.text(), item.x(), item.y(), item.color(), bounds, item.layoutScale(), item.stretch(), item.snap());
                 }
             }

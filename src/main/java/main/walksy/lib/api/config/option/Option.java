@@ -70,6 +70,7 @@ public final class Option<T> {
     private String sourceName;
     private boolean sourceIsLibrary;
     private String activePageId;
+    private int pagesVersion;
 
     public Option(final OptionBuilder<T, ?> builder) {
         this.name = builder.name();
@@ -232,6 +233,10 @@ public final class Option<T> {
         return this.pages != null || this.pageFactory != null;
     }
 
+    public int getPagesVersion() {
+        return this.pagesVersion;
+    }
+
     public Map<String, List<Option<?>>> getPages() {
         if (this.pageFactory != null) {
             return this.syncPages();
@@ -243,19 +248,24 @@ public final class Option<T> {
         final Object value = this.getValue();
         final List<?> ids = value instanceof List<?> list ? list : List.of();
         final Map<String, List<Option<?>>> synced = new LinkedHashMap<>();
+        boolean built = false;
         for (final Object raw : ids) {
             if (!(raw instanceof String id) || id.isEmpty() || synced.containsKey(id)) {
                 continue;
             }
             List<Option<?>> page = this.dynamicPages.get(id);
             if (page == null) {
-                final List<Option<?>> built = this.pageFactory.apply(id);
-                page = built == null ? List.of() : List.copyOf(built);
+                final List<Option<?>> created = this.pageFactory.apply(id);
+                page = created == null ? List.of() : List.copyOf(created);
                 for (final Option<?> nested : page) {
                     nested.stampSource(this.sourceName, this.sourceIsLibrary);
                 }
+                built = true;
             }
             synced.put(id, page);
+        }
+        if (built || synced.size() != this.dynamicPages.size()) {
+            this.pagesVersion++;
         }
         this.dynamicPages.clear();
         this.dynamicPages.putAll(synced);

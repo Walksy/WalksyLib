@@ -1,6 +1,7 @@
 package main.walksy.lib.core.render.gpu;
 
 import com.mojang.blaze3d.opengl.GlProgram;
+import com.mojang.blaze3d.opengl.Uniform;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL31;
 
@@ -38,6 +39,9 @@ final class WLUniformBlocks {
             if (index != GL31.GL_INVALID_INDEX) {
                 GL31.glUniformBlockBinding(id, index, binding(name));
             }
+        }
+        for (final Uniform uniform : program.getUniforms()) {
+            uniform.setLocation(Uniform.glGetUniformLocation(id, uniform.getName()));
         }
     }
 

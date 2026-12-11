@@ -1559,6 +1559,9 @@ public class WalksyLibPanelScreen extends WLScreen {
         }
         this.updateResetButtonVisibility();
         if (this.pendingSwap != null) {
+            if (this.swapClosesPopover && this.activePopover.isOpen()) {
+                this.activePopover.close();
+            }
             if (this.appearanceSwap >= APPEARANCE_SWAP_FLIP && (!this.swapClosesPopover || !this.activePopover.isOpen())) {
                 this.finishSwap();
             }
