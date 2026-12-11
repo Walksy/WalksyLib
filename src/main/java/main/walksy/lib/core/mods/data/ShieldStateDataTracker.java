@@ -54,6 +54,7 @@ public final class ShieldStateDataTracker implements ShieldState {
         this.localShieldCooldownTicks = 0;
         this.currentTick = 0;
         this.pendingBreak = null;
+        this.shieldStack = null;
     }
 
     public void disable(@Nullable final Player player) {

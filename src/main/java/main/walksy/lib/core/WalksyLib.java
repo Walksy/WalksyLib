@@ -41,6 +41,7 @@ import main.walksy.lib.core.config.internal.LogsConfig;
 import main.walksy.lib.core.config.internal.UpdateConfig;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
@@ -156,8 +157,26 @@ public final class WalksyLib {
     }
 
     public void onSoundEvent(final Holder<SoundEvent> sound, final double x, final double y, final double z) {
-        if (Minecraft.getInstance().isSameThread()) {
+        final Minecraft client = Minecraft.getInstance();
+        if (client.isSameThread()) {
             this.soundAttributors.onSound(sound, x, y, z);
+        } else {
+            client.execute(() -> this.soundAttributors.onSound(sound, x, y, z));
+        }
+    }
+
+    public void onSoundEntityEvent(final Holder<SoundEvent> sound, final int entityId) {
+        final Minecraft client = Minecraft.getInstance();
+        if (!client.isSameThread()) {
+            client.execute(() -> this.onSoundEntityEvent(sound, entityId));
+            return;
+        }
+        if (client.level == null) {
+            return;
+        }
+        final Entity entity = client.level.getEntity(entityId);
+        if (entity != null) {
+            this.soundAttributors.onSound(sound, entity.getX(), entity.getY(), entity.getZ());
         }
     }
 
