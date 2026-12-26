@@ -142,11 +142,10 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         final int textColor = conflicted ? conflictColor() : available ? LABEL_COLOR() : LABEL_COLOR_DISABLED();
         final int glyphColor = available ? Theme.get().secondaryLabel() : LABEL_COLOR_DISABLED();
         final float contentX = this.pillX0 + (this.pillW - contentWidth) / 2f;
-        final float capHeight = textSize * 0.59043f;
-        final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
+        final float textY = Fonts.REGULAR.topForCenter(this.pillY0 + this.pillH / 2f, textSize, 0.59043f);
         ResetButton.lift(false, () -> this.feel.content(graphics, () -> {
             Icons.KEYBOARD.extract(graphics, contentX, this.pillY0 + (this.pillH - glyphSize) / 2f, glyphSize, ColorUtils.withAlpha(glyphColor, alpha));
-            Fonts.REGULAR.extract(graphics, text, contentX + glyphSize + glyphGap, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(textColor, alpha));
+            Fonts.REGULAR.extract(graphics, text, contentX + glyphSize + glyphGap, textY, textSize, ColorUtils.withAlpha(textColor, alpha));
         }));
         this.extractConflicts(graphics);
     }
