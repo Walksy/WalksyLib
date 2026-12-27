@@ -8,6 +8,7 @@ import main.walksy.lib.core.render.perf.PerformanceMonitorWindow;
 import main.walksy.lib.core.render.perf.UiProfiler;
 import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLGraphics2D;
+import main.walksy.lib.core.render.font.Fonts;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -27,6 +28,7 @@ public abstract class WLScreen extends ScreenBridge {
 
     private static final float MIN_WINDOW_FIT = 0.25f;
     private static final float BASE_UI_SCALE = 1.42f;
+    public static final float REFERENCE_UNIT_PIXELS = TARGET_GUI_SCALE * BASE_UI_SCALE * 1080f / REFERENCE_WINDOW_HEIGHT;
     private static final float WARM_OPACITY = 0.004f;
 
     protected final Screen parent;
@@ -37,6 +39,12 @@ public abstract class WLScreen extends ScreenBridge {
         super(Component.literal(title));
         this.parent = parent;
         WalksyLib.getInstance().getOfflineRegistries().warm();
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        Fonts.prepareInBackground(uiScaleFactor());
     }
 
     @Override
@@ -61,6 +69,9 @@ public abstract class WLScreen extends ScreenBridge {
 
     @Override
     protected final void renderFrame(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float gameDelta) {
+        if (!this.warmedWidgets) {
+            WLRenderSystem.holdFrameDelta();
+        }
         final float delta = WLRenderSystem.frameDeltaTicks();
         WLRenderSystem.beginScreenFrame();
         WalksyLib.getInstance().getOfflineRegistries().bindIfReady();

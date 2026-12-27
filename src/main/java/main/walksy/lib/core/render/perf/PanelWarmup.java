@@ -2,16 +2,23 @@ package main.walksy.lib.core.render.perf;
 
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.WalksyLibConstants;
+import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
+import main.walksy.lib.core.platform.WLClient;
+import main.walksy.lib.core.render.GuiContext;
 import main.walksy.lib.core.render.WLGraphics2D;
+import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.font.Fonts;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 
 public final class PanelWarmup {
     private static final String TITLE = "Warmup";
+    private static final int SETTLED_FRAMES = 10;
     private boolean done;
     private boolean requested;
     private long deferredDelayMs;
+    private int framesSinceLoading;
 
     public void request() {
         if (!this.done) {
@@ -21,6 +28,37 @@ public final class PanelWarmup {
 
     public boolean pending() {
         return this.requested && !this.done && this.ready();
+    }
+
+    public void catchUp(final WLGraphics2D graphics) {
+        if (this.done) {
+            return;
+        }
+        if (WLClient.overlay() != null || !this.ready()) {
+            this.framesSinceLoading = 0;
+            return;
+        }
+        this.framesSinceLoading++;
+        final Screen screen = WLClient.screen();
+        if (screen instanceof WLScreen) {
+            this.done = screen instanceof WalksyLibPanelScreen;
+            return;
+        }
+        if (this.framesSinceLoading < SETTLED_FRAMES) {
+            return;
+        }
+        if (!GuiContext.vanillaBatching()) {
+            this.request();
+            return;
+        }
+        if (WLRenderSystem.glassUniforms().claimGlassPass(graphics)) {
+            this.onLoadingFinished(graphics);
+        }
+    }
+
+    public void abandon(final Throwable reason) {
+        this.done = true;
+        WalksyLib.getLogger().err("Panel warmup skipped, the first opening may stutter: " + reason);
     }
 
     public void deferDelay(final long ms) {
@@ -53,7 +91,7 @@ public final class PanelWarmup {
 
     private boolean ready() {
         final Minecraft client = Minecraft.getInstance();
-        return client != null && client.level == null && Fonts.SFPRO_DISPLAY != null && client.getWindow().getGuiScaledWidth() > 0 && client.getWindow().getGuiScaledHeight() > 0;
+        return client != null && Fonts.SFPRO_DISPLAY != null && client.getWindow().getGuiScaledWidth() > 0 && client.getWindow().getGuiScaledHeight() > 0;
     }
 
     private void warm(final WLGraphics2D graphics) {
@@ -63,9 +101,12 @@ public final class PanelWarmup {
         final WalksyLibPanelScreen screen = new WalksyLibPanelScreen(null, TITLE);
         try {
             screen.init(width, height);
+            screen.warmPages();
             screen.warmFrame(graphics);
+            WLRenderSystem.warmGlass();
         } finally {
             screen.removed();
         }
+        Fonts.prepareOversampledInBackground();
     }
 }

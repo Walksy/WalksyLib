@@ -7,6 +7,7 @@ import main.walksy.lib.core.render.gpu.WLGpu;
 import main.walksy.lib.core.render.gpu.WLTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import org.jetbrains.annotations.Nullable;
 
 public final class OffscreenPanelWarmup {
     private static final String SNAPSHOT_LABEL = "walksylib warmup snapshot";
@@ -15,7 +16,21 @@ public final class OffscreenPanelWarmup {
     }
 
     public static boolean pending() {
-        return WLRenderSystem.supportsTextureCopy() && WalksyLib.getInstance().getPanelWarmup().pending();
+        return WalksyLib.getInstance().getPanelWarmup().pending();
+    }
+
+    private static @Nullable WLTexture takeSnapshot() {
+        if (!WLRenderSystem.supportsTextureCopy()) {
+            return null;
+        }
+        final WLTexture snapshot = WLRenderSystem.colorTexture(SNAPSHOT_LABEL, WLRenderSystem.targetWidth(), WLRenderSystem.targetHeight());
+        try {
+            WLRenderSystem.copyMainTo(snapshot);
+        } catch (final RuntimeException broken) {
+            snapshot.close();
+            throw broken;
+        }
+        return snapshot;
     }
 
     public static void runIfPending() {
@@ -24,10 +39,17 @@ public final class OffscreenPanelWarmup {
         }
         final long startedAt = System.nanoTime();
         final Minecraft client = Minecraft.getInstance();
-        final WLTexture snapshot = WLRenderSystem.colorTexture(SNAPSHOT_LABEL, WLRenderSystem.targetWidth(), WLRenderSystem.targetHeight());
-        WLRenderSystem.copyMainTo(snapshot);
+        final WLTexture snapshot;
         try {
-            WLGpu.clearMainDepth();
+            snapshot = takeSnapshot();
+        } catch (final RuntimeException broken) {
+            WalksyLib.getInstance().getPanelWarmup().abandon(broken);
+            return;
+        }
+        try {
+            if (snapshot != null) {
+                WLGpu.clearMainDepth();
+            }
             final GuiGraphics extractor = new GuiGraphics(client, client.renderBuffers().bufferSource());
             GuiContext.beginFrame(extractor);
             try {
@@ -40,8 +62,10 @@ public final class OffscreenPanelWarmup {
             WLRenderSystem.flushText();
             WLRenderSystem.renderGlassTop();
         } finally {
-            WLGpu.copyToMain(snapshot);
-            snapshot.close();
+            if (snapshot != null) {
+                WLGpu.copyToMain(snapshot);
+                snapshot.close();
+            }
         }
         WalksyLib.getInstance().getPanelWarmup().deferDelay((System.nanoTime() - startedAt) / 1_000_000L);
     }

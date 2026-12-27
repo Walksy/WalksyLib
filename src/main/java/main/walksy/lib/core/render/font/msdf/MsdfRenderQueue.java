@@ -159,7 +159,7 @@ public final class MsdfRenderQueue {
         if (projectionUbo == null) {
             projectionUbo = WLRenderSystem.uniformBuffer("walksylib text projection", 64);
         }
-        final Matrix4f proj = PROJECTION.setOrtho(0f, DevicePixels.logicalWidth(), DevicePixels.logicalHeight(), 0f, 1000f, 21000f);
+        final Matrix4f proj = PROJECTION.setOrtho(0f, DevicePixels.logicalWidth(), DevicePixels.logicalHeight(), 0f, 1000f, 14000f);
         try (final WLMapping map = projectionUbo.map()) {
             map.writer().putMat4f(proj);
         }

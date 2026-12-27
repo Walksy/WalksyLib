@@ -1,4 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.types;
+import main.walksy.lib.core.render.WLRenderSystem;
+import main.walksy.lib.core.render.Cursors;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.api.config.option.Option;
@@ -16,6 +18,7 @@ import main.walksy.lib.core.gui.widget.options.RowContext;
 public class NumberOptionWidget extends OptionRowWidget<Number> {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x40B3E0L);
     private final SliderControl slider;
+    private boolean labelPress;
 
     public NumberOptionWidget(final Option<Number> option, final RowContext ctx, final int x, final int y, final int width, final int height) {
         super(option, ctx, x, y, width, height);
@@ -67,9 +70,14 @@ public class NumberOptionWidget extends OptionRowWidget<Number> {
         return String.format(Locale.ROOT, "%." + decimals + "f", v.doubleValue());
     }
 
+    private boolean isOverLabel(final double mouseX, final double mouseY) {
+        return this.isOverOldRow(mouseX, mouseY) && !this.slider.isOverField(mouseX, mouseY) && !this.slider.isOverTrack(mouseX, mouseY);
+    }
+
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
         this.slider.setAvailability(this.availability());
+        WLRenderSystem.cursors().requestIf(available && this.isOverLabel(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY), Cursors.Cursor.POINTER);
         this.slider.extractInRow(graphics, dt, this.controlAreaX(), this.getX() + this.getWidth() - PADDING * this.uiScale, this.getY(), this.rowLabelHeight(), this.bandAlpha(), mouseX, mouseY, dt);
     }
 
@@ -77,6 +85,11 @@ public class NumberOptionWidget extends OptionRowWidget<Number> {
     public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.isInteractive()) {
             return false;
+        }
+        this.labelPress = this.isOverLabel(event.x(), event.y());
+        if (this.labelPress) {
+            this.slider.setFieldFocused(true);
+            return true;
         }
         if (this.slider.isOverField(event.x(), event.y())) {
             this.slider.setFieldFocused(true);
@@ -94,7 +107,7 @@ public class NumberOptionWidget extends OptionRowWidget<Number> {
     @Override
     public boolean mouseDragged(final MouseButtonEvent event, final double dragX, final double dragY) {
         if (this.slider.isFieldFocused()) {
-            return this.slider.fieldDragged(event, dragX, dragY);
+            return !this.labelPress && this.slider.fieldDragged(event, dragX, dragY);
         }
         if (this.slider.isDragging() && this.isInteractive()) {
             this.slider.dragTo(event.x());

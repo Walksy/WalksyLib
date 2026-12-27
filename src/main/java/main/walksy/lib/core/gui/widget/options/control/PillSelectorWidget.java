@@ -38,6 +38,9 @@ public final class PillSelectorWidget<T> {
     private static final float ROW_HOVER_HIGHLIGHT = 0.5f;
     private static final float ROW_INSET_X = 4f;
     private static final float ROW_INSET_Y = 3f;
+    private static final float MIN_WIDTH = 40f;
+    private static final float PILL_HEIGHT = 16f;
+    private static final float LIST_ROW_RATIO = 1.4f;
     private static final float DIM_ALPHA = 0.75f;
     private static final float MATERIALIZE_IN_SECONDS = 0.24f;
     private static final float MATERIALIZE_OUT_SECONDS = 0.2f;
@@ -64,7 +67,10 @@ public final class PillSelectorWidget<T> {
     private float screenH;
     private boolean localAnchors;
     private int maxVisibleRows = Integer.MAX_VALUE;
+    private float maxWidth = Float.MAX_VALUE;
+    private float maxHeight = Float.MAX_VALUE;
     private boolean popoverActive;
+    private PressGate.Target extraArea = (x, y) -> false;
     private float landing;
     private float hoverAnim;
 
@@ -94,6 +100,14 @@ public final class PillSelectorWidget<T> {
         return ResetButton.knobStyle(ControlLayers.KNOB);
     }
 
+    public void maxWidth(final float width) {
+        this.maxWidth = Math.max(MIN_WIDTH * this.uiScale, width);
+    }
+
+    public void maxHeight(final float height) {
+        this.maxHeight = height;
+    }
+
     private float widestValueWidth(final float textSize) {
         float widest = 0f;
         for (final T v : this.values) {
@@ -108,12 +122,12 @@ public final class PillSelectorWidget<T> {
     }
 
     public void extract(final WLGraphics2D graphics, final float alpha, final float x1, final float rowY, final float rowHeight, final int mouseX, final int mouseY, final float delta) {
-        final float pillH = 16f * this.uiScale;
+        final float pillH = Math.min(PILL_HEIGHT * this.uiScale, this.maxHeight);
         final float pillY = rowY + (rowHeight - pillH) / 2f;
         final String name = this.label.apply(this.value.get());
         final float size = OptionRowWidget.LABEL_SIZE * this.uiScale;
         final float chevronSize = size * 0.7f;
-        final float pillW = this.preferredWidth();
+        final float pillW = Math.min(this.preferredWidth(), this.maxWidth);
         final float pillX0 = x1 - pillW;
         this.pillX0 = pillX0;
         this.pillY0 = pillY;
@@ -156,14 +170,20 @@ public final class PillSelectorWidget<T> {
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
         final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
         final float textX = this.pillX0 + TEXT_INSET * this.uiScale;
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, name, textX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         final float chevronX = this.pillX0 + this.pillW - 8f * this.uiScale - chevronSize;
+        final String shown = this.pillW < this.preferredWidth() ? Fonts.SFPRO_DISPLAY_MEDIUM.truncate(name, size, chevronX - textX) : name;
+        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, shown, textX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         final float chevronY = this.pillY0 + (this.pillH - chevronSize) / 2f;
         Icons.CHEVRON.extractRotated(graphics, chevronX, chevronY, chevronSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha), 90f);
     }
 
+    public PillSelectorWidget<T> extraArea(final PressGate.Target area) {
+        this.extraArea = area;
+        return this;
+    }
+
     public boolean isOverPill(final double mouseX, final double mouseY) {
-        return mouseX >= this.pillX0 && mouseX < this.pillX0 + this.pillW && mouseY >= this.pillY0 && mouseY < this.pillY0 + this.pillH;
+        return this.extraArea.contains(mouseX, mouseY) || mouseX >= this.pillX0 && mouseX < this.pillX0 + this.pillW && mouseY >= this.pillY0 && mouseY < this.pillY0 + this.pillH;
     }
 
     private GlassStyle flatBase() {
@@ -193,6 +213,10 @@ public final class PillSelectorWidget<T> {
         return new LiquidRect(this.screenX0 + (this.feel.x() - this.pillX0) * sx, this.screenY0 + (this.feel.y() - this.pillY0) * sy, this.feel.w() * sx, h, h / 2f);
     }
 
+    private float listWidth() {
+        return this.pillW <= 0f ? this.screenW : this.screenW * Math.max(1f, this.preferredWidth() / this.pillW);
+    }
+
     public boolean isOpen() {
         return this.popoverActive;
     }
@@ -210,9 +234,9 @@ public final class PillSelectorWidget<T> {
             }
         }
         final LiquidRect anchor = this.screenRect();
-        final float rowHeight = this.pillH * 1.4f;
+        final float rowHeight = PILL_HEIGHT * this.uiScale * LIST_ROW_RATIO;
         final float textSize = OptionRowWidget.LABEL_SIZE * this.uiScale;
-        final float targetX = this.screenX0;
+        final float targetX = this.screenX0 + this.screenW - this.listWidth();
         final float targetY = this.screenY0 + this.screenH / 2f - rowHeight / 2f;
         this.popoverActive = true;
         this.openAt.accept(anchor, targetX, targetY, new ValueListPopover(reordered, rowHeight, textSize));
@@ -235,6 +259,7 @@ public final class PillSelectorWidget<T> {
         private boolean closing;
         private T confirmedForClose;
         private final LiquidRect start = PillSelectorWidget.this.pressedScreenRect();
+        private LiquidRect morphRect;
 
         ValueListPopover(final List<T> constants, final float rowHeight, final float textSize) {
             this.constants = constants;
@@ -296,6 +321,11 @@ public final class PillSelectorWidget<T> {
         }
 
         @Override
+        public void morphFrame(final LiquidRect current) {
+            this.morphRect = current;
+        }
+
+        @Override
         public LiquidRect liveAnchor() {
             return PillSelectorWidget.this.screenRect();
         }
@@ -317,7 +347,7 @@ public final class PillSelectorWidget<T> {
 
         @Override
         public int preferredWidth() {
-            return Math.round(PillSelectorWidget.this.pillW);
+            return Math.round(Math.max(PillSelectorWidget.this.pillW, PillSelectorWidget.this.preferredWidth()));
         }
 
         @Override
@@ -370,36 +400,64 @@ public final class PillSelectorWidget<T> {
             final float rowInsetX = ROW_INSET_X * uiScale;
             final float rowInsetY = ROW_INSET_Y * uiScale;
             final float rowRadius = (this.rowHeight - rowInsetY * 2f) / 2f;
+            final PillSelectorWidget<T> pill = PillSelectorWidget.this;
+            final float driftX = pill.screenX0 - panelX;
+            final float driftY = pill.screenY0 + pill.screenH / 2f - (panelY + this.rowHeight / 2f);
+            final float rowsX = panelX + (Math.abs(driftX) < 1f ? driftX : 0f);
+            final float rowsY = panelY + (Math.abs(driftY) < 1f ? driftY : 0f);
+            final float settleLin = MathUtils.clamp(this.materialize, 0f, 1f);
+            final float settle = settleLin * settleLin * (3f - 2f * settleLin);
+            final float span = panelH - pill.screenH;
+            final float progress = this.morphRect != null && span > 1f ? MathUtils.clamp((this.morphRect.h() - pill.screenH) / span, 0f, 1f) : settle;
+            final float travel = progress * progress * (3f - 2f * progress);
+            int hero = 0;
+            if (this.confirmedForClose != null) {
+                final int chosen = this.constants.indexOf(this.confirmedForClose);
+                hero = chosen >= 0 ? chosen : 0;
+            }
             for (int i = 0; i < this.constants.size(); i++) {
-                if (this.confirmedForClose != null && i != 0 && this.constants.get(i).equals(this.confirmedForClose)) {
+                if (i == hero) {
                     continue;
                 }
-                final float ry0 = panelY + i * this.rowHeight - scroll;
+                final float ry0 = rowsY + i * this.rowHeight - scroll;
                 if (ry0 + this.rowHeight <= panelY || ry0 >= panelY + panelH) {
                     continue;
                 }
-                final boolean selected = i == 0;
+                final boolean current = i == 0;
                 final boolean hovered = !this.closing && mouseX >= panelX && mouseX < panelX + panelW && mouseY >= panelY && mouseY < panelY + panelH && mouseY >= ry0 && mouseY < ry0 + this.rowHeight;
                 WLRenderSystem.cursors().requestIf(hovered, Cursors.Cursor.POINTER);
                 this.hoverAnim[i] = MathUtils.approach(this.hoverAnim[i], hovered ? 1f : 0f, HOVER_SPEED, dtSeconds);
-                if (!selected && this.hoverAnim[i] > 0.001f) {
-                    ModWidget.extractHighlight(graphics, panelX + rowInsetX, ry0 + rowInsetY, panelW - rowInsetX * 2f, this.rowHeight - rowInsetY * 2f, rowRadius, reveal * this.hoverAnim[i] * ROW_HOVER_HIGHLIGHT);
+                if (!current && this.hoverAnim[i] > 0.001f) {
+                    ModWidget.extractHighlight(graphics, rowsX + rowInsetX, ry0 + rowInsetY, panelW - rowInsetX * 2f, this.rowHeight - rowInsetY * 2f, rowRadius, reveal * this.hoverAnim[i] * ROW_HOVER_HIGHLIGHT);
                 }
-                final String text = selected && this.confirmedForClose != null ? PillSelectorWidget.this.label.apply(this.confirmedForClose) : PillSelectorWidget.this.label.apply(this.constants.get(i));
-                final float baseline = selected ? PillSelectorWidget.this.screenY0 + PillSelectorWidget.this.screenH / 2f + capHeight * 0.5f - scroll : ry0 + this.rowHeight / 2f + capHeight * 0.5f;
+                final float baseline = ry0 + this.rowHeight / 2f + capHeight * 0.5f;
                 final float top = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, this.textSize);
-                final float textX = (selected ? PillSelectorWidget.this.screenX0 : panelX) + TEXT_INSET * uiScale;
-                final float textAlpha = selected ? this.hostAlpha : reveal;
-                final float brightness = Math.max(this.hoverAnim[i], selected ? 1f : 0f);
+                final float brightness = Math.max(this.hoverAnim[i], current ? 1f : 0f);
                 final float colorAlpha = DIM_ALPHA + (1f - DIM_ALPHA) * brightness;
-                final var font = selected ? Fonts.SFPRO_DISPLAY_MEDIUM : Fonts.SFPRO_DISPLAY;
-                font.extract(graphics, text, textX, top, this.textSize, ColorUtils.withAlpha(Theme.get().label(), textAlpha * colorAlpha));
-                if (selected) {
-                    final float chevronSize = this.textSize * 0.7f;
-                    final float chevronX = PillSelectorWidget.this.screenX0 + PillSelectorWidget.this.screenW - 8f * uiScale - chevronSize;
-                    final float chevronY = PillSelectorWidget.this.screenY0 + (PillSelectorWidget.this.screenH - chevronSize) / 2f - scroll;
-                    Icons.CHEVRON.extractRotated(graphics, chevronX, chevronY, chevronSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), this.hostAlpha), 90f);
-                }
+                final var font = current ? Fonts.SFPRO_DISPLAY_MEDIUM : Fonts.SFPRO_DISPLAY;
+                font.extract(graphics, pill.label.apply(this.constants.get(i)), rowsX + TEXT_INSET * uiScale, top, this.textSize, ColorUtils.withAlpha(Theme.get().label(), reveal * colorAlpha));
+            }
+            this.hoverAnim[hero] = 0f;
+            final float pillCenterY = pill.screenY0 + pill.screenH / 2f;
+            final float slotCenterY = rowsY + hero * this.rowHeight + this.rowHeight / 2f - scroll;
+            final float heroCenterY = pillCenterY + (slotCenterY - pillCenterY) * travel;
+            final float heroX = pill.screenX0 + (rowsX - pill.screenX0) * travel;
+            final float heroScale = 1f + pill.feel.grow() * (1f - travel);
+            final var pose = graphics.pose();
+            pose.pushMatrix();
+            try {
+                final float pivotX = heroX + pill.screenW / 2f;
+                pose.translate(pivotX, heroCenterY);
+                pose.scale(heroScale, heroScale);
+                pose.translate(-pivotX, -heroCenterY);
+                final float top = Fonts.SFPRO_DISPLAY.topForBaseline(heroCenterY + capHeight * 0.5f, this.textSize);
+                Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, pill.label.apply(this.constants.get(hero)), heroX + TEXT_INSET * uiScale, top, this.textSize, ColorUtils.withAlpha(Theme.get().label(), this.hostAlpha));
+                final float chevronSize = this.textSize * 0.7f;
+                final float chevronX = heroX + pill.listWidth() - 8f * uiScale - chevronSize;
+                final float chevronY = heroCenterY - chevronSize / 2f;
+                Icons.CHEVRON.extractRotated(graphics, chevronX, chevronY, chevronSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), this.hostAlpha), 90f);
+            } finally {
+                pose.popMatrix();
             }
         }
 

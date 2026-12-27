@@ -82,7 +82,7 @@ public class PopoverDemoOptionWidget extends OptionRowWidget<PopoverDemo> {
 
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
-        this.buttonSize = this.rowLabelHeight() * BUTTON_RATIO;
+        this.buttonSize = this.controlHeight(this.rowLabelHeight() * BUTTON_RATIO);
         this.buttonX = this.getX() + this.getWidth() - PADDING * this.uiScale - this.buttonSize;
         this.buttonY = this.getY() + (this.rowLabelHeight() - this.buttonSize) / 2f;
         this.stepPress(dt);
@@ -103,6 +103,9 @@ public class PopoverDemoOptionWidget extends OptionRowWidget<PopoverDemo> {
     }
 
     private boolean isOverButton(final double mouseX, final double mouseY) {
+        if (this.isOverOldRow(mouseX, mouseY)) {
+            return true;
+        }
         final float slop = 2f * this.uiScale;
         return mouseX >= this.buttonX - slop && mouseX <= this.buttonX + this.buttonSize + slop && mouseY >= this.buttonY - slop && mouseY <= this.buttonY + this.buttonSize + slop;
     }

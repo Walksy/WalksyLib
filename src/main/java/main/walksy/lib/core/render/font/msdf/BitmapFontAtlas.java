@@ -38,6 +38,7 @@ final class BitmapFontAtlas {
     private final float baselinePx;
     private final int physicalSize;
     private boolean pixelArt;
+    private BitmapFontAtlas batch = this;
     private @Nullable WLTexture linearTexture;
     private @Nullable WLTexture nearestTexture;
 
@@ -65,21 +66,31 @@ final class BitmapFontAtlas {
         this.physicalSize = physicalSize;
     }
 
-    static BitmapFontAtlas pixel(final AbstractTexture texture, final int textureWidth, final int textureHeight, final int[] cellWidths, final int cell, final int stride, final int ascent) {
+    static BitmapFontAtlas pixel(final AbstractTexture texture, final int textureWidth, final int textureHeight, final int[] cellWidths, final int cell, final int stride, final int ascent, final int shadow) {
+        return pixelCells(texture, textureWidth, textureHeight, cellWidths, cell, stride, ascent, shadow, 0, 0);
+    }
+
+    static BitmapFontAtlas pixelShadow(final BitmapFontAtlas owner, final int textureWidth, final int textureHeight, final int[] cellWidths, final int cell, final int stride, final int ascent, final int shadow, final int top) {
+        final BitmapFontAtlas atlas = pixelCells(owner.texture, textureWidth, textureHeight, cellWidths, cell, stride, ascent, shadow, shadow, top);
+        atlas.batch = owner;
+        return atlas;
+    }
+
+    private static BitmapFontAtlas pixelCells(final AbstractTexture texture, final int textureWidth, final int textureHeight, final int[] cellWidths, final int cell, final int stride, final int ascent, final int spacing, final int extra, final int top) {
         final Map<Integer, Glyph> glyphs = new HashMap<>();
         for (int code = 0; code < cellWidths.length; code++) {
             final int width = cellWidths[code];
             if (width < 0) {
                 continue;
             }
-            final float advance = width + 1;
+            final float advance = width + spacing;
             if (width == 0) {
                 glyphs.put(code, new Glyph(advance, 0, 0, 0, 0, 0f, 0f, 0f, 0f));
                 continue;
             }
             final int frameX = (code % 16) * stride;
-            final int frameY = (code / 16) * stride;
-            glyphs.put(code, new Glyph(advance, -1, -ascent - 1, width + 2, cell + 2, frameX / (float) textureWidth, frameY / (float) textureHeight, (frameX + width + 2) / (float) textureWidth, (frameY + cell + 2) / (float) textureHeight));
+            final int frameY = top + (code / 16) * stride;
+            glyphs.put(code, new Glyph(advance, -1, -ascent - 1, width + extra + 2, cell + extra + 2, frameX / (float) textureWidth, frameY / (float) textureHeight, (frameX + width + extra + 2) / (float) textureWidth, (frameY + cell + extra + 2) / (float) textureHeight));
         }
         final BitmapFontAtlas atlas = new BitmapFontAtlas(texture, glyphs, Map.of(), ascent, cell + 1);
         atlas.pixelArt = true;
@@ -110,7 +121,13 @@ final class BitmapFontAtlas {
         return true;
     }
 
+    record Prepared(NativeImage img, Map<Integer, Glyph> glyphs, Map<Integer, Map<Integer, Float>> kernings, float baselinePx, int physicalSize, int fontId) {}
+
     static BitmapFontAtlas create(final STBTTFontinfo info, final String charset, final int physicalSize) {
+        return finish(prepare(info, charset, physicalSize));
+    }
+
+    static Prepared prepare(final STBTTFontinfo info, final String charset, final int physicalSize) {
         final float scale = STBTruetype.stbtt_ScaleForPixelHeight(info, physicalSize);
         final IntBuffer ascBuf = BufferUtils.createIntBuffer(1);
         final IntBuffer dscBuf = BufferUtils.createIntBuffer(1);
@@ -191,10 +208,16 @@ final class BitmapFontAtlas {
                 }
             }
         }
+        return new Prepared(img, glyphs, kernings, baselinePx, physicalSize, System.identityHashCode(info));
+    }
+
+    static BitmapFontAtlas finish(final Prepared prepared) {
+        final NativeImage img = prepared.img();
+        final int physicalSize = prepared.physicalSize();
         final DynamicTexture dynTex = new DynamicTexture(img::toString, img);
-        final Identifier texId = Identifier.fromNamespaceAndPath("walksylib", "bitmap_font_atlas/" + physicalSize + "x_" + System.identityHashCode(info));
+        final Identifier texId = Identifier.fromNamespaceAndPath("walksylib", "bitmap_font_atlas/" + physicalSize + "x_" + prepared.fontId());
         Minecraft.getInstance().getTextureManager().register(texId, dynTex);
-        return new BitmapFontAtlas(dynTex, glyphs, kernings, baselinePx, physicalSize);
+        return new BitmapFontAtlas(dynTex, prepared.glyphs(), prepared.kernings(), prepared.baselinePx(), physicalSize);
     }
 
     AbstractTexture texture() {
@@ -210,6 +233,10 @@ final class BitmapFontAtlas {
             }
         }
         return n;
+    }
+
+    BitmapFontAtlas batch() {
+        return this.batch;
     }
 
     boolean pixelArt() {

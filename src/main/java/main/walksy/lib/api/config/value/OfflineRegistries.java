@@ -1,8 +1,10 @@
 package main.walksy.lib.api.config.value;
 
 import main.walksy.lib.core.WalksyLib;
+import main.walksy.lib.core.platform.WLClient;
 import main.walksy.lib.core.platform.WLRegistries;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
@@ -50,6 +52,7 @@ public final class OfflineRegistries {
             } catch (final Throwable e) {
                 WalksyLib.getLogger().err("Could not read vanilla tags for offline editing (" + e + "); enchantment filtering will not work and WalksyLib will blow up in T-minus 10 seconds (teehee)");
             }
+            WLClient.schedule(this::bindOnTitle);
         }, "walksylib-offline-registries");
         this.warming.setPriority(Thread.MIN_PRIORITY);
         this.warming.setDaemon(true);
@@ -101,6 +104,12 @@ public final class OfflineRegistries {
             }
         }
         this.applyTags();
+    }
+
+    private void bindOnTitle() {
+        if (WLClient.screen() instanceof TitleScreen) {
+            this.bindIfReady();
+        }
     }
 
     public void bindIfReady() {

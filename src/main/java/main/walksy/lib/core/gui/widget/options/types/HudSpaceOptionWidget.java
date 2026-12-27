@@ -47,7 +47,7 @@ public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
         final float textSize = Type.FOOTNOTE.size() * this.uiScale;
-        this.pillH = this.rowLabelHeight() * PILL_HEIGHT_RATIO;
+        this.pillH = this.controlHeight(this.rowLabelHeight() * PILL_HEIGHT_RATIO);
         this.pillW = Fonts.SFPRO_DISPLAY.width(LABEL, textSize) + PILL_H_PADDING * 2f * this.uiScale;
         this.pillX0 = this.getX() + this.getWidth() - PADDING * this.uiScale - this.pillW;
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
@@ -65,7 +65,7 @@ public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
     }
 
     private boolean isOverPill(final double mouseX, final double mouseY) {
-        return this.pillW > 0f && mouseX >= this.pillX0 && mouseX < this.pillX0 + this.pillW && mouseY >= this.pillY0 && mouseY < this.pillY0 + this.pillH;
+        return this.isOverOldRow(mouseX, mouseY) || this.pillW > 0f && mouseX >= this.pillX0 && mouseX < this.pillX0 + this.pillW && mouseY >= this.pillY0 && mouseY < this.pillY0 + this.pillH;
     }
 
     @Override

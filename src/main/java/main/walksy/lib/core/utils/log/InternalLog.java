@@ -19,6 +19,14 @@ public record InternalLog(String time, String source, String field, String from,
         return new InternalLog(time, source, field, text(from), text(to), warning, library);
     }
 
+    public static InternalLog placeholder(final String message) {
+        return new InternalLog("", "", message, "", "", null, true);
+    }
+
+    public boolean isPlaceholder() {
+        return this.time.isEmpty();
+    }
+
     public static String text(final Object value) {
         if (value == null) {
             return "nothing";

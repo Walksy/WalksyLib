@@ -13,7 +13,15 @@ import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.element.WLRect;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.utils.ColorUtils;
+import main.walksy.lib.core.gui.modal.PopoverHost;
+import main.walksy.lib.core.gui.old.OldStyle;
+import main.walksy.lib.core.gui.widget.PressGate;
+import main.walksy.lib.core.render.Cursors;
+import main.walksy.lib.core.render.WLRenderSystem;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.input.MouseButtonEvent;
+import org.jetbrains.annotations.Nullable;
 
 import org.joml.Matrix3x2fStack;
 
@@ -25,6 +33,9 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
     private static final float CARD_RADIUS = 6f;
     private final int cardLayer;
     private static final float TITLE_GAP = 3f;
+    private static final float OLD_RULE_LENGTH = 44f;
+    private static final float OLD_RULE_GAP = 8f;
+    private static final float OLD_ARROW_ROOM = 8f;
     private static final float CARD_EDGE_WIDTH = 1f;
     private static final float CARD_EDGE_ROOM = 3f;
     private final String title;
@@ -33,6 +44,9 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
     private float headerAlpha = 1f;
     private float bandTop;
     private float bandHeight;
+    private boolean oldPage;
+    private @Nullable OptionGroup collapsible;
+    private final PressGate gate = new PressGate();
 
     private void extractCard(final WLGraphics2D graphics, final float top, final float bottom, final int fill, final int edge, final float r) {
         final WLRect outer = graphics.scissor();
@@ -102,6 +116,10 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
     }
 
     private void extractCardBody(final WLGraphics2D graphics, final float x0, final float y0, final float x1, final float y1, final int fill, final int edge, final float r) {
+        if (UiStyle.old()) {
+            OldStyle.panel(graphics, x0, y0, x1, y1, fill, OldStyle.innerLine(false), 1f);
+            return;
+        }
         if (UiStyle.minecraft()) {
             graphics.fillRoundedGradient(x0, y0, x1, y1, fill, fill, fill, fill, r);
             return;
@@ -164,6 +182,64 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
         this.cardLayer = cardLayer;
     }
 
+    public OptionGroupHeaderWidget oldPage(final boolean separated, final @Nullable OptionGroup group) {
+        this.oldPage = separated;
+        this.collapsible = separated ? group : null;
+        return this;
+    }
+
+    private boolean overTitle(final double mouseX, final double mouseY) {
+        return this.collapsible != null && this.isMouseOver(mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.overTitle(event.x(), event.y())) {
+            return false;
+        }
+        return this.gate.arm(this::overTitle, this.collapsible::toggleExpanded);
+    }
+
+    @Override
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        return this.gate.release(event.x(), event.y());
+    }
+
+    private void extractOld(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float alpha) {
+        for (final AbstractWidget row : this.rows) {
+            final boolean lit = row.isHovered() && !PopoverHost.anyPanelContains(mouseX, mouseY);
+            OldStyle.panel(graphics, row.getX(), row.getY(), row.getX() + row.getWidth(), row.getY() + row.getHeight(), OldStyle.fill(), OldStyle.innerLine(lit), alpha);
+        }
+        if (this.title.isEmpty() || this.headerAlpha <= 0.001f) {
+            return;
+        }
+        final boolean hovered = this.isHovered() && this.overTitle(mouseX, mouseY) && !PopoverHost.anyPanelContains(mouseX, mouseY);
+        WLRenderSystem.cursors().requestIf(hovered, Cursors.Cursor.POINTER);
+        final boolean expanded = this.collapsible == null || this.collapsible.isExpanded();
+        final int ink = expanded || hovered ? Theme.get().label() : Theme.get().secondaryLabel();
+        final int color = ColorUtils.withAlpha(ink, this.headerAlpha);
+        final float size = TEXT_SIZE * this.uiScale;
+        final float centerX = this.getX() + this.getWidth() / 2f;
+        final float centerY = this.getY() + this.getHeight() / 2f;
+        final float ruleLength = OLD_RULE_LENGTH * this.uiScale;
+        final float gap = OLD_RULE_GAP * this.uiScale;
+        final float arrowRoom = OLD_ARROW_ROOM * this.uiScale;
+        final String label = Fonts.SFPRO_DISPLAY.truncate(this.title, size, Math.max(1f, this.getWidth() - 2f * (ruleLength + gap + arrowRoom * 2f)));
+        final float half = Fonts.SFPRO_DISPLAY.width(label, size) / 2f;
+        OldStyle.centeredText(graphics, label, centerX, centerY, size, color);
+        final float pixel = OldStyle.pixel();
+        for (int side = -1; side <= 1; side += 2) {
+            final float near = centerX + side * (half + gap);
+            final float far = near + side * ruleLength;
+            OldStyle.line(graphics, Math.min(near, far), Math.max(near, far), centerY - pixel, color);
+            OldStyle.line(graphics, Math.min(near, far), Math.max(near, far), centerY, color);
+            if (this.collapsible != null) {
+                final OldStyle.Direction closed = side < 0 ? OldStyle.Direction.RIGHT : OldStyle.Direction.LEFT;
+                OldStyle.miniArrow(graphics, far + side * arrowRoom, centerY, expanded ? OldStyle.Direction.DOWN : closed, color);
+            }
+        }
+    }
+
     public void addRow(final AbstractWidget row) {
         this.rows.add(row);
     }
@@ -206,6 +282,10 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
         if (alpha <= 0.001f) {
             return;
         }
+        if (this.oldPage) {
+            this.extractOld(graphics, mouseX, mouseY, alpha);
+            return;
+        }
         if (!this.rows.isEmpty()) {
             float top = Float.MAX_VALUE;
             float bottom = -Float.MAX_VALUE;
@@ -220,11 +300,12 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
                 this.extractCard(graphics, top, bottom, fill, edge, r);
                 final int hairBase = ColorUtils.withAlpha(Theme.get().separator(), alpha);
                 final float hair = WLScreen.hairlinePx();
+                final float hairInset = UiStyle.old() ? OldStyle.pixel() * 2f : 0f;
                 for (int i = 0; i < this.rows.size() - 1; i++) {
                     final AbstractWidget above = this.rows.get(i);
                     final float sy = above.getY() + above.getHeight();
                     final int hairColor = scaleAlpha(hairBase, Math.min(1f, this.bandRamp(sy)));
-                    graphics.fill(this.getX(), sy, this.getX() + this.getWidth(), sy + hair, hairColor, null);
+                    graphics.fill(this.getX() + hairInset, sy, this.getX() + this.getWidth() - hairInset, sy + hair, hairColor, null);
                 }
             }
         }

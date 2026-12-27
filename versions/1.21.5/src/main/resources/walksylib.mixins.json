@@ -18,6 +18,7 @@
 		"core.render.liquidglass.client.ScreenRenderMixin",
 		"core.render.liquidglass.logical.LiquidGlassGameRendererMixin",
 		"core.render.perf.LoadingOverlayWarmupMixin",
+		"core.render.perf.PanelWarmupFrameMixin",
 		"core.render.preview.MainRenderTargetMixin",
 		"core.render.VanillaScissorMixin",
 		"core.render.toast.ToastManagerMixin",

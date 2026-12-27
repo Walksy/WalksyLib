@@ -300,7 +300,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
 
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
-        final float previewSize = this.rowLabelHeight() * 0.8f;
+        final float previewSize = this.controlHeight(this.rowLabelHeight() * 0.8f);
         final float rowRight = this.getX() + this.getWidth() - PADDING * this.uiScale;
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
         final float pillTextWidth = Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, pillTextSize);
@@ -422,6 +422,9 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
     }
 
     private boolean isOverControl(final double mouseX, final double mouseY) {
+        if (this.isOverOldRow(mouseX, mouseY) && !this.isOverHudPill(mouseX, mouseY)) {
+            return true;
+        }
         final float slop = 2f * this.uiScale;
         return mouseX >= this.pillX0 - slop && mouseX <= this.pillX0 + this.pillW + slop && mouseY >= this.pillY0 - slop && mouseY <= this.pillY0 + this.pillH + slop;
     }

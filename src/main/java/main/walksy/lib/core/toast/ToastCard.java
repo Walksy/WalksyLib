@@ -2,6 +2,7 @@ package main.walksy.lib.core.toast;
 
 import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.core.WalksyLib;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.DevicePixels;
@@ -35,6 +36,8 @@ final class ToastCard {
     private static final float MARQUEE_TOLERANCE = 0.5f;
     private static final float MARQUEE_FADE = 10f;
 
+    private static final int OLD_FILL = 0xF00E0E10;
+    private static final int OLD_LINE = 0x40FFFFFF;
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final float MESSAGE_LABEL_ALPHA = 0.72f;
 
@@ -209,7 +212,9 @@ final class ToastCard {
         final float slide = (1f - glide) * SLIDE_RIGHT * scale;
         final float pinned = right ? restX + this.width + slide : restX - slide;
         final float x = right ? pinned - w : pinned;
-        if (minecraft) {
+        if (UiStyle.old()) {
+            OldStyle.panel(graphics, x, y, x + w, y + h, OLD_FILL, OLD_LINE, alpha);
+        } else if (minecraft) {
             extractMinecraftFrame(graphics, x, y, w, h, scale, alpha);
         } else {
             final LiquidGlass glass = WalksyLib.getInstance().getAppearancePage().toastGlass();

@@ -1,6 +1,9 @@
 package main.walksy.lib.core.gui.widget.options.control;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import main.walksy.lib.core.gui.widget.ResetButton;
+import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.widget.AbstractTextEditWidget;
@@ -20,6 +23,10 @@ import java.util.function.DoubleSupplier;
 import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 
 public final class SliderControl {
+    private static final float OLD_SLIDE_SPEED = 26f;
+    private final boolean popoverContent;
+    private float oldPosition = -1f;
+    private boolean oldHovered;
     private final DoubleSupplier value;
     private final double min;
     private final double max;
@@ -30,6 +37,8 @@ public final class SliderControl {
     private final Metrics metrics;
     private final float uiScale;
     private static final float DISABLED_FIELD_DIM = 0.4f;
+    private static final float FIELD_TEXT_RATIO = 0.55f;
+    private static final float FIELD_EDGE_PIXELS = 4f;
     private float availFade = 1f;
     private final GlassStyle trackStyle;
     private final GlassStyle fillStyle;
@@ -82,6 +91,7 @@ public final class SliderControl {
             this.fillStyle.layer(layerBase + 1);
             this.fieldStyle.layer(layerBase + 3);
         }
+        this.popoverContent = layerBase != null;
         final int knobLayer = layerBase != null ? layerBase + 2 : ControlLayers.KNOB;
         this.knob = new LiquidKnob((float) this.value01(value.getAsDouble()), metrics.knobWidthRatio(), uiScale, fadeKeyBase + 2, knobLayer).restWidthRatio(metrics.knobRestWidthRatio());
         this.field = hasField ? new ValueField() : null;
@@ -104,12 +114,16 @@ public final class SliderControl {
         return this.snap(this.min + MathUtils.clamp(t, 0f, 1f) * (this.max - this.min));
     }
 
+    private float travelInset() {
+        return UiStyle.old() ? OldStyle.sliderInset(this.uiScale) : this.metrics.knobRestH() * this.metrics.knobWidthRatio() * this.uiScale / 2f;
+    }
+
     private float travelMin() {
-        return this.x0 + this.metrics.knobRestH() * this.metrics.knobWidthRatio() * this.uiScale / 2f;
+        return this.x0 + this.travelInset();
     }
 
     private float travelMax() {
-        return this.x1 - this.metrics.knobRestH() * this.metrics.knobWidthRatio() * this.uiScale / 2f;
+        return this.x1 - this.travelInset();
     }
 
     private float tAt(final double mouseX) {
@@ -173,6 +187,14 @@ public final class SliderControl {
         return this.hasField && this.field.charTyped(event);
     }
 
+    private void extractOldTrack(final WLGraphics2D graphics, final float dt, final float x0, final float x1, final float centerY, final float alpha) {
+        final float target = this.dragging ? this.dragT : (float) this.value01(this.value.getAsDouble());
+        this.oldPosition = this.dragging || this.oldPosition < 0f ? target : MathUtils.approach(this.oldPosition, target, OLD_SLIDE_SPEED, dt);
+        final float shown = alpha * (DISABLED_FIELD_DIM + (1f - DISABLED_FIELD_DIM) * this.availFade);
+        final float thumbX = this.travelMin() + (this.travelMax() - this.travelMin()) * MathUtils.clamp(this.oldPosition, 0f, 1f);
+        ResetButton.lift(this.popoverContent, this.trackStyle.getLayer(), () -> OldStyle.slider(graphics, x0, x1, centerY, thumbX, this.uiScale, this.dragging || this.oldHovered, this.availFade, shown));
+    }
+
     private void extractTrackFillKnob(final WLGraphics2D graphics, final float dt, final float x0, final float trackY, final float trackX1, final float trackH, final float alpha) {
         graphics.glass()
             .dimensions(x0, trackY, trackX1 - x0, trackH)
@@ -221,19 +243,38 @@ public final class SliderControl {
     }
 
     public void extractInRow(final WLGraphics2D graphics, final float dt, final float x0, final float x1, final float rowY, final float rowHeight, final float alpha, final int mouseX, final int mouseY, final float delta) {
-        final float trackX1 = x1 - this.metrics.valueReserve() * this.uiScale;
+        final float fieldH = OldStyle.controlHeight(rowHeight * this.metrics.fieldHeightRatio(), rowHeight);
+        final float trackX1 = x1 - this.valueReserve(Math.round(fieldH));
         final float trackH = this.metrics.trackH() * this.uiScale;
         final float trackY = rowY + (rowHeight - trackH) / 2f;
         this.x0 = x0;
         this.x1 = trackX1;
         this.y = rowY;
         this.h = rowHeight;
-        this.extractTrackFillKnob(graphics, dt, x0, trackY, trackX1, trackH, alpha);
+        if (UiStyle.old()) {
+            this.oldHovered = this.isOverTrack(mouseX, mouseY);
+            this.extractOldTrack(graphics, dt, x0, trackX1, rowY + rowHeight / 2f, alpha);
+        } else {
+            this.extractTrackFillKnob(graphics, dt, x0, trackY, trackX1, trackH, alpha);
+        }
         final float fieldX0 = trackX1 + this.metrics.valueGap() * this.uiScale;
         final float fieldX1 = x1;
-        final float fieldH = rowHeight * this.metrics.fieldHeightRatio();
         final float fieldY0 = rowY + (rowHeight - fieldH) / 2f;
         this.extractField(graphics, mouseX, mouseY, delta, fieldX0, fieldY0, fieldX1 - fieldX0, fieldH, alpha);
+    }
+
+    private float fieldTextSize(final float fieldHeight) {
+        return Math.min(this.metrics.fieldTextSize() * this.uiScale, fieldHeight * FIELD_TEXT_RATIO);
+    }
+
+    private float valueReserve(final float fieldHeight) {
+        final float reserve = this.metrics.valueReserve() * this.uiScale;
+        if (!this.hasField) {
+            return reserve;
+        }
+        final float size = this.fieldTextSize(fieldHeight);
+        final float widest = Math.max(Fonts.SFPRO_DISPLAY.width(this.formatter.apply(this.min), size), Fonts.SFPRO_DISPLAY.width(this.formatter.apply(this.max), size));
+        return Math.max(reserve, this.metrics.valueGap() * this.uiScale + widest + OldStyle.pixel() * FIELD_EDGE_PIXELS);
     }
 
     private void extractField(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta, final float fieldX0, final float fieldY0, final float fieldW, final float fieldH, final float alpha) {
@@ -293,10 +334,11 @@ public final class SliderControl {
             }
             final float dt = WLRenderSystem.frameDeltaSeconds();
             this.extractFieldGlass(graphics, SliderControl.this.fieldStyle, alpha, SliderControl.this.uiScale, dt);
-            final float inset = SliderControl.this.metrics.fieldTextInset() * SliderControl.this.uiScale;
+            final float size = SliderControl.this.fieldTextSize(this.getHeight());
+            final float roomyInset = SliderControl.this.metrics.fieldTextInset() * SliderControl.this.uiScale;
+            final float inset = MathUtils.clamp((this.getWidth() - Fonts.SFPRO_DISPLAY.width(this.getValue(), size)) / 2f, OldStyle.pixel(), roomyInset);
             final float textStartX = this.getX() + inset;
             final float innerWidth = Math.max(4f, this.getWidth() - inset * 2f);
-            final float size = Math.min(SliderControl.this.metrics.fieldTextSize() * SliderControl.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
             final float capHeight = size * SliderControl.this.metrics.fieldCapHeight();
             final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;

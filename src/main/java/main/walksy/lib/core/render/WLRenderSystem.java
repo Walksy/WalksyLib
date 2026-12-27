@@ -1,6 +1,7 @@
 package main.walksy.lib.core.render;
 
 import main.walksy.lib.core.WalksyLibConstants;
+import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.element.WLElement;
 import main.walksy.lib.core.render.font.msdf.BitmapTextRenderQueue;
 import main.walksy.lib.core.render.font.msdf.MsdfRenderQueue;
@@ -43,7 +44,6 @@ public final class WLRenderSystem {
     private static float frameDeltaSeconds;
     private static long lastFrameNanos = -1L;
     private static int motionDepth;
-    private static int hudDepth;
     private static final List<WLElement> HUD_TEXT = new ArrayList<>();
     private static GuiContext hudTextContext;
     private static long frameId;
@@ -63,6 +63,7 @@ public final class WLRenderSystem {
         lastFrameNanos = now;
         frameDeltaSeconds = (float) deltaSeconds;
         glassUniforms().beginFrame(deltaSeconds);
+        Fonts.finishReadyAtlas();
         GLASS_ANIM.update(deltaSeconds);
         motionDepth = 0;
         HUD_TEXT.clear();
@@ -79,12 +80,11 @@ public final class WLRenderSystem {
     }
 
     public static void beginHud() {
-        hudDepth++;
+        HudScope.enter();
     }
 
     public static void endHud() {
-        hudDepth = Math.max(0, hudDepth - 1);
-        if (hudDepth == 0 && !HUD_TEXT.isEmpty()) {
+        if (HudScope.exit() && !HUD_TEXT.isEmpty()) {
             final GuiContext context = hudTextContext;
             for (final WLElement element : HUD_TEXT) {
                 context.submit(element);
@@ -100,7 +100,7 @@ public final class WLRenderSystem {
     }
 
     public static boolean inHud() {
-        return hudDepth > 0;
+        return HudScope.active();
     }
     public static void beginMotion() {
         motionDepth++;
@@ -118,12 +118,21 @@ public final class WLRenderSystem {
         lastFrameNanos = System.nanoTime();
     }
 
+    public static void holdFrameDelta() {
+        frameDeltaSeconds = 0f;
+    }
+
     public static void beginScreenFrame() {
         CURSORS.beginFrame();
     }
 
     public static void endScreenFrame(final WLGraphics2D graphics) {
         CURSORS.apply(graphics);
+    }
+
+    public static void warmGlass() {
+        LiquidGlassComposite.requestWarmup();
+        CONTENT_STRATUM.warmPipelines();
     }
 
     public static void renderGlass() {

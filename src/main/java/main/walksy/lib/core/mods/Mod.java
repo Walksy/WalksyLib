@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.api.config.Config;
 import main.walksy.lib.core.mods.remote.ModSuggestion;
+import main.walksy.lib.core.render.texture.IconRaster;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -17,6 +18,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 public final class Mod {
+    private static final int MAX_ICON_SIZE = 256;
     private final ModContainer container;
     private final Supplier<Config> config;
     private final String displayName;
@@ -95,7 +97,7 @@ public final class Mod {
         }
         if (this.iconPath != null) {
             try (final InputStream inputStream = Files.newInputStream(this.iconPath)) {
-                final NativeImage image = NativeImage.read(Objects.requireNonNull(inputStream));
+                final NativeImage image = IconRaster.fit(NativeImage.read(Objects.requireNonNull(inputStream)), MAX_ICON_SIZE);
                 final DynamicTexture tex = new DynamicTexture(this.iconIdentifier::toString, image);
                 Minecraft.getInstance().getTextureManager().register(this.iconIdentifier, tex);
                 this.modIcon = this.iconIdentifier;

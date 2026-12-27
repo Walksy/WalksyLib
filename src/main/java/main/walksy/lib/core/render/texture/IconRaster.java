@@ -16,7 +16,7 @@ import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.render.DevicePixels;
 import main.walksy.lib.core.render.WLGraphics2D;
 
-final class IconRaster {
+public final class IconRaster {
     private static final Map<Identifier, NativeImage> SOURCES = new HashMap<>();
     private static final Set<Identifier> FAILED = new HashSet<>();
     private static final Map<Key, Identifier> VARIANTS = new HashMap<>();
@@ -60,6 +60,16 @@ final class IconRaster {
         final float y0 = DevicePixels.snapY(centred ? y - drawH / 2f : y, pose);
         graphics.blitUv(variant, x0, y0, drawW, drawH, 0f, 0f, 1f, 1f, color);
         return true;
+    }
+
+    public static NativeImage fit(final NativeImage image, final int maxSize) {
+        final int largest = Math.max(image.getWidth(), image.getHeight());
+        if (largest <= maxSize) {
+            return image;
+        }
+        try (image) {
+            return resample(image, Math.max(1, image.getWidth() * maxSize / largest), Math.max(1, image.getHeight() * maxSize / largest));
+        }
     }
 
     private static NativeImage source(final Identifier id) {

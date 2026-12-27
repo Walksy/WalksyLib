@@ -73,11 +73,16 @@ public final class LiquidGlassUniforms {
     private int lastLayerH = -1;
     private int refreshRate = 60;
     private long refreshCheckedAt;
+    private static volatile int hudRefreshCap;
     private final List<LiquidGlassGuiElementRenderState> reuseWidgets = new ArrayList<>();
     private final List<LiquidGlassGuiElementRenderState> reuseCandidate = new ArrayList<>();
     private int[] reuseStyleHashes = new int[8];
-    private final List<Integer> reuseRadii = new ArrayList<>();
-    private boolean layerBlurInline;
+    private final List<List<Integer>> reuseRadii = new ArrayList<>();
+    private int reuseSlotCount;
+    private final boolean[] slotBlurInline = new boolean[MAX_LAYERS];
+    private final int[] shownLayerArea = new int[4];
+    private int[][] shownLayerBoxes = new int[0][];
+    private int lastLayerSlotCount = -1;
     private float reuseScaleX;
     private float reuseScaleY;
     private float reuseDebugStep;
@@ -150,6 +155,9 @@ public final class LiquidGlassUniforms {
     private float[] popoverStratumBounds;
     private final HashMap<Long, FadeState> fades = new HashMap<>();
     private final HashSet<Long> fadesSeen = new HashSet<>();
+    private boolean fadesKept;
+    private FadeState[] reuseFades = new FadeState[8];
+    private long[] reuseFadeKeys = new long[8];
     private double dtSeconds = 0.0;
     private final int[] layerStarts = new int[MAX_LAYERS];
     private final int[] layerCounts = new int[MAX_LAYERS];
@@ -157,7 +165,6 @@ public final class LiquidGlassUniforms {
     private final int[] distinctRadii = new int[MAX_BLUR_LEVELS - 1];
     private static final float INVISIBLE = 1.0e-4f;
     private static final int LIT_FROM_BLUR_MAX_RADIUS = 16;
-    private static final int CUSTOM_VOLATILE_BYTES = 32;
     private static final float FAST_INTERIOR_EDGE_REACH = 28f;
     private static final float FAST_TEXT_HOLE_PAD = 4f;
     private static final float LENS_ZONE = 3f;
@@ -245,9 +252,12 @@ public final class LiquidGlassUniforms {
     public void beginFrame(final double dtSeconds) {
         this.fastVariantsUsed = 0;
         if (this.uploaded) {
-            this.fades.keySet().retainAll(this.fadesSeen);
+            if (!this.fadesKept) {
+                this.fades.keySet().retainAll(this.fadesSeen);
+            }
             this.fadesSeen.clear();
         }
+        this.fadesKept = false;
         this.beginMainPass();
         this.topWidgets.clear();
         this.topWidgetsPerLayer.clear();
@@ -265,7 +275,7 @@ public final class LiquidGlassUniforms {
         if (!this.layerValid) {
             return true;
         }
-        return this.layerClock + this.dtSeconds >= 1.0 / this.refreshRate;
+        return this.layerClock + this.dtSeconds >= 1.0 / this.layerRate();
     }
 
     public boolean splitRequested() {
@@ -299,7 +309,7 @@ public final class LiquidGlassUniforms {
         }
         this.uploaded = true;
         final long frame = WLRenderSystem.frameId();
-        if (this.tryReuseLayer(frame)) {
+        if (this.tryHoldLayer(frame) || this.tryReuseLayer(frame)) {
             this.reuseFrame = frame;
             return;
         }
@@ -324,15 +334,64 @@ public final class LiquidGlassUniforms {
         this.commitAll(0);
     }
 
-    private float @org.jetbrains.annotations.Nullable [] layerInlineBlur() {
-        final List<Integer> radii = this.blurRadiiForSlot(0);
+    private float @org.jetbrains.annotations.Nullable [] layerInlineBlur(final int slot) {
+        final List<Integer> radii = this.blurRadiiForSlot(slot);
         final float[] inline = radii.size() == 1 ? LiquidGlassPrecomputeRuntime.inlineBlur(radii.get(0)) : null;
-        this.layerBlurInline = inline != null;
+        this.slotBlurInline[slot] = inline != null;
         return inline;
     }
 
-    public boolean layerBlurInline() {
-        return this.layerBlurInline;
+    public boolean layerBlurInline(final int slot) {
+        return slot >= 0 && slot < MAX_LAYERS && this.slotBlurInline[slot];
+    }
+
+    /**
+     * Between refreshes the cached HUD layer is shown as it is, so on those frames nothing about the glass needs
+     * working out, even if it moved: this only checks that the glass still has the same shapes on the same layers.
+     * The uniforms keep matching the last full upload, which the next refresh compares against.
+     */
+    private boolean tryHoldLayer(final long frame) {
+        if (!this.layerValid || this.reuseFrame != frame - 1L || !this.layerElementSubmitted || this.splitThisFrame) {
+            return false;
+        }
+        if (!this.topWidgets.isEmpty() || this.textUsed || this.contentUsed || this.popoverUsed) {
+            return false;
+        }
+        if (this.layerClock + this.dtSeconds >= 1.0 / this.layerRate()) {
+            return false;
+        }
+        final int count = this.widgets.size();
+        if (count == 0 || this.hudWidgetCount != count || count != this.reuseWidgets.size()) {
+            return false;
+        }
+        if (WLRenderSystem.targetWidth() != this.lastLayerW || WLRenderSystem.targetHeight() != this.lastLayerH) {
+            return false;
+        }
+        if (DevicePixels.perLogicalX() != this.reuseScaleX || DevicePixels.perLogicalY() != this.reuseScaleY || WLRenderSystem.glassAnim().debugStep() != this.reuseDebugStep) {
+            return false;
+        }
+        for (int i = 0; i < count; i++) {
+            final LiquidGlassGuiElementRenderState now = this.widgets.get(i);
+            if (now.style().getLayer() != this.reuseWidgets.get(i).style().getLayer() || now.hover() > 0f || now.focus() > 0f) {
+                return false;
+            }
+            final FadeState fade = this.reuseFades[i];
+            if (fade != null && (fade.hover > 0f || fade.focus > 0f)) {
+                return false;
+            }
+        }
+        this.fadesKept = true;
+        this.slotCount = this.reuseSlotCount;
+        this.mainSlotCount = this.reuseSlotCount;
+        for (int slot = 0; slot < this.reuseSlotCount; slot++) {
+            final List<Integer> radii = this.blurRadiiForSlot(slot);
+            radii.clear();
+            radii.addAll(this.reuseRadii.get(slot));
+        }
+        this.layerClock += this.dtSeconds;
+        this.layerMode = true;
+        this.layerUpdate = false;
+        return true;
     }
 
     private boolean tryReuseLayer(final long frame) {
@@ -357,27 +416,31 @@ public final class LiquidGlassUniforms {
             if (!sameWidget(now, this.reuseWidgets.get(i)) || styleHash(now.style()) != this.reuseStyleHashes[i]) {
                 return false;
             }
-            final FadeState fade = this.fades.get(fadeKey(now));
-            if (fade == null || fade.hover != Math.max(0f, Math.min(1f, now.hover())) || fade.focus != Math.max(0f, Math.min(1f, now.focus()))) {
+            final FadeState fade = this.reuseFades[i];
+            if (fade == null || fadeKey(now) != this.reuseFadeKeys[i] || fade.hover != Math.max(0f, Math.min(1f, now.hover())) || fade.focus != Math.max(0f, Math.min(1f, now.focus()))) {
                 return false;
             }
         }
-        for (int i = 0; i < count; i++) {
-            this.fadesSeen.add(fadeKey(this.widgets.get(i)));
-        }
+        // Nothing was looked up in the fade table this frame, so it is not pruned next frame either.
+        this.fadesKept = true;
         this.reuseWidgets.clear();
         this.reuseWidgets.addAll(this.widgets);
-        this.slotCount = 1;
-        this.mainSlotCount = 1;
-        final List<Integer> radii = this.blurRadiiForSlot(0);
-        radii.clear();
-        radii.addAll(this.reuseRadii);
-        final double interval = 1.0 / this.refreshRate;
+        this.slotCount = this.reuseSlotCount;
+        this.mainSlotCount = this.reuseSlotCount;
+        for (int slot = 0; slot < this.reuseSlotCount; slot++) {
+            final List<Integer> radii = this.blurRadiiForSlot(slot);
+            radii.clear();
+            radii.addAll(this.reuseRadii.get(slot));
+        }
+        final double interval = 1.0 / this.layerRate();
         this.layerClock += this.dtSeconds;
         this.layerMode = true;
         this.layerUpdate = this.layerClock >= interval;
         if (this.layerUpdate) {
             this.layerClock = Math.min(this.layerClock - interval, interval);
+            // A change seen on an earlier frame may have been held back until now, so the uniforms the layer
+            // is about to be drawn with are committed here. Unchanged buffers are skipped.
+            this.commitAll(0);
         }
         return true;
     }
@@ -392,11 +455,25 @@ public final class LiquidGlassUniforms {
         if (this.reuseStyleHashes.length < this.reuseWidgets.size()) {
             this.reuseStyleHashes = new int[this.reuseWidgets.size() * 2];
         }
-        for (int i = 0; i < this.reuseWidgets.size(); i++) {
-            this.reuseStyleHashes[i] = styleHash(this.reuseWidgets.get(i).style());
+        if (this.reuseFades.length < this.reuseWidgets.size()) {
+            this.reuseFades = new FadeState[this.reuseWidgets.size() * 2];
+            this.reuseFadeKeys = new long[this.reuseWidgets.size() * 2];
         }
-        this.reuseRadii.clear();
-        this.reuseRadii.addAll(this.blurRadiiForSlot(0));
+        for (int i = 0; i < this.reuseWidgets.size(); i++) {
+            final LiquidGlassGuiElementRenderState w = this.reuseWidgets.get(i);
+            this.reuseStyleHashes[i] = styleHash(w.style());
+            this.reuseFadeKeys[i] = fadeKey(w);
+            this.reuseFades[i] = this.fades.get(this.reuseFadeKeys[i]);
+        }
+        this.reuseSlotCount = this.mainSlotCount;
+        while (this.reuseRadii.size() < this.mainSlotCount) {
+            this.reuseRadii.add(new ArrayList<>(MAX_BLUR_LEVELS - 1));
+        }
+        for (int slot = 0; slot < this.mainSlotCount; slot++) {
+            final List<Integer> keep = this.reuseRadii.get(slot);
+            keep.clear();
+            keep.addAll(this.blurRadiiForSlot(slot));
+        }
         this.reuseScaleX = DevicePixels.perLogicalX();
         this.reuseScaleY = DevicePixels.perLogicalY();
         this.reuseDebugStep = WLRenderSystem.glassAnim().debugStep();
@@ -433,6 +510,7 @@ public final class LiquidGlassUniforms {
         h = h * 31 + Float.floatToIntBits(s.getShadowExpand());
         h = h * 31 + Float.floatToIntBits(s.getShadowColorAlpha());
         h = h * 31 + Float.floatToIntBits(s.getEdgeDarken());
+        h = h * 31 + Float.floatToIntBits(s.getEdgeCode());
         h = h * 31 + Float.floatToIntBits(s.getBevelHeight());
         h = h * 31 + Float.floatToIntBits(s.getInnerShadow());
         h = h * 31 + Float.floatToIntBits(s.getLensFold());
@@ -447,13 +525,43 @@ public final class LiquidGlassUniforms {
     }
 
     private boolean computeLayerMode() {
-        if (!this.layerElementSubmitted || this.widgets.isEmpty() || this.hudWidgetCount != this.widgets.size() || this.mainSlotCount != 1 || (this.splitThisFrame && !this.splitFromHud)) {
+        if (!this.layerElementSubmitted || this.widgets.isEmpty() || this.hudWidgetCount != this.widgets.size() || this.mainSlotCount < 1 || (this.splitThisFrame && !this.splitFromHud)) {
             return false;
         }
-        if (this.textUsed || this.contentUsed || this.popoverUsed || this.slotHasStrata(0) || this.slotHasFocus[0] || this.slotBoundsEmpty[0]) {
+        if (this.textUsed || this.contentUsed || this.popoverUsed) {
             return false;
         }
-        return WLRenderSystem.glassAnim().debugStep() > 1.5f;
+        boolean drawn = false;
+        for (int slot = 0; slot < this.mainSlotCount; slot++) {
+            if (this.slotHasStrata(slot) || this.slotHasFocus[slot]) {
+                return false;
+            }
+            drawn |= !this.slotBoundsEmpty[slot];
+        }
+        return drawn && WLRenderSystem.glassAnim().debugStep() > 1.5f;
+    }
+
+    /**
+     * The HUD glass layer is redrawn at most once per display refresh, or less often under {@link #hudRefreshCap(int)}:
+     * more often could never reach the screen, since the monitor shows one frame per refresh. Only something the cached layer cannot stand for at all
+     * (no layer yet, a new window size, a different number of glass layers) redraws it straight away; any other
+     * change waits for the next refresh, so a widget that changes every frame costs no more than one that never does.
+     */
+    /**
+     * Caps how many times a second the HUD glass layer is redrawn, below the display's refresh rate; 0 or less
+     * means no cap. Lower values save GPU time, but the world seen through HUD glass then trails camera motion.
+     */
+    public static void hudRefreshCap(final int perSecond) {
+        hudRefreshCap = Math.max(0, perSecond);
+    }
+
+    public static int hudRefreshCap() {
+        return hudRefreshCap;
+    }
+
+    private int layerRate() {
+        final int cap = hudRefreshCap;
+        return cap > 0 ? Math.min(this.refreshRate, cap) : this.refreshRate;
     }
 
     private void decideLayerUpdate() {
@@ -464,22 +572,11 @@ public final class LiquidGlassUniforms {
         }
         final int fbW = WLRenderSystem.targetWidth();
         final int fbH = WLRenderSystem.targetHeight();
-        final int[] area = this.getPassScissor(0, fbW, fbH);
-        if (area == null) {
-            this.layerArea[0] = 0;
-            this.layerArea[1] = 0;
-            this.layerArea[2] = fbW;
-            this.layerArea[3] = fbH;
-        } else {
-            System.arraycopy(area, 0, this.layerArea, 0, 4);
-        }
-        boolean changed = !this.layerValid || fbW != this.lastLayerW || fbH != this.lastLayerH || !Arrays.equals(this.layerArea, this.lastLayerArea);
-        changed = changed || differs(this.widgetInfoStaging[0], this.widgetInfoUploaded[0], 0);
-        changed = changed || differs(this.customStaging[0], this.customUploaded[0], CUSTOM_VOLATILE_BYTES);
-        changed = changed || differs(this.bgStaging, this.bgUploaded, 0);
-        final double interval = 1.0 / this.refreshRate;
+        this.unionLayerArea(fbW, fbH);
+        final boolean structural = !this.layerValid || fbW != this.lastLayerW || fbH != this.lastLayerH || this.mainSlotCount != this.lastLayerSlotCount;
+        final double interval = 1.0 / this.layerRate();
         this.layerClock += this.dtSeconds;
-        if (changed) {
+        if (structural) {
             this.layerUpdate = true;
             this.layerClock = 0.0;
         } else if (this.layerClock >= interval) {
@@ -491,16 +588,41 @@ public final class LiquidGlassUniforms {
         if (this.layerUpdate) {
             this.lastLayerW = fbW;
             this.lastLayerH = fbH;
+            this.lastLayerSlotCount = this.mainSlotCount;
             System.arraycopy(this.layerArea, 0, this.lastLayerArea, 0, 4);
         }
     }
 
-    private static boolean differs(@org.jetbrains.annotations.Nullable final ByteBuffer staged, @org.jetbrains.annotations.Nullable final ByteBuffer uploaded, final int skip) {
-        if (staged == null || uploaded == null) {
-            return true;
+    private void unionLayerArea(final int fbW, final int fbH) {
+        int x0 = Integer.MAX_VALUE;
+        int y0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE;
+        int y1 = Integer.MIN_VALUE;
+        for (int slot = 0; slot < this.mainSlotCount; slot++) {
+            final int[] area = this.getPassScissor(slot, fbW, fbH);
+            if (area == null) {
+                x0 = 0;
+                y0 = 0;
+                x1 = fbW;
+                y1 = fbH;
+                break;
+            }
+            if (area[2] <= 0 || area[3] <= 0) {
+                continue;
+            }
+            x0 = Math.min(x0, area[0]);
+            y0 = Math.min(y0, area[1]);
+            x1 = Math.max(x1, area[0] + area[2]);
+            y1 = Math.max(y1, area[1] + area[3]);
         }
-        final int length = staged.capacity() - skip;
-        return staged.slice(skip, length).mismatch(uploaded.slice(skip, length)) >= 0;
+        if (x1 <= x0 || y1 <= y0) {
+            Arrays.fill(this.layerArea, 0);
+            return;
+        }
+        this.layerArea[0] = x0;
+        this.layerArea[1] = y0;
+        this.layerArea[2] = x1 - x0;
+        this.layerArea[3] = y1 - y0;
     }
 
     public boolean layerMode() {
@@ -511,12 +633,72 @@ public final class LiquidGlassUniforms {
         return this.layerUpdate;
     }
 
+    /** The area the layer is being drawn into this frame. */
     public int[] layerArea() {
         return this.layerArea;
     }
 
+    /** The area the cached layer was last drawn into, which is what to show while it is not redrawn. */
+    public int[] shownLayerArea() {
+        return this.shownLayerArea;
+    }
+
+    /**
+     * The boxes, in render-target pixels, that hold the glass of the cached layer. They never overlap, so showing
+     * each one blends every pixel once, and together they cover far less of the screen than the area around them
+     * when the glass widgets are spread out.
+     */
+    public int[][] shownLayerBoxes() {
+        return this.shownLayerBoxes;
+    }
+
     public void markLayerValid() {
         this.layerValid = true;
+        System.arraycopy(this.layerArea, 0, this.shownLayerArea, 0, 4);
+        final int fbW = WLRenderSystem.targetWidth();
+        final int fbH = WLRenderSystem.targetHeight();
+        final List<int[]> boxes = new ArrayList<>();
+        for (int slot = 0; slot < this.mainSlotCount; slot++) {
+            final int[][] slotBoxes = this.getPassScissors(slot, fbW, fbH);
+            if (slotBoxes == null) {
+                boxes.clear();
+                boxes.add(new int[] {0, 0, fbW, fbH});
+                break;
+            }
+            for (final int[] box : slotBoxes) {
+                if (box[2] > 0 && box[3] > 0) {
+                    boxes.add(box.clone());
+                }
+            }
+        }
+        this.shownLayerBoxes = disjointBoxes(boxes);
+    }
+
+    /** Merges boxes until none overlap, also joining two whose bounding box is no bigger than the pair. */
+    static int[][] disjointBoxes(final List<int[]> boxes) {
+        boolean merged = true;
+        while (merged && boxes.size() > 1) {
+            merged = false;
+            outer:
+            for (int i = 0; i < boxes.size(); i++) {
+                for (int j = i + 1; j < boxes.size(); j++) {
+                    final int[] a = boxes.get(i);
+                    final int[] b = boxes.get(j);
+                    final int x0 = Math.min(a[0], b[0]);
+                    final int y0 = Math.min(a[1], b[1]);
+                    final int x1 = Math.max(a[0] + a[2], b[0] + b[2]);
+                    final int y1 = Math.max(a[1] + a[3], b[1] + b[3]);
+                    final boolean overlap = a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+                    if (overlap || (long) (x1 - x0) * (y1 - y0) <= (long) a[2] * a[3] + (long) b[2] * b[3]) {
+                        boxes.set(i, new int[] {x0, y0, x1 - x0, y1 - y0});
+                        boxes.remove(j);
+                        merged = true;
+                        break outer;
+                    }
+                }
+            }
+        }
+        return boxes.toArray(new int[0][]);
     }
 
     private void commitAll(final int fromSlot) {
@@ -571,7 +753,7 @@ public final class LiquidGlassUniforms {
         final float scaleY = DevicePixels.perLogicalY();
         final int fbH = outH;
         final float time = (System.nanoTime() - START_NANOS) / NANOS_PER_SECOND;
-        this.layerBlurInline = false;
+        Arrays.fill(this.slotBlurInline, false);
         for (int slot = 0; slot < this.slotCount; slot++) {
             {
                 final Std140Writer b = Std140Writer.into(staging(this.customStaging, slot, this.customUniformsSize));
@@ -623,7 +805,7 @@ public final class LiquidGlassUniforms {
                         b.putVec4(this.slotFastRect[at], this.slotFastRect[at + 1], this.slotFastRect[at + 2], this.slotFastRect[at + 3]);
                     }
                 }
-                final float[] inline = layered && slot == 0 ? this.layerInlineBlur() : null;
+                final float[] inline = layered ? this.layerInlineBlur(slot) : null;
                 if (inline != null) {
                     b.putVec4(inline[0], inline[1], inline[2], 1f);
                 } else {
@@ -710,11 +892,43 @@ public final class LiquidGlassUniforms {
         }
     }
 
+    public boolean claimGlassPass(final WLGraphics2D graphics) {
+        try {
+            this.requestGlassPass(graphics);
+            return this.blurPassRequested;
+        } catch (final IllegalStateException takenThisFrame) {
+            return false;
+        }
+    }
+
     public void addWidget(final LiquidGlassGuiElementRenderState element, final boolean hud) {
         final int before = this.widgets.size();
         add(element, this.widgets, this.widgetsPerLayer);
         if (hud && this.widgets.size() > before) {
             this.hudWidgetCount++;
+        }
+    }
+
+    /**
+     * Moves the glass shapes added since {@code from} down, keeping their order and keeping them on separate
+     * layers, so the highest one ends up on {@code topLayer}. Edit HUD uses it so HUD elements stay under its
+     * windows whatever layers they draw on.
+     */
+    public void lowerLayersSince(final int from, final int topLayer) {
+        int highest = Integer.MIN_VALUE;
+        for (int i = from; i < this.widgets.size(); i++) {
+            highest = Math.max(highest, this.widgets.get(i).style().getLayer());
+        }
+        final int shift = topLayer - highest;
+        if (highest == Integer.MIN_VALUE || shift >= 0) {
+            return;
+        }
+        for (int i = from; i < this.widgets.size(); i++) {
+            final LiquidGlassGuiElementRenderState w = this.widgets.get(i);
+            final int layer = w.style().getLayer();
+            this.widgetsPerLayer.merge(layer, -1, Integer::sum);
+            this.widgetsPerLayer.merge(layer + shift, 1, Integer::sum);
+            this.widgets.set(i, new LiquidGlassGuiElementRenderState(w.x1(), w.y1(), w.x2(), w.y2(), w.cornerRadius(), w.text(), w.style().copy().layer(layer + shift), w.pose(), w.scissorArea(), w.hover(), w.focus(), w.stretchX(), w.stretchY()));
         }
     }
 
@@ -890,7 +1104,7 @@ public final class LiquidGlassUniforms {
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
                 for (int i = 0; i < slotSize; i++) {
                     final GlassStyle s = slotWidgets.get(i).style();
-                    b.putVec4(s.getRefThickness() * scaleY, s.getRefFactor(), s.getRefDispersion(), s.getRefFresnelRange() * scaleY);
+                    b.putVec4(s.getRefThickness() * scaleY, s.getRefFactor(), s.hasWideFringe() ? -Math.abs(s.getRefDispersion()) : s.getRefDispersion(), s.getRefFresnelRange() * scaleY);
                 }
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
                 for (int i = 0; i < slotSize; i++) {
@@ -984,7 +1198,7 @@ public final class LiquidGlassUniforms {
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
                 for (int i = 0; i < slotSize; i++) {
                     final GlassStyle s = slotWidgets.get(i).style();
-                    b.putVec4(s.getBevelHeight() * scaleY, s.getRefractionReach(), s.getBrightEdge(), LiquidGlassConstants.BRIGHT_EDGE_WIDTH_PX * scaleY);
+                    b.putVec4(s.getBevelHeight() * scaleY, s.getRefractionReach(), s.getEdgeCode(), LiquidGlassConstants.BRIGHT_EDGE_WIDTH_PX * scaleY);
                 }
                 skipVec4s(raw, MAX_WIDGETS - slotSize);
                 for (int i = 0; i < slotSize; i++) {

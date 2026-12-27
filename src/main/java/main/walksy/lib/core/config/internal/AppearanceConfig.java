@@ -2,6 +2,7 @@ package main.walksy.lib.core.config.internal;
 
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.api.config.Config;
+import main.walksy.lib.api.config.option.AvailabilityMode;
 import main.walksy.lib.api.config.option.Category;
 import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.option.OptionDescription;
@@ -12,6 +13,7 @@ import main.walksy.lib.api.config.value.GlassParam;
 import main.walksy.lib.api.config.value.LiquidGlass;
 import main.walksy.lib.api.config.value.WLColor;
 import main.walksy.lib.core.gui.WLScreen;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
@@ -21,6 +23,8 @@ import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.gui.widget.options.category.CategoryTabBar;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
+import main.walksy.lib.core.render.glass.LiquidGlassComposite;
+import main.walksy.lib.core.render.glass.LiquidGlassUniforms;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.toast.WLToast;
 import main.walksy.lib.core.toast.ToastCorner;
@@ -49,10 +53,13 @@ public final class AppearanceConfig {
     private static final int TOAST_SIZE_DEFAULT = 85;
     private static final int UI_SCALE_MIN = 50;
     private static final int UI_SCALE_MAX = 200;
+    private static final int GLASS_RATE_MIN = 10;
+    private static final int GLASS_RATE_MAX = 240;
+    private static final int GLASS_RATE_DEFAULT = 60;
     private final Map<Surface, LiquidGlass> surfaceGlass = new EnumMap<>(Surface.class);
     private WLColor accent = new WLColor(Theme.DARK.accentRgb());
     private int scrollGlide = 150;
-    private UiStyle style = UiStyle.MODERN;
+    private UiStyle style = UiStyle.OLD;
     private UiStyle queuedStyle;
     private Theme queuedTheme;
     private ToastCorner toastCorner = ToastCorner.TOP_RIGHT;
@@ -62,8 +69,14 @@ public final class AppearanceConfig {
     private int uiScale = PERCENT_DEFAULT;
     private Config config;
     private boolean sidebarCategories;
+    private boolean lightMode = true;
+    private boolean oldLightMode;
     private boolean focusRing;
     private boolean updateChecks = true;
+    private boolean limitHudGlass;
+    private int hudGlassRate = GLASS_RATE_DEFAULT;
+    private boolean limitPanelGlass;
+    private int panelGlassRate = GLASS_RATE_DEFAULT;
     private Option<Boolean> updateChecksOption;
 
     private enum Surface {
@@ -112,8 +125,9 @@ public final class AppearanceConfig {
                 .category(Category.builder(CATEGORY)
                     .library()
                     .group(OptionGroup.builder("General")
-                        .option(Options.ofEnum("Style", this::targetStyle, UiStyle.MODERN, this::setStyle, UiStyle.class).build())
-                        .option(Options.ofBoolean("Light Mode", this::targetLightMode, true, this::setLightMode).build())
+                        .option(Options.ofEnum("Style", this::targetStyle, UiStyle.OLD, this::setStyle, UiStyle.class).saveKey("Menu Style").description(OptionDescription.ofText(() -> this.targetStyle().description())).build())
+                        .option(Options.ofBoolean("Light Mode", () -> this.lightMode, true, this::setLightMode).visibility(() -> this.targetStyle() != UiStyle.OLD).build())
+                        .option(Options.ofBoolean("Light Mode", () -> this.oldLightMode, false, this::setOldLightMode).saveKey("Old Style Light Mode").visibility(() -> this.targetStyle() == UiStyle.OLD).build())
                         .option(Options.ofNumber("UI Scale", () -> this.uiScale, PERCENT_DEFAULT, this::setUiScale).range(UI_SCALE_MIN, UI_SCALE_MAX, 5).build())
                         .option(Options.ofNumber("Scroll Smoothness", () -> this.scrollGlide, 150, v -> this.scrollGlide = v).range(PERCENT_MIN, PERCENT_MAX, 5).description("How long scrolling keeps gliding after you stop").build())
                         .option(Options.ofBoolean("Text Box Focus Ring", this::focusRing, false, v -> this.focusRing = v)
@@ -135,7 +149,25 @@ public final class AppearanceConfig {
                         .option(this.glass(Surface.TAB_BAR))
                         .option(this.glass(Surface.POPOVERS))
                         .option(this.glass(Surface.CONTROLS))
-                        .option(Options.ofLiquidGlass("Notifications", () -> this.toastGlass, TOAST_GLASS, v -> this.toastGlass = LEGACY_TOAST_GLASS.equals(v) ? TOAST_GLASS : v).saveKey("Notifications Glass").preview(glass -> glass.toastStyle(0, 1f)).previewSize(TOAST_PREVIEW_WIDTH, TOAST_PREVIEW_HEIGHT).description("The notification cards").build())
+                        .option(Options.ofLiquidGlass("Notifications", () -> this.toastGlass, TOAST_GLASS, v -> this.toastGlass = LEGACY_TOAST_GLASS.equals(v) ? TOAST_GLASS : v).saveKey("Notifications Glass").visibility(() -> !this.targetStyle().pixelated()).preview(glass -> glass.toastStyle(0, 1f)).previewSize(TOAST_PREVIEW_WIDTH, TOAST_PREVIEW_HEIGHT).description("The notification cards").build())
+                        .build())
+                    .group(OptionGroup.builder("Performance")
+                        .option(Options.ofBoolean("Limit HUD Glass Updates", () -> this.limitHudGlass, false, v -> { this.limitHudGlass = v; this.applyGlassRates(); })
+                            .description(OptionDescription.ofText(() -> "Redraw the glass of HUD widgets less often than your monitor refreshes. Saves FPS, but the world seen through the glass trails fast camera turns."))
+                            .build())
+                        .option(Options.ofNumber("HUD Glass Updates Per Second", () -> this.hudGlassRate, GLASS_RATE_DEFAULT, v -> { this.hudGlassRate = v; this.applyGlassRates(); })
+                            .range(GLASS_RATE_MIN, GLASS_RATE_MAX, 5)
+                            .description("How many times a second HUD glass is redrawn, at most")
+                            .availability(() -> this.limitHudGlass, AvailabilityMode.HIDE)
+                            .build())
+                        .option(Options.ofBoolean("Limit Panel Glass Updates", () -> this.limitPanelGlass, false, v -> { this.limitPanelGlass = v; this.applyGlassRates(); })
+                            .description(OptionDescription.ofText(() -> "Blur what is behind menu and panel glass less often. Saves FPS in menus, but the blurred background trails what moves behind it. The glass and everything on it still update every frame."))
+                            .build())
+                        .option(Options.ofNumber("Panel Glass Updates Per Second", () -> this.panelGlassRate, GLASS_RATE_DEFAULT, v -> { this.panelGlassRate = v; this.applyGlassRates(); })
+                            .range(GLASS_RATE_MIN, GLASS_RATE_MAX, 5)
+                            .description("How many times a second the background behind panel glass is blurred again, at most")
+                            .availability(() -> this.limitPanelGlass, AvailabilityMode.HIDE)
+                            .build())
                         .build())
                     .group(OptionGroup.builder("Accent")
                         .option(Options.ofColor("Accent Colour", () -> this.accent, new WLColor(Theme.DARK.accentRgb()), this::setAccent).disableAlpha().disableChroma().build())
@@ -143,10 +175,17 @@ public final class AppearanceConfig {
                     .build())
                 .build();
             this.config.load();
+            this.applyGlassRates();
         }
         return this.config;
     }
     
+
+    /** Passes the glass update limits on to the renderer; a limit that is off means every refresh. */
+    private void applyGlassRates() {
+        LiquidGlassUniforms.hudRefreshCap(this.limitHudGlass ? this.hudGlassRate : 0);
+        LiquidGlassComposite.panelRefreshCap(this.limitPanelGlass ? this.panelGlassRate : 0);
+    }
 
     public void save() {
         if (this.config != null) {
@@ -158,12 +197,22 @@ public final class AppearanceConfig {
         final LiquidGlassOptionBuilder builder = Options.ofLiquidGlass(surface.label, () -> this.surfaceGlass.get(surface), surface.defaults, v -> this.surfaceGlass.put(surface, surface.legacyDefaults.equals(v) ? surface.defaults : v))
             .saveKey(surface.label + " Glass")
             .description(surface.description)
-            .preview(glass -> restyle(surface.look.get(), surface, glass))
+            .preview(glass -> previewLook(surface, glass))
+            .menuGlass()
             .previewSize(surface.previewWidth, surface.previewHeight);
         if (surface == Surface.TAB_BAR) {
             builder.fixedBlur();
         }
+        if (surface == Surface.SIDE_PANELS || surface == Surface.TAB_BAR) {
+            builder.visibility(() -> this.targetStyle() != UiStyle.OLD);
+        }
         return builder.build();
+    }
+
+    private static GlassStyle previewLook(final Surface surface, final LiquidGlass glass) {
+        final GlassStyle look = surface.look.get();
+        final GlassStyle restyled = restyle(look, surface, glass);
+        return OldSurface.active() ? OldSurface.of(look, restyled, false) : restyled;
     }
 
     private void previewToast() {
@@ -209,7 +258,7 @@ public final class AppearanceConfig {
     }
 
     private void setStyle(final UiStyle value) {
-        final UiStyle next = value == null ? UiStyle.MODERN : value;
+        final UiStyle next = value == null ? UiStyle.OLD : value;
         if (this.targetStyle() == next) {
             return;
         }
@@ -226,6 +275,7 @@ public final class AppearanceConfig {
         if (this.queuedStyle == value) {
             this.queuedStyle = null;
         }
+        this.applyTheme(this.themeFor(value));
     }
 
     public boolean focusRing() {
@@ -301,13 +351,27 @@ public final class AppearanceConfig {
         return WalksyLibPanelScreen.THEME != Theme.DARK;
     }
 
-    private boolean targetLightMode() {
-        return (this.queuedTheme != null ? this.queuedTheme : WalksyLibPanelScreen.THEME) != Theme.DARK;
+    public void setLightMode(final boolean light) {
+        this.lightMode = light;
+        this.refreshTheme();
     }
 
-    public void setLightMode(final boolean light) {
-        final Theme wanted = light ? Theme.LIGHT : Theme.DARK;
-        if (this.targetLightMode() == light) {
+    private void setOldLightMode(final boolean light) {
+        this.oldLightMode = light;
+        this.refreshTheme();
+    }
+
+    private Theme themeFor(final UiStyle style) {
+        return (style == UiStyle.OLD ? this.oldLightMode : this.lightMode) ? Theme.LIGHT : Theme.DARK;
+    }
+
+    public Theme hudTheme() {
+        return this.themeFor(UiStyle.MODERN);
+    }
+
+    private void refreshTheme() {
+        final Theme wanted = this.themeFor(this.targetStyle());
+        if ((this.queuedTheme != null ? this.queuedTheme : WalksyLibPanelScreen.THEME) == wanted) {
             return;
         }
         this.queuedTheme = wanted;

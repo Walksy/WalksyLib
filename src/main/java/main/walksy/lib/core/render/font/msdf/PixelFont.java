@@ -3,7 +3,10 @@ package main.walksy.lib.core.render.font.msdf;
 import com.mojang.blaze3d.platform.NativeImage;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.render.DevicePixels;
+import main.walksy.lib.core.gui.WLScreen;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.gui.style.Type;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.font.Fonts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -22,26 +25,34 @@ final class PixelFont {
     private static final int FIRST = 32;
     private static final int LAST = 126;
     private static final int SPACE_WIDTH = 3;
-    private static final float BODY_SIZE = Type.CAPTION1.size();
-    private static final float HEADING_SIZE = Type.HEADLINE.size();
+    private static final float ROW_SIZE = Type.SUBHEADLINE.size();
+    private static final float REFERENCE_UNIT = WLScreen.REFERENCE_UNIT_PIXELS;
     private static BitmapFontAtlas atlas;
+    private static BitmapFontAtlas shadowAtlas;
     private static DynamicTexture texture;
     private static int textureWidth;
     private static int textureHeight;
     private static int[] widths;
     private static int cell = BASE_CELL;
+    private static int shadow = 1;
     private static boolean failed;
 
     private PixelFont() {
     }
 
-    private static float pixelScale(final float size) {
-        final float perPixel = DevicePixels.perLogicalY() / Fonts.PIXEL_SIZE_PER_PIXEL;
-        final int scale = Math.max(1, Math.round(size * perPixel));
-        if (size < HEADING_SIZE) {
-            return scale;
+    private static int pixelScale(final float size) {
+        final float perLogical = DevicePixels.perLogicalY();
+        if (OldSurface.drawingHud()) {
+            return Math.max(1, Math.round(size * perLogical / Fonts.PIXEL_SIZE_PER_PIXEL));
         }
-        return Math.max(scale, Math.max(1, Math.round(BODY_SIZE * perPixel)) + 1);
+        final float uiScale = WLScreen.uiScaleFactor();
+        final int design = designPixels(size / uiScale);
+        final float exact = (UiStyle.old() ? Math.max(design, designPixels(ROW_SIZE)) : design) * uiScale * perLogical / REFERENCE_UNIT;
+        return Math.max(1, Math.round(exact));
+    }
+
+    private static int designPixels(final float designSize) {
+        return Math.max(1, Math.round(designSize * REFERENCE_UNIT / Fonts.PIXEL_SIZE_PER_PIXEL));
     }
 
     static @Nullable BitmapFontAtlas atlas() {
@@ -49,13 +60,33 @@ final class PixelFont {
             return null;
         }
         if (atlas == null) {
-            atlas = BitmapFontAtlas.pixel(texture, textureWidth, textureHeight, widths, cell, cell + 2, ASCENT * cell / BASE_CELL);
+            atlas = BitmapFontAtlas.pixel(texture, textureWidth, textureHeight, widths, cell, stride(), ASCENT * cell / BASE_CELL, shadow);
+            shadowAtlas = BitmapFontAtlas.pixelShadow(atlas, textureWidth, textureHeight, widths, cell, stride(), ASCENT * cell / BASE_CELL, shadow, textureHeight / 2);
         }
         return atlas;
     }
 
+    static BitmapFontAtlas shadowAtlas() {
+        return shadowAtlas;
+    }
+
+    private static int stride() {
+        return cell + shadow + 2;
+    }
+
+    private static int alphaAt(final NativeImage source, final int cellX, final int cellY, final int x, final int y) {
+        if (x < 0 || y < 0 || x >= cell || y >= cell) {
+            return 0;
+        }
+        return (source.getPixel(cellX + x, cellY + y) >>> 24) & 0xFF;
+    }
+
+    private static int coverage(final int alpha) {
+        return 0xFF000000 | (alpha << 16) | (alpha << 8) | alpha;
+    }
+
     static float layoutScale(final float size) {
-        return pixelScale(size) * BASE_CELL / cell;
+        return pixelScale(size) * (float) BASE_CELL / cell;
     }
 
     static float width(final BitmapFontAtlas atlas, final String text, final float size) {
@@ -74,16 +105,17 @@ final class PixelFont {
         return ASCENT * unit(size);
     }
 
-    static float shadowOffset(final float size) {
-        return Math.max(1, Math.round(size * DevicePixels.perLogicalY() / Fonts.PIXEL_SIZE_PER_PIXEL)) / DevicePixels.perLogicalY();
-    }
-
     static int shadowColor(final int color) {
         return (color & 0xFF000000) | ((color >> 2) & 0x003F3F3F);
     }
 
     static String normalize(final String text) {
-        return text.indexOf('…') < 0 ? text : text.replace("…", "...");
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) > LAST) {
+                return text.replace("…", "...").replace('·', '-').replace('—', '-').replace('–', '-').replace('×', 'x').replace('’', '\'').replace("→", "->");
+            }
+        }
+        return text;
     }
 
     private static boolean load() {
@@ -98,13 +130,22 @@ final class PixelFont {
             final int w = source.getWidth();
             final int h = source.getHeight();
             cell = Math.max(1, w / GRID);
-            final int stride = cell + 2;
+            shadow = Math.max(1, Math.round(cell / (float) BASE_CELL));
+            final int stride = stride();
             final int rows = h / cell;
-            final NativeImage out = new NativeImage(NativeImage.Format.RGBA, GRID * stride, rows * stride, true);
-            for (int y = 0; y < rows * cell; y++) {
-                for (int x = 0; x < GRID * cell; x++) {
-                    final int alpha = (source.getPixel(x, y) >>> 24) & 0xFF;
-                    out.setPixel((x / cell) * stride + 1 + x % cell, (y / cell) * stride + 1 + y % cell, 0xFF000000 | (alpha << 16) | (alpha << 8) | alpha);
+            final NativeImage out = new NativeImage(NativeImage.Format.RGBA, GRID * stride, rows * stride * 2, true);
+            for (int code = 0; code < GRID * rows; code++) {
+                final int cellX = (code % GRID) * cell;
+                final int cellY = (code / GRID) * cell;
+                final int outX = (code % GRID) * stride + 1;
+                final int outY = (code / GRID) * stride + 1;
+                for (int y = 0; y < cell + shadow; y++) {
+                    for (int x = 0; x < cell + shadow; x++) {
+                        final int glyph = alphaAt(source, cellX, cellY, x, y);
+                        final int cast = alphaAt(source, cellX, cellY, x - shadow, y - shadow);
+                        out.setPixel(outX + x, outY + y, coverage(glyph));
+                        out.setPixel(outX + x, rows * stride + outY + y, coverage(cast * (255 - glyph) / 255));
+                    }
                 }
             }
             final int[] measured = new int[LAST + 1];
@@ -120,7 +161,7 @@ final class PixelFont {
             return true;
         } catch (final Exception e) {
             failed = true;
-            WalksyLib.getLogger().err("Could not load the Minecraft font for the Minecraft UI style: " + e.getMessage());
+            WalksyLib.getLogger().err("Could not load the Minecraft font for the pixelated UI styles: " + e.getMessage());
             return false;
         }
     }

@@ -1,7 +1,12 @@
 package main.walksy.lib.core.gui.widget.options.control;
 import com.mojang.blaze3d.platform.InputConstants;
 
+import main.walksy.lib.core.gui.widget.PressGate;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.style.Theme;
+import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.gui.widget.ResetButton;
+import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.render.WLGraphics2D;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
@@ -20,6 +25,10 @@ public final class ToggleControl {
     public static final float KNOB_PRESS_OUTSET = 3.5f;
     public static final float KNOB_WIDTH_RATIO = 1.5f;
     private static final float DRAG_START_THRESHOLD = 2f;
+    private static final float OLD_THUMB_W = 15f;
+    private static final float OLD_ON_ALPHA = 0.75f;
+    private static final float OLD_UNAVAILABLE_ALPHA = 0.5f;
+    private static final float OLD_SLIDE_SPEED = 26f;
     private final BooleanSupplier value;
     private final float uiScale;
     private final long fadeKeyBase;
@@ -32,6 +41,8 @@ public final class ToggleControl {
     private final LiquidKnob knob;
     private boolean pressed;
     private boolean dragStarted;
+    private boolean pressedTrack;
+    private PressGate.Target extraArea = (x, y) -> false;
     private float pressX;
     private float dragT;
     private float trackX0;
@@ -41,6 +52,8 @@ public final class ToggleControl {
     private static final Map<Object, float[]> CARRIED = new WeakHashMap<>();
     private final Object animationKey;
     private ToggleMotion motion = ToggleMotion.DEFAULT;
+    private final boolean popoverContent;
+    private float oldPosition;
 
     public ToggleControl(final BooleanSupplier value, final float uiScale, final long fadeKeyBase, final Consumer<Boolean> onCommit, final Integer layerBase) {
         this(value, uiScale, fadeKeyBase, onCommit, layerBase, null);
@@ -60,6 +73,8 @@ public final class ToggleControl {
         }
         this.trackOnStyle = this.trackOffStyle.copy().tint(LiquidKnob.ACCENT_COLOR(), 1.25f);
         this.trackOn = value.getAsBoolean();
+        this.popoverContent = layerBase != null;
+        this.oldPosition = this.trackOn ? 1f : 0f;
         this.trackColorMix = this.trackOn ? 1f : 0f;
         final float[] carried = animationKey == null ? null : CARRIED.get(animationKey);
         if (carried != null) {
@@ -71,6 +86,11 @@ public final class ToggleControl {
     public ToggleControl motion(final ToggleMotion motion) {
         this.motion = motion == null ? ToggleMotion.DEFAULT : motion;
         this.knob.motion(this.motion);
+        return this;
+    }
+
+    public ToggleControl extraArea(final PressGate.Target area) {
+        this.extraArea = area;
         return this;
     }
 
@@ -93,6 +113,10 @@ public final class ToggleControl {
     }
 
     public boolean isOverControl(final double mouseX, final double mouseY) {
+        return this.isOverTrack(mouseX, mouseY) || this.extraArea.contains(mouseX, mouseY);
+    }
+
+    private boolean isOverTrack(final double mouseX, final double mouseY) {
         final float slop = 2f * this.uiScale;
         return mouseX >= this.trackX0 - slop && mouseX <= this.trackX1 + slop && mouseY >= this.trackY0 - slop && mouseY <= this.trackY0 + this.trackH + slop;
     }
@@ -113,6 +137,10 @@ public final class ToggleControl {
         this.trackY0 = y0;
         this.trackX1 = x1;
         this.trackH = trackH;
+        if (UiStyle.old()) {
+            this.extractOld(graphics, dt, knobTarget, dragging, value, alpha);
+            return;
+        }
         this.knob.extract(graphics, dt, knobTarget, this.pressed, dragging, this.knobTravelMin(), this.knobTravelMax(), y0 + trackH / 2f, this.knobRestHeight(), (TRACK_H + this.motion.pressOutset * 2f) * this.uiScale, alpha);
         final float pos = this.knob.position01();
         if (pos >= this.motion.trackFlip) {
@@ -128,6 +156,23 @@ public final class ToggleControl {
             .cornerRadius(trackH / 2f)
             .style(this.trackMaterial().scaled(this.uiScale).opacity(trackAlpha))
             .extract();
+    }
+
+    private void extractOld(final WLGraphics2D graphics, final float dt, final float target, final boolean dragging, final boolean value, final float alpha) {
+        this.oldPosition = dragging ? target : MathUtils.approach(this.oldPosition, target, OLD_SLIDE_SPEED, dt);
+        if (Math.abs(this.oldPosition - target) < 0.01f) {
+            this.oldPosition = target;
+        }
+        final float mix = MathUtils.clamp(this.oldPosition, 0f, 1f);
+        final float shown = alpha * (OLD_UNAVAILABLE_ALPHA + (1f - OLD_UNAVAILABLE_ALPHA) * this.availFade);
+        final int accent = Theme.alpha(Theme.get().accent(), OLD_ON_ALPHA);
+        final int track = ColorUtils.lerpColor(OldStyle.trackFill(), accent, mix * this.availFade);
+        final float thumbW = OLD_THUMB_W * this.uiScale;
+        final float x = this.trackX0 + (this.trackX1 - this.trackX0 - thumbW) * mix;
+        ResetButton.lift(this.popoverContent, this.trackOffStyle.getLayer(), () -> {
+            OldStyle.track(graphics, this.trackX0, this.trackY0, this.trackX1, this.trackY0 + this.trackH, track, shown);
+            OldStyle.thumb(graphics, x, this.trackY0, x + thumbW, this.trackY0 + this.trackH, value || this.pressed, shown);
+        });
     }
 
     private GlassStyle trackMaterial() {
@@ -178,6 +223,7 @@ public final class ToggleControl {
             this.pressed = true;
             this.dragStarted = false;
             this.pressX = (float) event.x();
+            this.pressedTrack = this.isOverTrack(event.x(), event.y());
             return true;
         }
         return false;
@@ -187,12 +233,12 @@ public final class ToggleControl {
         if (!this.pressed) {
             return false;
         }
-        if (!this.dragStarted && Math.abs(event.x() - this.pressX) > DRAG_START_THRESHOLD * this.uiScale) {
+        if (!this.dragStarted && this.pressedTrack && Math.abs(event.x() - this.pressX) > DRAG_START_THRESHOLD * this.uiScale) {
             this.dragStarted = true;
         }
         if (this.dragStarted) {
-            final float min = this.knobTravelMin();
-            final float max = this.knobTravelMax();
+            final float min = UiStyle.old() ? this.trackX0 + OLD_THUMB_W * this.uiScale / 2f : this.knobTravelMin();
+            final float max = UiStyle.old() ? this.trackX1 - OLD_THUMB_W * this.uiScale / 2f : this.knobTravelMax();
             this.dragT = MathUtils.clamp((float) ((event.x() - min) / (max - min)), 0f, 1f);
         }
         return true;

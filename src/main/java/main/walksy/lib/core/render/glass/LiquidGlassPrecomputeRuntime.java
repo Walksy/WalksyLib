@@ -26,6 +26,7 @@ import java.util.function.Supplier;
 public final class LiquidGlassPrecomputeRuntime {
     private static final int MAX_DOWNSAMPLE_LEVEL = 3;
     private static final int MIN_EFFECTIVE_RADIUS = 12;
+    private static final int WARM_REGION = 8;
     private static final List<String> BLUR_UNIFORMS = List.of("SamplerInfo", "Config");
     private static final List<String> BLUR_SAMPLERS = List.of("DiffuseSampler");
     private static final WLPipelineSpec BLUR_SPEC = new WLPipelineSpec("blur", "core/blit_fullscreen", "program/blur", WLVertexFormat.POSITION, WLBlend.OPAQUE, BLUR_UNIFORMS, BLUR_SAMPLERS);
@@ -37,6 +38,7 @@ public final class LiquidGlassPrecomputeRuntime {
     private int pyramidH = -1;
     private WLTexture scene;
     private final HashMap<Integer, WLTexture> blurredByRadius = new HashMap<>();
+    private final HashMap<Integer, Integer> blurWrites = new HashMap<>();
     private final WLUniformBuffer[] samplerInfoByLevel = new WLUniformBuffer[MAX_DOWNSAMPLE_LEVEL + 1];
     private final HashMap<Integer, WLUniformBuffer> blurConfigX = new HashMap<>();
     private final HashMap<Integer, WLUniformBuffer> blurConfigY = new HashMap<>();
@@ -210,6 +212,11 @@ public final class LiquidGlassPrecomputeRuntime {
         return this.layerSampled;
     }
 
+    public void warmBlur(final WLTexture source) {
+        this.buildBlurs(source, List.of(MIN_EFFECTIVE_RADIUS), new int[] {0, 0, WARM_REGION, WARM_REGION});
+        this.markSceneDirtyAll();
+    }
+
     public void beginComposite() {
         this.markSceneDirtyAll();
     }
@@ -340,7 +347,20 @@ public final class LiquidGlassPrecomputeRuntime {
                 tex.close();
             }
             this.blurredByRadius.put(radius, WLRenderSystem.colorTexture("walksylib blurred r=" + radius, w, h));
+            this.noteBlurWrite(radius);
         }
+    }
+
+    private void noteBlurWrite(final int radius) {
+        this.blurWrites.merge(radius, 1, Integer::sum);
+    }
+
+    /**
+     * Counts every change to the blurred texture for {@code radius}, so a caller that wants to show an earlier
+     * blur again can tell whether anything has drawn over it since.
+     */
+    public int blurWrites(final int radius) {
+        return this.blurWrites.getOrDefault(radius, 0);
     }
 
     private static float[] gaussian(int radius) {
@@ -554,6 +574,7 @@ public final class LiquidGlassPrecomputeRuntime {
                 this.blitRegions(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, xAt);
                 this.blitRegions(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, yAt);
             }
+            this.noteBlurWrite(radius);
             this.blurBuiltRegion.put(radius, EMPTY_REGION);
             this.blurStaleRegion.put(radius, null);
         }
@@ -642,6 +663,7 @@ public final class LiquidGlassPrecomputeRuntime {
                 this.blitRegions(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, xAt);
                 this.blitRegions(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, yAt);
             }
+            this.noteBlurWrite(radius);
             this.blurBuiltRegion.put(radius, EMPTY_REGION);
             this.blurStaleRegion.put(radius, null);
         }
@@ -764,6 +786,7 @@ public final class LiquidGlassPrecomputeRuntime {
                 this.blit(() -> "walksylib blur X r=" + r, src, this.temp[level], this.configFor(radius, false), level, xScissor);
                 this.blit(() -> "walksylib blur Y r=" + r, this.temp[level], this.blurredByRadius.get(radius), this.configFor(radius, true), level, yScissor);
             }
+            this.noteBlurWrite(radius);
             this.markBlurBuilt(radius, tight ? yScissor : padded);
         }
     }

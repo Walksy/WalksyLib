@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.WalksyLibConstants;
+import main.walksy.lib.core.render.texture.IconRaster;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class SuggestedMods {
+    private static final int MAX_ICON_SIZE = 256;
     private volatile State state = State.IDLE;
     private volatile String error = "";
     private volatile List<ModSuggestion> suggestions = List.of();
@@ -264,7 +266,7 @@ public final class SuggestedMods {
             WalksyLib.getLogger().err("No usable icon for " + suggestion.slug() + " (" + url + ")");
             return;
         }
-        final NativeImage decoded = image;
+        final NativeImage decoded = IconRaster.fit(image, MAX_ICON_SIZE);
         Minecraft.getInstance().execute(() -> {
             try {
                 final Identifier id = Identifier.fromNamespaceAndPath(WalksyLibConstants.NAMESPACE, "modrinth/" + ModrinthApi.normalize(suggestion.slug()));

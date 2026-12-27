@@ -25,6 +25,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.gui.style.MinecraftSurface;
 import main.walksy.lib.core.gui.style.UiStyle;
 import org.joml.Matrix3x2f;
@@ -353,7 +354,8 @@ public final class WLGraphics2D {
         private float x, y, width, height;
         private float cornerRadius = -1f;
         @Nullable private Component text = null;
-        private GlassStyle style = new GlassStyle();
+        /** Made only if the caller sets no style, since most callers pass their own. */
+        @Nullable private GlassStyle style;
         private float hoverAmount = 0f;
         private float focusAmount = 0f;
         private float stretchX = 0f;
@@ -439,7 +441,21 @@ public final class WLGraphics2D {
             return this;
         }
 
+        private void snapToPixels() {
+            final Matrix3x2f pose = this.screenSpace ? null : new Matrix3x2f(this.graphics.pose());
+            final float right = DevicePixels.snapX(this.x + this.width, pose);
+            final float bottom = DevicePixels.snapY(this.y + this.height, pose);
+            this.x = DevicePixels.snapX(this.x, pose);
+            this.y = DevicePixels.snapY(this.y, pose);
+            this.width = right - this.x;
+            this.height = bottom - this.y;
+        }
+
         public void extract() {
+            if (this.style == null) {
+                this.style = new GlassStyle();
+            }
+            final GlassStyle authored = this.style;
             final WalksyLib library = WalksyLib.getInstance();
             if (library != null && library.getAppearancePage() != null) {
                 this.cornerRadius = library.getAppearancePage().cornerRadius(this.style, this.cornerRadius, this.width, this.height);
@@ -447,7 +463,13 @@ public final class WLGraphics2D {
             }
             final float minecraft = this.minecraftAmount < 0f ? (UiStyle.minecraft() ? 1f : 0f) : this.minecraftAmount;
             if (minecraft >= 1f) {
-                this.style = MinecraftSurface.of(this.style, Math.max(this.hoverAmount, this.focusAmount) > 0.5f);
+                final boolean highlighted = Math.max(this.hoverAmount, this.focusAmount) > 0.5f;
+                if (OldSurface.applies(authored)) {
+                    this.style = OldSurface.of(authored, this.style, highlighted);
+                    this.snapToPixels();
+                } else {
+                    this.style = MinecraftSurface.of(this.style, highlighted);
+                }
                 this.cornerRadius = 0f;
                 this.hoverAmount = 0f;
                 this.focusAmount = 0f;

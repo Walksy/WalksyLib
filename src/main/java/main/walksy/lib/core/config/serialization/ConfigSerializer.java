@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import main.walksy.lib.core.WalksyLib;
+import main.walksy.lib.core.utils.log.InternalLog;
 import main.walksy.lib.api.config.Config;
 import main.walksy.lib.api.config.option.Category;
 import main.walksy.lib.api.config.option.Option;
@@ -309,7 +310,7 @@ public final class ConfigSerializer {
     }
 
     private static boolean isPersistent(final Option<?> option) {
-        if (option.getType() == Runnable.class || option.getType() == ModLinks.class || option.getType() == Preview.class || option.getType() == PopoverDemo.class) {
+        if (option.getType() == Runnable.class || option.getType() == ModLinks.class || option.getType() == Preview.class || option.getType() == PopoverDemo.class || option.getType() == InternalLog.class) {
             return false;
         }
         if (option.getType() == WLKeyMapping.class) {

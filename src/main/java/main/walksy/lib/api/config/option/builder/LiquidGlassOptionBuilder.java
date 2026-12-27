@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 public final class LiquidGlassOptionBuilder extends OptionBuilder<LiquidGlass, LiquidGlassOptionBuilder> {
     private boolean cornersEditable = true;
     private boolean blurEditable = true;
+    private boolean menuGlass;
     private float previewWidth;
     private float previewHeight;
     private Function<LiquidGlass, GlassStyle> preview;
@@ -25,6 +26,11 @@ public final class LiquidGlassOptionBuilder extends OptionBuilder<LiquidGlass, L
 
     public LiquidGlassOptionBuilder fixedBlur() {
         this.blurEditable = false;
+        return this;
+    }
+
+    public LiquidGlassOptionBuilder menuGlass() {
+        this.menuGlass = true;
         return this;
     }
 
@@ -61,6 +67,11 @@ public final class LiquidGlassOptionBuilder extends OptionBuilder<LiquidGlass, L
     @Override
     public boolean glassBlurEditable() {
         return this.blurEditable;
+    }
+
+    @Override
+    public boolean isMenuGlass() {
+        return this.menuGlass;
     }
 
     @Override

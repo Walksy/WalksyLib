@@ -125,7 +125,7 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         final float textSize = LABEL_SIZE * this.uiScale * 0.9f;
         final String text = this.label();
         final float textWidth = Fonts.SFPRO_DISPLAY.width(text, textSize);
-        this.pillH = this.rowLabelHeight() * PILL_HEIGHT_RATIO;
+        this.pillH = this.controlHeight(this.rowLabelHeight() * PILL_HEIGHT_RATIO);
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
         final float glyphSize = this.pillH * GLYPH_RATIO;
         final float glyphGap = GLYPH_GAP * this.uiScale;
@@ -152,7 +152,7 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
     }
 
     private boolean isOverPill(final double mouseX, final double mouseY) {
-        return mouseX >= this.pillX0 && mouseX <= this.pillX0 + this.pillW && mouseY >= this.pillY0 && mouseY <= this.pillY0 + this.pillH;
+        return this.isOverOldRow(mouseX, mouseY) || mouseX >= this.pillX0 && mouseX <= this.pillX0 + this.pillW && mouseY >= this.pillY0 && mouseY <= this.pillY0 + this.pillH;
     }
 
     @Override

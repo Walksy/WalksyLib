@@ -108,14 +108,14 @@ public final class BitmapTextRenderQueue {
         QUEUE.add(new Item(atlas, layoutScale, text, pose, x, y, color, scissor, stretch, snap));
     }
 
-    static void enqueueShadowed(final WLGraphics2D graphics, final BitmapFontAtlas atlas, final float layoutScale, final String text, final Matrix3x2f pose, final float x, final float y, final int color, final float shadowX, final float shadowY, final int shadowColor, @Nullable final WLRect scissor) {
+    static void enqueueShadowed(final WLGraphics2D graphics, final BitmapFontAtlas atlas, final BitmapFontAtlas shadowAtlas, final float layoutScale, final String text, final Matrix3x2f pose, final float x, final float y, final int color, final float shadowX, final float shadowY, final int shadowColor, @Nullable final WLRect scissor) {
         final boolean snap = atlas.pixelArt() ? DevicePixels.isAxisAligned(pose) : !WLRenderSystem.inMotion() && DevicePixels.isUnscaled(pose);
         final ContentStretch stretch = ContentStretch.current();
         if (stretch == null && WLRenderSystem.inHud() && WLRenderSystem.hudBatching()) {
-            WLRenderSystem.deferHudText(graphics.context(), BitmapTextElement.shadowed(atlas, layoutScale, text, pose, x, y, color, shadowX, shadowY, shadowColor, snap, scissor));
+            WLRenderSystem.deferHudText(graphics.context(), BitmapTextElement.shadowed(atlas, shadowAtlas, layoutScale, text, pose, x, y, color, shadowX, shadowY, shadowColor, snap, scissor));
             return;
         }
-        QUEUE.add(new Item(atlas, layoutScale, text, pose, x + shadowX, y + shadowY, shadowColor, scissor, stretch, snap));
+        QUEUE.add(new Item(shadowAtlas, layoutScale, text, pose, x + shadowX, y + shadowY, shadowColor, scissor, stretch, snap));
         QUEUE.add(new Item(atlas, layoutScale, text, pose, x, y, color, scissor, stretch, snap));
     }
 
@@ -231,8 +231,8 @@ public final class BitmapTextRenderQueue {
         for (final Item item : queue) {
             final boolean stretched = item.stretch() != null;
             final boolean smooth = item.atlas().pixelArt() ? Math.abs(item.layoutScale() - Math.round(item.layoutScale())) > 1e-4f : !item.snap();
-            if (bucket == null || key.atlas() != item.atlas() || key.stretched() != stretched || key.smooth() != smooth || !Objects.equals(key.scissor(), item.scissor())) {
-                key = new GroupKey(item.atlas(), item.scissor(), stretched, smooth);
+            if (bucket == null || key.atlas() != item.atlas().batch() || key.stretched() != stretched || key.smooth() != smooth || !Objects.equals(key.scissor(), item.scissor())) {
+                key = new GroupKey(item.atlas().batch(), item.scissor(), stretched, smooth);
                 bucket = byAtlas.computeIfAbsent(key, k -> new ArrayList<>());
             }
             bucket.add(new Entry(item, stretched ? null : cache.resolve(item, perX, perY)));
@@ -247,7 +247,7 @@ public final class BitmapTextRenderQueue {
             final List<Entry> items = entry.getValue();
             int totalGlyphs = 0;
             for (final Entry it : items) {
-                totalGlyphs += it.built() != null ? it.built().glyphs : atlas.countRenderable(it.item().text());
+                totalGlyphs += it.built() != null ? it.built().glyphs : it.item().atlas().countRenderable(it.item().text());
             }
             if (totalGlyphs == 0) {
                 continue;
@@ -278,7 +278,7 @@ public final class BitmapTextRenderQueue {
                         continue;
                     }
                     final Item item = entry.item();
-                    group.atlas().buildVerticesRaw(buf, item.pose(), item.text(), item.x(), item.y(), item.color(), bounds, item.layoutScale(), item.stretch(), item.snap());
+                    item.atlas().buildVerticesRaw(buf, item.pose(), item.text(), item.x(), item.y(), item.color(), bounds, item.layoutScale(), item.stretch(), item.snap());
                 }
             }
         }

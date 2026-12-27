@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 public final class StringListOptionBuilder extends OptionBuilder<List<String>, StringListOptionBuilder> {
     private ListEntries listEntries;
     private boolean reorderable;
+    private boolean keyboard;
     private boolean allowDuplicates;
     private EntryNameRule nameRule = EntryNameRule.NONE;
 
@@ -25,6 +26,17 @@ public final class StringListOptionBuilder extends OptionBuilder<List<String>, S
     public StringListOptionBuilder reorderable() {
         this.reorderable = true;
         return this;
+    }
+
+    /** Shows the list as a clickable keyboard and mouse; entries are {@link main.walksy.lib.api.config.value.KeyboardKeys} ids. */
+    public StringListOptionBuilder keyboard() {
+        this.keyboard = true;
+        return this;
+    }
+
+    @Override
+    public boolean isKeyboard() {
+        return this.keyboard;
     }
 
     public StringListOptionBuilder allowDuplicates() {

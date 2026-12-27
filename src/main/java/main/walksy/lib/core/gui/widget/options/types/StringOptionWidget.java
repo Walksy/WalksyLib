@@ -1,4 +1,6 @@
 package main.walksy.lib.core.gui.widget.options.types;
+import main.walksy.lib.core.render.WLRenderSystem;
+import main.walksy.lib.core.render.Cursors;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import main.walksy.lib.api.config.option.Option;
@@ -16,6 +18,7 @@ import main.walksy.lib.core.gui.widget.options.RowContext;
 public class StringOptionWidget extends OptionRowWidget<String> {
     private static final AtomicLong FADE_KEYS = new AtomicLong(0x57A3B0L);
     private final TextFieldControl field;
+    private boolean labelPress;
 
     public StringOptionWidget(final Option<String> option, final RowContext ctx, final int x, final int y, final int width, final int height) {
         super(option, ctx, x, y, width, height);
@@ -25,7 +28,8 @@ public class StringOptionWidget extends OptionRowWidget<String> {
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
         this.field.syncText(this.option.getValue());
-        final float h = this.rowLabelHeight() * TextFieldControl.ROW_HEIGHT_RATIO;
+        WLRenderSystem.cursors().requestIf(available && this.isOverOldRow(mouseX, mouseY) && !this.field.isOver(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY), Cursors.Cursor.POINTER);
+        final float h = this.controlHeight(this.rowLabelHeight() * TextFieldControl.ROW_HEIGHT_RATIO);
         final float y = this.getY() + (this.rowLabelHeight() - h) / 2f;
         final float x0 = this.controlAreaX();
         final float x1 = this.getX() + this.getWidth() - PADDING * this.uiScale;
@@ -37,9 +41,11 @@ public class StringOptionWidget extends OptionRowWidget<String> {
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !this.isInteractive()) {
             return false;
         }
+        this.labelPress = false;
         if (!this.field.isOver(event.x(), event.y())) {
-            this.field.setFocused(false);
-            return false;
+            this.labelPress = this.isOverOldRow(event.x(), event.y());
+            this.field.setFocused(this.labelPress);
+            return this.labelPress;
         }
         this.field.setFocused(true);
         this.field.clicked(event, doubleClick);
@@ -48,7 +54,7 @@ public class StringOptionWidget extends OptionRowWidget<String> {
 
     @Override
     public boolean mouseDragged(final MouseButtonEvent event, final double dragX, final double dragY) {
-        return this.field.isFocused() && this.field.dragged(event, dragX, dragY);
+        return !this.labelPress && this.field.isFocused() && this.field.dragged(event, dragX, dragY);
     }
 
     @Override
