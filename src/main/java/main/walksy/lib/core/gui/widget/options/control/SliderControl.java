@@ -340,9 +340,7 @@ public final class SliderControl {
             final float textStartX = this.getX() + inset;
             final float innerWidth = Math.max(4f, this.getWidth() - inset * 2f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float capHeight = size * SliderControl.this.metrics.fieldCapHeight();
-            final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, SliderControl.this.metrics.fieldCapHeight());
             if (!visible.isEmpty()) {
                 Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(SliderControl.this.metrics.textColor(), alpha));
             }

@@ -452,6 +452,10 @@ public final class MsdfFont {
         return centerY - PixelFont.ascent(size) / 2f;
     }
 
+    public float topForCenter(final float centerY, final float size, final float capRatio) {
+        return this.pixelated(size) ? this.topForPixelCenter(centerY, size) : this.topForBaseline(centerY + size * capRatio * 0.5f, size);
+    }
+
     public float leftForPixelCenter(final float centerX, final String text, final float size) {
         return centerX - (this.width(text, size) - PixelFont.unit(size)) / 2f;
     }

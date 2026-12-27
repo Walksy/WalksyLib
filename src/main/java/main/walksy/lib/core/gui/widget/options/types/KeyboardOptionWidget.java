@@ -143,8 +143,7 @@ public class KeyboardOptionWidget extends OptionRowWidget<List<String>> {
             size *= room / width;
         }
         final int text = ColorUtils.withAlpha(ColorUtils.lerpColor(Theme.get().secondaryLabel(), 0xFFFFFFFF, pick), alpha);
-        final float baseline = (y0 + y1) / 2f + size * 0.59043f * 0.5f;
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, key.label(), (x0 + x1) / 2f - Fonts.SFPRO_DISPLAY_MEDIUM.width(key.label(), size) / 2f, Fonts.SFPRO_DISPLAY_MEDIUM.topForBaseline(baseline, size), size, text);
+        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, key.label(), (x0 + x1) / 2f - Fonts.SFPRO_DISPLAY_MEDIUM.width(key.label(), size) / 2f, Fonts.SFPRO_DISPLAY_MEDIUM.topForCenter((y0 + y1) / 2f, size, 0.59043f), size, text);
     }
 
     private void extractMouse(final WLGraphics2D graphics, final float pick, final float over, final float alpha) {

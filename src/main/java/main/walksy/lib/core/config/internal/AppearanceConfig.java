@@ -38,6 +38,9 @@ import java.util.function.Supplier;
 
 public final class AppearanceConfig {
     public static final String CATEGORY = "Appearance";
+    private static final int BACKGROUND_BLUR_DEFAULT = 15;
+    private static final int PREVIOUS_BACKGROUND_BLUR_DEFAULT = 48;
+    private static final String GLASS_DEFAULTS_CATEGORY = "Glass Defaults";
     private static final int PERCENT_MIN = 0;
     private static final int PERCENT_MAX = 300;
     private static final int PERCENT_DEFAULT = 100;
@@ -78,13 +81,14 @@ public final class AppearanceConfig {
     private boolean limitPanelGlass;
     private int panelGlassRate = GLASS_RATE_DEFAULT;
     private Option<Boolean> updateChecksOption;
+    private int savedBackgroundBlurDefault = PREVIOUS_BACKGROUND_BLUR_DEFAULT;
 
     private enum Surface {
-        BACKGROUND("Background", "The main panel and the world behind it", LiquidGlassConstants.BLUR_PANEL, 1, 2, 34, 6f, 0f, 18, 180f, 56f, WalksyLibPanelScreen::panelStyle),
-        SIDE_PANELS("Side Panels", "The mods list and category rail", 0, 1, 1, 40, 4f, 1f, 12, 150f, 48f, WalksyLibPanelScreen::sidebarStyle),
-        TAB_BAR("Tab Bar", "The category strip, search bar and Reset button", 0, 1, 1, 30, 2f, 0f, LiquidGlass.MAX_CORNER_RADIUS, 180f, 26f, CategoryTabBar::barStyle),
-        POPOVERS("Popovers", "Dropdowns, color pickers and other floating panels", LiquidGlassConstants.BLUR_POPOVER, 2, 6, 30, 2f, 0f, 14, 160f, 56f, () -> PopoverHost.panelStyle(PopoverHost.PANEL_LAYER)),
-        CONTROLS("Controls", "Switches, sliders, buttons, cards and text boxes", LiquidKnob.GLASS_BLUR, 1, 1, 30, 2f, 0f, LiquidGlass.MAX_CORNER_RADIUS, 40f, 24f, () -> LiquidKnob.lensedKnobStyle(ControlLayers.KNOB));
+        BACKGROUND("Background", "The main panel and the world behind it", LiquidGlassConstants.BLUR_PANEL, BACKGROUND_BLUR_DEFAULT, 96, 34, 6f, 0f, 18, 180f, 56f, WalksyLibPanelScreen::panelStyle),
+        SIDE_PANELS("Side Panels", "The mods list and category rail", 0, 0, 0, 40, 4f, 1f, 12, 150f, 48f, WalksyLibPanelScreen::sidebarStyle),
+        TAB_BAR("Tab Bar", "The category strip, search bar and Reset button", 0, 0, 0, 30, 2f, 0f, LiquidGlass.MAX_CORNER_RADIUS, 180f, 26f, CategoryTabBar::barStyle),
+        POPOVERS("Popovers", "Dropdowns, color pickers and other floating panels", LiquidGlassConstants.BLUR_POPOVER, 20, 60, 30, 2f, 0f, 14, 160f, 56f, () -> PopoverHost.panelStyle(PopoverHost.PANEL_LAYER)),
+        CONTROLS("Controls", "Switches, sliders, buttons, cards and text boxes", LiquidKnob.GLASS_BLUR, LiquidKnob.GLASS_BLUR, LiquidKnob.GLASS_BLUR, 30, 2f, 0f, LiquidGlass.MAX_CORNER_RADIUS, 40f, 24f, () -> LiquidKnob.lensedKnobStyle(ControlLayers.KNOB));
 
         private final String label;
         private final String description;
@@ -95,14 +99,14 @@ public final class AppearanceConfig {
         private final float previewWidth;
         private final float previewHeight;
 
-        Surface(final String label, final String description, final int authoredBlur, final int blurMultiplier, final int legacyBlurMultiplier, final int refraction, final float lensWidth, final float fringe, final int cornerRadius, final float previewWidth, final float previewHeight, final Supplier<GlassStyle> look) {
+        Surface(final String label, final String description, final int authoredBlur, final int defaultBlur, final int legacyBlur, final int refraction, final float lensWidth, final float fringe, final int cornerRadius, final float previewWidth, final float previewHeight, final Supplier<GlassStyle> look) {
             this.previewWidth = previewWidth;
             this.previewHeight = previewHeight;
             this.label = label;
             this.description = description;
             this.authoredBlur = authoredBlur;
-            this.defaults = new LiquidGlass(authoredBlur * blurMultiplier, LiquidGlass.THEME_TINT, 100, refraction, 100, cornerRadius, lensWidth, fringe);
-            this.legacyDefaults = this.defaults.withBlur(authoredBlur * legacyBlurMultiplier);
+            this.defaults = new LiquidGlass(defaultBlur, LiquidGlass.THEME_TINT, 100, refraction, 100, cornerRadius, lensWidth, fringe);
+            this.legacyDefaults = this.defaults.withBlur(legacyBlur);
             this.look = look;
         }
     }
@@ -149,7 +153,7 @@ public final class AppearanceConfig {
                         .option(this.glass(Surface.TAB_BAR))
                         .option(this.glass(Surface.POPOVERS))
                         .option(this.glass(Surface.CONTROLS))
-                        .option(Options.ofLiquidGlass("Notifications", () -> this.toastGlass, TOAST_GLASS, v -> this.toastGlass = LEGACY_TOAST_GLASS.equals(v) ? TOAST_GLASS : v).saveKey("Notifications Glass").visibility(() -> !this.targetStyle().pixelated()).preview(glass -> glass.toastStyle(0, 1f)).previewSize(TOAST_PREVIEW_WIDTH, TOAST_PREVIEW_HEIGHT).description("The notification cards").build())
+                        .option(Options.ofLiquidGlass("Notifications", () -> this.toastGlass, TOAST_GLASS, v -> this.toastGlass = v).saveKey("Notifications Glass").visibility(() -> !this.targetStyle().pixelated()).preview(glass -> glass.toastStyle(0, 1f)).previewSize(TOAST_PREVIEW_WIDTH, TOAST_PREVIEW_HEIGHT).description("The notification cards").build())
                         .build())
                     .group(OptionGroup.builder("Performance")
                         .option(Options.ofBoolean("Limit HUD Glass Updates", () -> this.limitHudGlass, false, v -> { this.limitHudGlass = v; this.applyGlassRates(); })
@@ -175,11 +179,38 @@ public final class AppearanceConfig {
                     .build())
                 .build();
             this.config.load();
+            this.adoptGlassDefaults();
             this.applyGlassRates();
         }
         return this.config;
     }
     
+
+    private void adoptGlassDefaults() {
+        final Config defaults = Config.builder()
+            .path(PathUtils.ofGlobalDir("walksylib"))
+            .sharedFile()
+            .category(Category.builder(GLASS_DEFAULTS_CATEGORY)
+                .option(Options.ofNumber("Background Blur", () -> this.savedBackgroundBlurDefault, BACKGROUND_BLUR_DEFAULT, v -> this.savedBackgroundBlurDefault = v).range(0, LiquidGlass.MAX_BLUR, 1).build())
+                .build())
+            .build();
+        defaults.load();
+        if (this.savedBackgroundBlurDefault == BACKGROUND_BLUR_DEFAULT) {
+            return;
+        }
+        this.savedBackgroundBlurDefault = BACKGROUND_BLUR_DEFAULT;
+        for (final Surface surface : Surface.values()) {
+            if (surface.legacyDefaults.equals(this.surfaceGlass.get(surface))) {
+                this.surfaceGlass.put(surface, surface.defaults);
+            }
+        }
+        if (LEGACY_TOAST_GLASS.equals(this.toastGlass)) {
+            this.toastGlass = TOAST_GLASS;
+        }
+        this.surfaceGlass.put(Surface.BACKGROUND, this.surfaceGlass.get(Surface.BACKGROUND).withBlur(BACKGROUND_BLUR_DEFAULT));
+        this.config.save();
+        defaults.save();
+    }
 
     private void applyGlassRates() {
         LiquidGlassUniforms.hudRefreshCap(this.limitHudGlass ? this.hudGlassRate : 0);
@@ -193,7 +224,7 @@ public final class AppearanceConfig {
     }
 
     private Option<LiquidGlass> glass(final Surface surface) {
-        final LiquidGlassOptionBuilder builder = Options.ofLiquidGlass(surface.label, () -> this.surfaceGlass.get(surface), surface.defaults, v -> this.surfaceGlass.put(surface, surface.legacyDefaults.equals(v) ? surface.defaults : v))
+        final LiquidGlassOptionBuilder builder = Options.ofLiquidGlass(surface.label, () -> this.surfaceGlass.get(surface), surface.defaults, v -> this.surfaceGlass.put(surface, v))
             .saveKey(surface.label + " Glass")
             .description(surface.description)
             .preview(glass -> previewLook(surface, glass))

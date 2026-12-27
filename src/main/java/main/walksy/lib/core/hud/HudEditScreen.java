@@ -205,7 +205,7 @@ public final class HudEditScreen extends WLScreen {
     }
 
     private static boolean absent(final HudSpace space) {
-        return hidden(space) || !space.visible();
+        return hidden(space) || !space.shownInEditor();
     }
 
     private void setShown(final HudSpace space, final boolean shown) {
@@ -225,7 +225,7 @@ public final class HudEditScreen extends WLScreen {
 
     private boolean anyHidden() {
         for (final HudSpace space : WalksyLib.getInstance().getHudSpaces().all()) {
-            if (space.visible() && hidden(space)) {
+            if (space.shownInEditor() && hidden(space)) {
                 return true;
             }
         }
@@ -251,7 +251,7 @@ public final class HudEditScreen extends WLScreen {
         scroll.setScrollbarInsets(PANEL_PADDING / 2f, 0f);
         final OptionGroupHeaderWidget card = scroll.addChild(0, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, CARD_LAYER));
         for (final HudSpace space : spaces) {
-            if (!space.visible()) {
+            if (!space.shownInEditor()) {
                 continue;
             }
             card.addRow(scroll.addChild(0, space, (x, y, w) -> new HudEntryRow(x, y, w, rowH, space, () -> !hidden(space), shown -> this.setShown(space, shown), () -> this.selected == space, () -> this.select(space))));
@@ -582,13 +582,13 @@ public final class HudEditScreen extends WLScreen {
 
     @Override
     protected void extractBackground(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
-        if (Minecraft.getInstance().level == null) {
-            this.extractPanorama(graphics, delta);
-        }
     }
 
     @Override
     public void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
+        if (Minecraft.getInstance().level == null) {
+            this.extractPanorama(graphics, delta);
+        }
         graphics.fill(0, 0, this.width, this.height, BACKDROP, null);
         this.extractGameHud(graphics);
         graphics.nextStratum();
@@ -631,7 +631,7 @@ public final class HudEditScreen extends WLScreen {
             if (hovered) {
                 WLRenderSystem.cursors().request(handle == space ? Cursors.Cursor.RESIZE_DIAGONAL : Cursors.Cursor.MOVE);
             }
-            this.extractBox(graphics, x, y, space.width(), space.height(), hovered || this.selected == space ? Theme.get().accent() : ColorUtils.withAlpha(0xFFFFFFFF, 0.85f));
+            this.extractBox(graphics, x, y, space.width(), space.height(), hovered || this.selected == space ? Theme.get().accent() : ColorUtils.withAlpha(0xFFFFFFFF, space.visible() ? 0.85f : 0.35f));
             this.extractElement(graphics, space);
             if (hovered || this.selected == space) {
                 this.extractHandle(graphics, space, handle == space);
@@ -885,7 +885,7 @@ public final class HudEditScreen extends WLScreen {
         final float clampedX = space.clampX(x);
         final float clampedY = space.clampY(y);
         for (final HudSpace other : WalksyLib.getInstance().getHudSpaces().all()) {
-            if (other != space && other.visible() && !space.mayOverlap(other) && space.overlapsAt(clampedX, clampedY, other, this.clearance())) {
+            if (other != space && other.shownInEditor() && !space.mayOverlap(other) && space.overlapsAt(clampedX, clampedY, other, this.clearance())) {
                 return true;
             }
         }

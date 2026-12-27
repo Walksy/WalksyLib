@@ -791,9 +791,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             final float innerWidth = Math.max(4f, this.getWidth() - 8f * ColorOptionWidget.this.uiScale);
             final float size = Math.min(LABEL_SIZE * ColorOptionWidget.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float capHeight = size * 0.7f;
-            final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
                 Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }

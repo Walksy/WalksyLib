@@ -137,8 +137,7 @@ public final class TextFieldControl {
             final float innerWidth = Math.max(4f, this.getWidth() - inset * 2f);
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * TextFieldControl.this.uiScale, this.getHeight() * TEXT_SIZE_RATIO);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float baseline = this.getY() + this.getHeight() / 2f + size * FIELD_CAP_HEIGHT * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, FIELD_CAP_HEIGHT);
             if (!visible.isEmpty()) {
                 Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             } else if (TextFieldControl.this.placeholder != null && !this.isFocused()) {

@@ -59,6 +59,10 @@ public final class HudSpace implements HudPlacement {
         return this.element.visible();
     }
 
+    public boolean shownInEditor() {
+        return this.element.shownInEditor();
+    }
+
     public HudElement element() {
         return this.element;
     }

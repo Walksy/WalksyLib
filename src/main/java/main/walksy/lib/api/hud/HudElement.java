@@ -28,6 +28,10 @@ public interface HudElement {
         return true;
     }
 
+    default boolean shownInEditor() {
+        return true;
+    }
+
     default boolean allowsOverlap() {
         return true;
     }
