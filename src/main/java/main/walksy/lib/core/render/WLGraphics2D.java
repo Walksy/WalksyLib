@@ -354,7 +354,6 @@ public final class WLGraphics2D {
         private float x, y, width, height;
         private float cornerRadius = -1f;
         @Nullable private Component text = null;
-        /** Made only if the caller sets no style, since most callers pass their own. */
         @Nullable private GlassStyle style;
         private float hoverAmount = 0f;
         private float focusAmount = 0f;

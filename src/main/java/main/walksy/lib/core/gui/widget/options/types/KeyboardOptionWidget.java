@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** A small keyboard and mouse; clicking a key (or dragging across keys) adds it to or removes it from the list. */
 public class KeyboardOptionWidget extends OptionRowWidget<List<String>> {
     private static final float TOTAL_UNITS = KeyboardKeys.MOUSE_X + KeyboardKeys.MOUSE_WIDTH;
     private static final float MAX_PITCH = 17f;

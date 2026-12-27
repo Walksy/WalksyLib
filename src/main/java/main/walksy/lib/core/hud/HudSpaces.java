@@ -123,11 +123,6 @@ public final class HudSpaces {
         }
     }
 
-    /**
-     * When a HUD element that does not allow overlap appears or changes size and now covers another such
-     * element, the other one is moved to the nearest clear spot beside it. Runs only on those changes, so it
-     * never fights where the player put things.
-     */
     private void keepApart() {
         final long frame = WLRenderSystem.frameId();
         if (frame == this.apartFrame) {

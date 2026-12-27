@@ -28,7 +28,6 @@ public final class StringListOptionBuilder extends OptionBuilder<List<String>, S
         return this;
     }
 
-    /** Shows the list as a clickable keyboard and mouse; entries are {@link main.walksy.lib.api.config.value.KeyboardKeys} ids. */
     public StringListOptionBuilder keyboard() {
         this.keyboard = true;
         return this;

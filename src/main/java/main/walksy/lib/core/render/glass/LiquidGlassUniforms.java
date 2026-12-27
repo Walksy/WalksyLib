@@ -345,11 +345,6 @@ public final class LiquidGlassUniforms {
         return slot >= 0 && slot < MAX_LAYERS && this.slotBlurInline[slot];
     }
 
-    /**
-     * Between refreshes the cached HUD layer is shown as it is, so on those frames nothing about the glass needs
-     * working out, even if it moved: this only checks that the glass still has the same shapes on the same layers.
-     * The uniforms keep matching the last full upload, which the next refresh compares against.
-     */
     private boolean tryHoldLayer(final long frame) {
         if (!this.layerValid || this.reuseFrame != frame - 1L || !this.layerElementSubmitted || this.splitThisFrame) {
             return false;
@@ -421,7 +416,6 @@ public final class LiquidGlassUniforms {
                 return false;
             }
         }
-        // Nothing was looked up in the fade table this frame, so it is not pruned next frame either.
         this.fadesKept = true;
         this.reuseWidgets.clear();
         this.reuseWidgets.addAll(this.widgets);
@@ -438,8 +432,6 @@ public final class LiquidGlassUniforms {
         this.layerUpdate = this.layerClock >= interval;
         if (this.layerUpdate) {
             this.layerClock = Math.min(this.layerClock - interval, interval);
-            // A change seen on an earlier frame may have been held back until now, so the uniforms the layer
-            // is about to be drawn with are committed here. Unchanged buffers are skipped.
             this.commitAll(0);
         }
         return true;
@@ -541,16 +533,6 @@ public final class LiquidGlassUniforms {
         return drawn && WLRenderSystem.glassAnim().debugStep() > 1.5f;
     }
 
-    /**
-     * The HUD glass layer is redrawn at most once per display refresh, or less often under {@link #hudRefreshCap(int)}:
-     * more often could never reach the screen, since the monitor shows one frame per refresh. Only something the cached layer cannot stand for at all
-     * (no layer yet, a new window size, a different number of glass layers) redraws it straight away; any other
-     * change waits for the next refresh, so a widget that changes every frame costs no more than one that never does.
-     */
-    /**
-     * Caps how many times a second the HUD glass layer is redrawn, below the display's refresh rate; 0 or less
-     * means no cap. Lower values save GPU time, but the world seen through HUD glass then trails camera motion.
-     */
     public static void hudRefreshCap(final int perSecond) {
         hudRefreshCap = Math.max(0, perSecond);
     }
@@ -633,21 +615,14 @@ public final class LiquidGlassUniforms {
         return this.layerUpdate;
     }
 
-    /** The area the layer is being drawn into this frame. */
     public int[] layerArea() {
         return this.layerArea;
     }
 
-    /** The area the cached layer was last drawn into, which is what to show while it is not redrawn. */
     public int[] shownLayerArea() {
         return this.shownLayerArea;
     }
 
-    /**
-     * The boxes, in render-target pixels, that hold the glass of the cached layer. They never overlap, so showing
-     * each one blends every pixel once, and together they cover far less of the screen than the area around them
-     * when the glass widgets are spread out.
-     */
     public int[][] shownLayerBoxes() {
         return this.shownLayerBoxes;
     }
@@ -674,7 +649,6 @@ public final class LiquidGlassUniforms {
         this.shownLayerBoxes = disjointBoxes(boxes);
     }
 
-    /** Merges boxes until none overlap, also joining two whose bounding box is no bigger than the pair. */
     static int[][] disjointBoxes(final List<int[]> boxes) {
         boolean merged = true;
         while (merged && boxes.size() > 1) {
@@ -909,11 +883,6 @@ public final class LiquidGlassUniforms {
         }
     }
 
-    /**
-     * Moves the glass shapes added since {@code from} down, keeping their order and keeping them on separate
-     * layers, so the highest one ends up on {@code topLayer}. Edit HUD uses it so HUD elements stay under its
-     * windows whatever layers they draw on.
-     */
     public void lowerLayersSince(final int from, final int topLayer) {
         int highest = Integer.MIN_VALUE;
         for (int i = from; i < this.widgets.size(); i++) {

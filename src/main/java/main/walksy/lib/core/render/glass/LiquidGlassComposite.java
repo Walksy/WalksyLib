@@ -30,7 +30,6 @@ public final class LiquidGlassComposite {
     private static long panelFrame = -1L;
     private static boolean panelRefresh = true;
     private static long panelRefreshedAt;
-    /** For each blur radius: the slot that last built it, what that build covered, and the runtime's write count then. */
     private static final HashMap<Integer, long[]> PANEL_BLURS = new HashMap<>();
 
     private record Strata(@Nullable WLTexture text, @Nullable WLTexture textBlurred, @Nullable WLTexture content, @Nullable WLTexture contentBlurred, @Nullable WLTexture popover, @Nullable WLTexture popoverBlurred) {
@@ -40,11 +39,6 @@ public final class LiquidGlassComposite {
     private LiquidGlassComposite() {
     }
 
-    /**
-     * Caps how many times a second the background behind panel glass (everything not drawn as cached HUD glass) is
-     * blurred again; 0 or less means every frame. The glass itself and what sits on it still draw every frame, but
-     * the blurred world seen through it is held between updates, which saves the blur passes, the costliest part.
-     */
     public static void panelRefreshCap(final int perSecond) {
         panelRefreshCap = Math.max(0, perSecond);
     }
@@ -79,7 +73,6 @@ public final class LiquidGlassComposite {
         return key * 2L + (over ? 1L : 0L);
     }
 
-    /** True if this slot can show the blurs it built last time, because the panel cap holds them and nothing changed them. */
     private static boolean keepsPanelBlur(final LiquidGlassPrecomputeRuntime runtime, final int slot, final List<Integer> radii, final long key) {
         if (radii.isEmpty() || panelRefreshDue()) {
             return false;
@@ -257,7 +250,6 @@ public final class LiquidGlassComposite {
         return decidedLayer;
     }
 
-    /** Decides, and when due draws, this frame's HUD glass layer; returns the boxes to show it in, or null. */
     public static int @Nullable [][] layerBoxes(final long frame) {
         if (frame != WLRenderSystem.frameId() || claimedFrame == frame) {
             return null;
@@ -277,11 +269,6 @@ public final class LiquidGlassComposite {
         return uniforms.shownLayerBoxes();
     }
 
-    /**
-     * Draws the HUD glass into the cached layer, one glass layer after another. The first reads the world; each
-     * later one reads the world with the glass already in the layer laid over it, just as it would when drawn
-     * straight to the screen, and is blended over what the layer holds.
-     */
     private static void renderLayer(final LiquidGlassUniforms uniforms) {
         final LiquidGlassPrecomputeRuntime runtime = WLRenderSystem.glassRuntime();
         final WLTexture mainTarget = WLRenderSystem.mainTarget();
@@ -299,8 +286,6 @@ public final class LiquidGlassComposite {
             if (scissors != null && scissors.length == 0) {
                 continue;
             }
-            // The first layer overwrites, so a pixel two of its boxes share is just written twice. Later ones blend
-            // over it, which would apply such a pixel twice, so their boxes are merged until none overlap.
             final int[][] boxes = slot == 0 || scissors == null ? scissors : LiquidGlassUniforms.disjointBoxes(new java.util.ArrayList<>(List.of(scissors)));
             runtime.beginComposite();
             final List<Integer> radii = uniforms.getBlurRadiiForSlot(slot);

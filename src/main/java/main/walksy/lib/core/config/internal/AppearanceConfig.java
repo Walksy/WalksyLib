@@ -181,7 +181,6 @@ public final class AppearanceConfig {
     }
     
 
-    /** Passes the glass update limits on to the renderer; a limit that is off means every refresh. */
     private void applyGlassRates() {
         LiquidGlassUniforms.hudRefreshCap(this.limitHudGlass ? this.hudGlassRate : 0);
         LiquidGlassComposite.panelRefreshCap(this.limitPanelGlass ? this.panelGlassRate : 0);

@@ -479,11 +479,6 @@ public final class HudEditScreen extends WLScreen {
         return best != null ? best : new int[] {x, y};
     }
 
-    /**
-     * Where a window opens when the player has not moved it: the spot nearest {@code wantedX, wantedY} that
-     * covers no HUD element and not the other window. Tries the screen edges and every spot right beside an
-     * element; if nothing is free it keeps the wanted spot.
-     */
     private int[] freeSpot(final float wantedX, final float wantedY, final int w, final int h, final @Nullable int[] window) {
         final int margin = Math.round(PANEL_MARGIN * this.uiScale);
         final int gap = Math.round(WINDOW_GAP * this.uiScale);

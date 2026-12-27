@@ -56,7 +56,6 @@ public final class MsdfFont {
     private static final float PIXEL_DIST = 255.0f / (2.0f * PADDING);
     private static final float DISTANCE_RANGE = 255.0f / PIXEL_DIST;
     private static final int BITMAP_MAX_DEVICE_PX = 160;
-    /** Atlases by device pixel size, so drawing text does not build a map key every call. */
     private final BitmapFontAtlas[] atlasBySize = new BitmapFontAtlas[BITMAP_MAX_DEVICE_PX + 1];
     private static final int STRETCH_OVERSAMPLE = 3;
     private static final int MOTION_OVERSAMPLE = 2;

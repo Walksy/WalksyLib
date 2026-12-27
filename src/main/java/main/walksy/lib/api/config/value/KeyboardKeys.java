@@ -8,11 +8,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The keyboard shown by {@code Options.ofKeyboard}: a 60% ANSI layout with an F-key row above it and a
- * mouse to its right. Positions and sizes are in key units (1 = one letter key). Ids are what the option
- * stores, such as {@code "Q"}, {@code "SPACE"} or {@link #MOUSE}.
- */
 public final class KeyboardKeys {
     public static final String MOUSE = "MOUSE";
     public static final float WIDTH = 15f;
@@ -55,7 +50,6 @@ public final class KeyboardKeys {
     private KeyboardKeys() {
     }
 
-    /** Every key except the mouse, in reading order. */
     public static List<Key> keys() {
         return KEYS;
     }
@@ -64,7 +58,6 @@ public final class KeyboardKeys {
         return BY_ID.get(id);
     }
 
-    /** Sorts ids into keyboard order with the mouse last, dropping unknown ids and duplicates. */
     public static List<String> ordered(final Iterable<String> ids) {
         final java.util.Set<String> wanted = new java.util.HashSet<>();
         for (final String id : ids) {

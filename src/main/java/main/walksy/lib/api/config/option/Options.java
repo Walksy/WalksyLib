@@ -50,7 +50,6 @@ public final class Options {
         return new StringListOptionBuilder(name, getter, defaultValue, setter);
     }
 
-    /** A clickable keyboard and mouse; the value is the picked {@link main.walksy.lib.api.config.value.KeyboardKeys} ids. */
     public static StringListOptionBuilder ofKeyboard(final String name, final Supplier<List<String>> getter, final List<String> defaultValue, final Consumer<List<String>> setter) {
         return new StringListOptionBuilder(name, getter, defaultValue, setter).keyboard();
     }

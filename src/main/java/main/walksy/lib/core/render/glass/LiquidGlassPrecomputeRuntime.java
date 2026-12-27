@@ -355,10 +355,6 @@ public final class LiquidGlassPrecomputeRuntime {
         this.blurWrites.merge(radius, 1, Integer::sum);
     }
 
-    /**
-     * Counts every change to the blurred texture for {@code radius}, so a caller that wants to show an earlier
-     * blur again can tell whether anything has drawn over it since.
-     */
     public int blurWrites(final int radius) {
         return this.blurWrites.getOrDefault(radius, 0);
     }
