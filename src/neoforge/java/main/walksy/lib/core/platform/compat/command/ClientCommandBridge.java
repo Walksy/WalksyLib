@@ -20,8 +20,11 @@ import net.minecraft.network.chat.Component;
 import java.lang.reflect.Method;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class ClientCommandBridge {
+    private static final Predicate<?> UNRESTRICTED = LiteralArgumentBuilder.literal("unrestricted").getRequirement();
+
     private ClientCommandBridge() {
     }
 
@@ -47,7 +50,9 @@ public final class ClientCommandBridge {
         } else {
             throw new IllegalArgumentException("Unsupported command node " + node.getClass().getName());
         }
-        builder.requires(source -> node.getRequirement().test(wrap(source)));
+        if (node.getRequirement() != UNRESTRICTED) {
+            builder.requires(source -> node.getRequirement().test(wrap(source)));
+        }
         if (node.getCommand() != null) {
             builder.executes(context -> node.getCommand().run(wrap(context)));
         }
@@ -67,14 +72,14 @@ public final class ClientCommandBridge {
         final RequiredArgumentBuilder<CommandSourceStack, Object> builder = RequiredArgumentBuilder.argument(node.getName(), (ArgumentType<Object>) node.getType());
         final SuggestionProvider<FabricClientCommandSource> suggestions = node.getCustomSuggestions();
         if (suggestions != null) {
-            builder.suggests((context, suggestionsBuilder) -> suggestions.getSuggestions(wrap(context), suggestionsBuilder));
+            builder.suggests(CommandSuggestions.adapt((context, suggestionsBuilder) -> suggestions.getSuggestions(wrap(context), suggestionsBuilder)));
         }
         return builder;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static CommandContext<FabricClientCommandSource> wrap(final CommandContext<CommandSourceStack> context) {
-        return ((CommandContext) context).copyFor(wrap(context.getSource()));
+        return ((CommandContext) context).copyFor(new StackSource());
     }
 
     private static FabricClientCommandSource wrap(final CommandSourceStack source) {

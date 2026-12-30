@@ -48,18 +48,24 @@ public class CategoryTabBar extends WLWidget {
     private static final float MOULD_BULGE = 0f;
     private static final float MOULD_SMOOTHING = 0.006f;
 
-    private static final float FOLLOW_STIFFNESS = 260f;
-    private static final float FOLLOW_DAMPING = 32.2f;
+    private static final float LEAD_STIFFNESS = 380f;
+    private static final float LEAD_DAMPING = 25f;
+    private static final float TRAIL_STIFFNESS = 165f;
+    private static final float TRAIL_DAMPING = 19f;
+    private static final float DRAG_LEAD_STIFFNESS = 700f;
+    private static final float DRAG_LEAD_DAMPING = 53f;
+    private static final float DRAG_TRAIL_STIFFNESS = 260f;
+    private static final float DRAG_TRAIL_DAMPING = 32.5f;
+    private static final float DRAG_TRAVEL_THRESHOLD = 4f;
+    private static final float DRAG_TARGET_SMOOTH = 28f;
+    private static final float STRETCH_DEAD_LAG = 1.5f;
     private static final float EDGE_OVERFLOW_ALLOWANCE = 4f;
     private static final float VELOCITY_SAMPLE_WINDOW = 0.03f;
     private static final float VELOCITY_SMOOTH_SPEED = 14f;
-    private static final float STRETCH_STIFFNESS = 90f;
-    private static final float STRETCH_DAMPING = 19f;
     private static final float STRETCH_DEAD_SPEED = 80f;
     private static final float STRETCH_REF_SPEED = 900f;
-    private static final float MAX_STRETCH = 4f;
-    private static final float STRETCH_OVERSHOOT_CAP = MAX_STRETCH * 1.5f;
-    private static final float MIN_HEIGHT_SCALE = 0.85f;
+    private static final float MAX_STRETCH = 11f;
+    private static final float MIN_HEIGHT_SCALE = 0.82f;
     private static final float EDGE_STRETCH_MAX = 10f;
     private static final float EDGE_STRETCH_REACH = 40f;
     private static final float EDGE_STRETCH_SPEED = 18f;
@@ -74,14 +80,10 @@ public class CategoryTabBar extends WLWidget {
     private static final float BLOB_LENS_BAND = 9f;
     private static final float BLOB_LENS_FACTOR = 2.1f;
     private static final float BLOB_LENS_SHIFT = 2f;
+    private static final float BLOB_DISPERSION = 20f;
 
 
     private static final float CAP_HEIGHT_RATIO = 0.59043f;
-    private static final float EDGE_BOUNCE_KICK_PER_VELOCITY = 0f;
-    private static final float EDGE_BOUNCE_MIN_SPEED = 250f;
-    private static final float STOP_VELOCITY_THRESHOLD = 550f;
-    private static final float STOP_DECEL_RATIO = 0.2f;
-    private static final float STOP_BOUNCE_KICK = 0f;
     private final List<Category> categories;
     private final Consumer<Category> onSelect;
     private final Supplier<Category> selectedSupplier;
@@ -94,7 +96,7 @@ public class CategoryTabBar extends WLWidget {
     private final float[] segmentX;
     private final float[] segmentW;
     private Spring1D followerX;
-    private Spring1D stretchSpring;
+    private Spring1D trailX;
     private boolean pressed;
     private double pressX;
     private boolean minecraftDragging;
@@ -104,7 +106,8 @@ public class CategoryTabBar extends WLWidget {
     private float velocityWindowDelta;
     private float sampleVelocity;
     private float velocitySmoothed;
-    private float prevEdgeOverflow;
+    private float dragTravel;
+    private float dragTargetX = Float.NaN;
     private float clickGlow;
     private float materialAmount;
     private boolean completing;
@@ -209,7 +212,8 @@ public class CategoryTabBar extends WLWidget {
             .refractionStrength(1f)
             .refractionThickness(BLOB_LENS_BAND)
             .refractionFactor(BLOB_LENS_FACTOR)
-            .refractionDispersion(0f)
+            .refractionDispersion(BLOB_DISPERSION)
+            .wideFringe(true)
             .refractionReach(0f)
             .refractionShift(BLOB_LENS_SHIFT);
         this.segmentX = new float[categories.size()];
@@ -312,6 +316,9 @@ public class CategoryTabBar extends WLWidget {
         } else {
             this.followerX.value = center + (this.slideStartX - center) * weight;
         }
+        // Keep the pixelated highlight rectangular by eliminating spring lag.
+        this.trailX.value = this.followerX.value;
+        this.trailX.velocity = 0f;
     }
 
     private int selectedIndex() {
@@ -372,14 +379,11 @@ public class CategoryTabBar extends WLWidget {
         final boolean dragging = this.pressed && !UiStyle.minecraft();
         this.velocityWindowTime += dt;
         this.velocityWindowDelta += mouseDelta;
-        float stopKick = 0f;
+        if (dragging) {
+            this.dragTravel += Math.abs(mouseDelta);
+        }
         if (this.velocityWindowTime >= VELOCITY_SAMPLE_WINDOW) {
-            final float newSample = this.velocityWindowDelta / this.velocityWindowTime;
-            final boolean suddenStop = dragging && Math.abs(this.sampleVelocity) > STOP_VELOCITY_THRESHOLD * this.uiScale && Math.abs(newSample) < Math.abs(this.sampleVelocity) * STOP_DECEL_RATIO;
-            if (suddenStop) {
-                stopKick = Math.abs(this.sampleVelocity) * STOP_BOUNCE_KICK;
-            }
-            this.sampleVelocity = newSample;
+            this.sampleVelocity = this.velocityWindowDelta / this.velocityWindowTime;
             this.velocityWindowTime = 0f;
             this.velocityWindowDelta = 0f;
         }
@@ -389,16 +393,25 @@ public class CategoryTabBar extends WLWidget {
         final int target = dragging ? this.nearestSegmentIndex(mouseX) : selected;
         if (target >= 0) {
             final float segCenter = this.segmentX[target] + this.segmentW[target] / 2f;
-            final float desiredCenter = dragging ? Math.max(this.getX(), Math.min(this.getX() + this.getWidth(), (float) mouseX)) : segCenter;
+            final float pointerX = Math.max(this.getX(), Math.min(this.getX() + this.getWidth(), (float) mouseX));
+            if (dragging) {
+                this.dragTargetX = Float.isNaN(this.dragTargetX) ? pointerX : MathUtils.approach(this.dragTargetX, pointerX, DRAG_TARGET_SMOOTH, dt);
+            } else {
+                this.dragTargetX = Float.NaN;
+            }
+            final float desiredCenter = dragging ? this.dragTargetX : segCenter;
             if (this.followerX == null) {
                 this.followerX = new Spring1D(desiredCenter);
-                this.stretchSpring = new Spring1D(0f);
+                this.trailX = new Spring1D(desiredCenter);
                 this.smoothedBaseW = this.segmentW[target];
             }
             if (UiStyle.minecraft()) {
                 this.slideMinecraftHighlight(mouseX, segCenter, dt);
             } else {
-                this.followerX.step(desiredCenter, FOLLOW_STIFFNESS, FOLLOW_DAMPING, dt);
+                final boolean sliding = dragging && this.dragTravel > DRAG_TRAVEL_THRESHOLD * this.uiScale;
+                this.followerX.step(desiredCenter, sliding ? DRAG_LEAD_STIFFNESS : LEAD_STIFFNESS, sliding ? DRAG_LEAD_DAMPING : LEAD_DAMPING, dt);
+                this.trailX.step(this.followerX.value, sliding ? DRAG_TRAIL_STIFFNESS : TRAIL_STIFFNESS, sliding ? DRAG_TRAIL_DAMPING : TRAIL_DAMPING, dt);
+                this.smoothedBaseW = MathUtils.approach(this.smoothedBaseW, this.segmentW[target], WIDTH_LERP_SPEED, dt);
             }
             if (dragging) {
                 this.completing = true;
@@ -418,29 +431,22 @@ public class CategoryTabBar extends WLWidget {
             if (this.completing && !dragging && this.clickGlow >= COMPLETE_THRESHOLD && this.sizeAmount >= this.earnedSize * COMPLETE_THRESHOLD) {
                 this.completing = false;
             }
-            if (!UiStyle.minecraft()) {
-                this.smoothedBaseW = MathUtils.approach(this.smoothedBaseW, this.segmentW[target], WIDTH_LERP_SPEED, dt);
+            if (!Float.isFinite(this.followerX.value) || !Float.isFinite(this.trailX.value)) {
+                this.followerX = new Spring1D(desiredCenter);
+                this.trailX = new Spring1D(desiredCenter);
             }
-            if (stopKick > 0f) {
-                this.stretchSpring.velocity += stopKick;
-            }
-            final float speed = dragging ? Math.abs(this.velocitySmoothed) : Math.abs(this.followerX.velocity);
+            final float speed = dragging ? Math.max(Math.abs(this.velocitySmoothed), Math.abs(this.followerX.velocity)) : Math.abs(this.followerX.velocity);
             final float fast = Math.max(0f, speed - STRETCH_DEAD_SPEED * this.uiScale) / (STRETCH_REF_SPEED * this.uiScale);
-            final float targetStretch = MAX_STRETCH * this.uiScale * (fast / (1f + fast));
-            this.stretchSpring.step(targetStretch, STRETCH_STIFFNESS, STRETCH_DAMPING, dt);
-            if (!Float.isFinite(this.stretchSpring.value)) {
-                this.stretchSpring.value = 0f;
-                this.stretchSpring.velocity = 0f;
-            } else {
-                this.stretchSpring.value = Math.min(this.stretchSpring.value, STRETCH_OVERSHOOT_CAP * this.uiScale);
-            }
+            final float lag = this.followerX.value - this.trailX.value;
+            final float maxStretch = MAX_STRETCH * this.uiScale;
+            final float shownLag = Math.max(0f, Math.abs(lag) - STRETCH_DEAD_LAG * this.uiScale);
+            final float stretch = maxStretch * shownLag / (maxStretch + shownLag);
             final float shrinkTarget = dragging ? fast / (1f + fast) : 0f;
             this.dragShrink = MathUtils.approach(this.dragShrink, shrinkTarget, DRAG_SHRINK_SPEED, dt);
             final float shownSize = this.sizeAmount * (1f - DRAG_SHRINK * this.dragShrink);
             final float inset = (HIGHLIGHT_INSET + (GLASS_INSET - HIGHLIGHT_INSET) * shownSize) * this.uiScale;
             final float baseW = this.smoothedBaseW - inset * 2f;
             final float baseH = (this.getHeight() - inset * 2f) * BLOB_HEIGHT_SCALE;
-            final float stretch = Math.max(0f, this.stretchSpring.value);
             final float pastLeft = dragging ? Math.max(0f, this.getX() - mouseX) : 0f;
             final float pastRight = dragging ? Math.max(0f, mouseX - (this.getX() + this.getWidth())) : 0f;
             final float past = pastRight > 0f ? pastRight : -pastLeft;
@@ -450,21 +456,13 @@ public class CategoryTabBar extends WLWidget {
             final float w = baseW + stretch + Math.abs(this.edgeStretch);
             final float heightScale = Math.max(MIN_HEIGHT_SCALE, baseW / w);
             final float h = baseH * heightScale;
-            final float cx = this.followerX.value;
+            final float cx = this.followerX.value - Math.signum(lag) * stretch / 2f;
             final float cy = this.getY() + this.getHeight() / 2f;
             float x0 = cx - w / 2f;
             final float y0 = cy - h / 2f;
             final float overflow = EDGE_OVERFLOW_ALLOWANCE * this.uiScale;
             final float barLeft = this.getX() - overflow - Math.max(0f, -this.edgeStretch);
             final float barRight = this.getX() + this.getWidth() + overflow + Math.max(0f, this.edgeStretch);
-            final float edgeOverflowAmt = Math.max(0f, barLeft - x0) + Math.max(0f, x0 - (barRight - w));
-            if (edgeOverflowAmt > 0.01f && this.prevEdgeOverflow <= 0.01f) {
-                final float excessSpeed = Math.abs(this.velocitySmoothed) - EDGE_BOUNCE_MIN_SPEED * this.uiScale;
-                if (excessSpeed > 0f) {
-                    this.stretchSpring.velocity += excessSpeed * EDGE_BOUNCE_KICK_PER_VELOCITY;
-                }
-            }
-            this.prevEdgeOverflow = edgeOverflowAmt;
             x0 = Math.max(barLeft, Math.min(x0, barRight - w));
             GlassStyle blended = GlassStyle.lerp(this.restStyle, this.hoverStyle, this.materialAmount);
             final float reachGateStart = 0.85f;
@@ -528,6 +526,8 @@ public class CategoryTabBar extends WLWidget {
         }
         this.pressed = true;
         this.pressX = event.x();
+        this.dragTravel = 0f;
+        this.dragTargetX = Float.NaN;
         return true;
     }
 

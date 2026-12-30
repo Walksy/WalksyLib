@@ -2,6 +2,7 @@ package main.walksy.lib.core.gui.widget;
 import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import com.mojang.blaze3d.platform.InputConstants;
 
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.TextQueueMark;
 import main.walksy.lib.core.render.WLRenderSystem;
@@ -202,6 +203,13 @@ public class ResetButton extends WLWidget {
         ContentStretch.run(ContentStretch.of(graphics.pose(), gx, gy, gw, gh, this.warpX, this.warpY, 1f + grow), () -> ListIcons.extractItem(graphics, this.iconItem, ix, iy, size, iconAlpha));
     }
 
+    private int labelColor() {
+        if (UiStyle.old()) {
+            return OldStyle.buttonText(this.hoverAnim > 0.5f, this.active);
+        }
+        return this.active ? Theme.get().label() : Theme.get().tertiaryLabel();
+    }
+
     private void extractLabel(final WLGraphics2D graphics, final float alpha) {
         final float grow = (UiStyle.minecraft() ? 0f : PRESS_GROW * this.pressAnim);
         final float growX = this.getWidth() * grow / 2f;
@@ -218,7 +226,7 @@ public class ResetButton extends WLWidget {
         final float capHeight = size * CAP_HEIGHT_RATIO;
         final float baseline = cy + capHeight * 0.5f;
         final float ty = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size) - BASELINE_LIFT * this.uiScale;
-        final int color = ColorUtils.withAlpha(this.active ? Theme.get().label() : Theme.get().tertiaryLabel(), alpha);
+        final int color = ColorUtils.withAlpha(this.labelColor(), alpha);
         ContentStretch.run(ContentStretch.of(graphics.pose(), gx, gy, gw, gh, this.warpX, this.warpY, 1f + grow), () -> Fonts.SFPRO_DISPLAY.extract(graphics, this.label, tx, ty, size, color));
     }
 

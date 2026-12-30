@@ -147,7 +147,9 @@ public final class WLGpu {
                 final FloatBuffer floats = bytes.asFloatBuffer();
                 floats.put(new float[] { -1.0f, -1.0f, 0.0f, 1.0f, -1.0f, 0.0f, 1.0f, 1.0f, 0.0f, -1.0f, 1.0f, 0.0f });
                 bytes.rewind();
-                quadVertices = RenderSystem.getDevice().createBuffer(() -> "walksylib_quad_vbo", GpuBuffer.USAGE_VERTEX, bytes);
+                quadVertices = VULKANMOD
+                    ? new WLHostRing("walksylib_quad_vbo", GpuBuffer.USAGE_VERTEX, bytes.remaining()).write(bytes)
+                    : RenderSystem.getDevice().createBuffer(() -> "walksylib_quad_vbo", GpuBuffer.USAGE_VERTEX, bytes);
             }
         }
         return quadVertices;

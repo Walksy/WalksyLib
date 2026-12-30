@@ -32,6 +32,10 @@ public final class HudSpaces {
     private boolean inHudPass;
     private long liveCrosshairFrame = -LIVE_CROSSHAIR_GRACE_FRAMES - 1L;
     private long crosshairLayerFrame = -1L;
+    private final Map<HudSpace, float[]> lastSizes = new java.util.IdentityHashMap<>();
+    private static final float APART_GAP = 2f;
+    private final List<HudSpace> solid = new ArrayList<>();
+    private long apartFrame = -1L;
 
     private enum Layer {
         ALL,
@@ -102,6 +106,7 @@ public final class HudSpaces {
             return;
         }
         this.ensureLoaded();
+        this.keepApart();
         WLRenderSystem.beginHud();
         try {
             for (final HudSpace space : this.spaces.values()) {
@@ -116,6 +121,77 @@ public final class HudSpaces {
             WLRenderSystem.endHud();
             graphics.context().flushHud();
         }
+    }
+
+    private void keepApart() {
+        final long frame = WLRenderSystem.frameId();
+        if (frame == this.apartFrame) {
+            return;
+        }
+        this.apartFrame = frame;
+        final List<HudSpace> solid = this.solid;
+        solid.clear();
+        for (final HudSpace space : this.spaces.values()) {
+            if (!space.element().allowsOverlap() && space.element().visible()) {
+                solid.add(space);
+            }
+        }
+        this.lastSizes.keySet().retainAll(solid);
+        for (final HudSpace space : solid) {
+            final float w = space.width();
+            final float h = space.height();
+            final float[] last = this.lastSizes.get(space);
+            if (last != null && last[0] == w && last[1] == h) {
+                continue;
+            }
+            this.lastSizes.put(space, new float[]{w, h});
+            for (final HudSpace other : solid) {
+                if (other != space && !space.mayOverlap(other) && space.overlapsAt(space.screenX(), space.screenY(), other, 0f)) {
+                    moveAside(other, space, solid);
+                }
+            }
+        }
+    }
+
+    private static void moveAside(final HudSpace mover, final HudSpace fixed, final List<HudSpace> solid) {
+        final float fx = fixed.screenX();
+        final float fy = fixed.screenY();
+        final float mx = mover.screenX();
+        final float my = mover.screenY();
+        final float[][] candidates = {
+            {fx + fixed.width() + APART_GAP, my},
+            {mx, fy + fixed.height() + APART_GAP},
+            {fx - mover.width() - APART_GAP, my},
+            {mx, fy - mover.height() - APART_GAP}
+        };
+        float bestX = Float.NaN;
+        float bestY = Float.NaN;
+        float bestDistance = Float.MAX_VALUE;
+        for (final float[] candidate : candidates) {
+            final float x = mover.clampX(candidate[0]);
+            final float y = mover.clampY(candidate[1]);
+            if (blocked(mover, x, y, solid)) {
+                continue;
+            }
+            final float distance = Math.abs(x - mx) + Math.abs(y - my);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestX = x;
+                bestY = y;
+            }
+        }
+        if (!Float.isNaN(bestX)) {
+            mover.setScreenPosition(bestX, bestY);
+        }
+    }
+
+    private static boolean blocked(final HudSpace mover, final float x, final float y, final List<HudSpace> solid) {
+        for (final HudSpace other : solid) {
+            if (other != mover && !mover.mayOverlap(other) && mover.overlapsAt(x, y, other, 0f)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean inLayer(final HudSpace space, final Layer layer) {

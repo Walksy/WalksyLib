@@ -10,6 +10,7 @@ import org.joml.Matrix3x2fc;
 
 public final class GlassStyle {
     public static final GlassStyle INACTIVE = new GlassStyle().tint(Theme.get().flatSurface(), 0.3f);
+    private static final float PIXEL_FRAME_ALPHA_MAX = 0.99f;
     private static final float INACTIVE_FILL_ALPHA = 0.3f;
     private boolean hasTint;
     private int tintColor;
@@ -65,6 +66,8 @@ public final class GlassStyle {
     private int edgeDarkenColor = 0x000000;
     private boolean hasBrightEdge;
     private float brightEdgeStrength = 1f;
+    private int pixelFrame;
+    private float pixelFrameAlpha;
     private boolean hasRimLight;
     private float rimLightIntensity;
     private int rimLightColor = 0xFFFFFF;
@@ -76,6 +79,7 @@ public final class GlassStyle {
     private float lensFold = 0f;
     private boolean bakesText = true;
     private boolean softLens;
+    private boolean wideFringe;
     private float textScale = 1f;
     private float textRefract = 1f;
     private boolean holdText;
@@ -188,6 +192,7 @@ public final class GlassStyle {
         s.edgeDarkenColor = lerpColor(a.getEdgeDarkenColor(), b.getEdgeDarkenColor(), t);
         s.edgeDarken = Mth.lerp(t, a.getEdgeDarken(), b.getEdgeDarken());
         s.brightEdge(Mth.lerp(t, a.getBrightEdge(), b.getBrightEdge()));
+        s.pixelFrame(Math.max(a.pixelFrame, b.pixelFrame), Mth.lerp(t, a.pixelFrameAlpha, b.pixelFrameAlpha));
         s.hasRimLight = true;
         s.rimLightColor = lerpColor(a.getRimLightColor(), b.getRimLightColor(), t);
         s.rimLightIntensity = lerpRim(a.getRimLightIntensity(), b.getRimLightIntensity(), t);
@@ -199,6 +204,7 @@ public final class GlassStyle {
         s.lensFold(Mth.lerp(t, a.getLensFold(), b.getLensFold()));
         s.bakesText(t < 0.5f ? a.getBakesText() : b.getBakesText());
         s.softLens(t < 0.5f ? a.isSoftLens() : b.isSoftLens());
+        s.wideFringe(a.hasWideFringe() || b.hasWideFringe());
         s.textScale(Mth.lerp(t, a.getTextScale(), b.getTextScale()));
         s.textRefract(Mth.lerp(t, a.getTextRefract(), b.getTextRefract()));
         s.holdText(t < 0.5f ? a.holdsText() : b.holdsText());
@@ -297,6 +303,7 @@ public final class GlassStyle {
         s.hasGlareAngleRad = this.hasGlareAngleRad; s.glareAngleRad = this.glareAngleRad;
         s.hasEdgeDarken = this.hasEdgeDarken; s.edgeDarken = this.edgeDarken; s.edgeDarkenColor = this.edgeDarkenColor;
         s.hasBrightEdge = this.hasBrightEdge; s.brightEdgeStrength = this.brightEdgeStrength;
+        s.pixelFrame = this.pixelFrame; s.pixelFrameAlpha = this.pixelFrameAlpha;
         s.hasRimLight = this.hasRimLight; s.rimLightIntensity = this.rimLightIntensity; s.rimLightColor = this.rimLightColor;
         s.scaleApplied = this.scaleApplied;
         s.appearanceExempt = this.appearanceExempt;
@@ -318,6 +325,7 @@ public final class GlassStyle {
         s.lensFold = this.lensFold;
         s.bakesText = this.bakesText;
         s.softLens = this.softLens;
+        s.wideFringe = this.wideFringe;
         s.textScale = this.textScale;
         s.textRefract = this.textRefract;
         s.holdText = this.holdText;
@@ -650,6 +658,16 @@ public final class GlassStyle {
         return this.hasBrightEdge ? this.brightEdgeStrength : 1f;
     }
 
+    public GlassStyle pixelFrame(final int devicePixels, final float alpha) {
+        this.pixelFrame = Math.max(0, devicePixels);
+        this.pixelFrameAlpha = Math.max(0f, Math.min(PIXEL_FRAME_ALPHA_MAX, alpha));
+        return this;
+    }
+
+    public float getEdgeCode() {
+        return this.pixelFrame > 0 && this.pixelFrameAlpha > 0f ? -(this.pixelFrame + this.pixelFrameAlpha) : this.getBrightEdge();
+    }
+
     public GlassStyle innerRim(final int color, final float intensity) {
         return this.innerRim(color, intensity, true);
     }
@@ -771,6 +789,14 @@ public final class GlassStyle {
         return this.softLens;
     }
 
+    public GlassStyle wideFringe(final boolean value) {
+        this.wideFringe = value;
+        return this;
+    }
+
+    public boolean hasWideFringe() {
+        return this.wideFringe;
+    }
     public static float centreLensBand(final Matrix3x2fc pose, final float height, final float growPx) {
         return height / 2f * Math.abs(pose.m11()) + growPx / DevicePixels.perLogicalY();
     }

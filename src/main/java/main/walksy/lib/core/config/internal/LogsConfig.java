@@ -6,10 +6,9 @@ import main.walksy.lib.api.config.option.AvailabilityMode;
 import main.walksy.lib.api.config.option.Category;
 import main.walksy.lib.api.config.option.OptionDescription;
 import main.walksy.lib.api.config.option.OptionGroup;
-import main.walksy.lib.api.config.option.Options;
+import main.walksy.lib.api.config.option.builder.SimpleOptionBuilder;
 import main.walksy.lib.api.config.PathUtils;
 import main.walksy.lib.core.utils.log.InternalLog;
-import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,13 +48,10 @@ public final class LogsConfig {
     private Category category(final String name, final List<InternalLog> changes, final String empty) {
         final OptionGroup.Builder group = OptionGroup.builder(this.heading(changes.size()));
         if (changes.isEmpty()) {
-            group.option(Options.ofButton("Nothing changed yet", () -> {
-            }).availability(() -> false, "", AvailabilityMode.GRAY_OUT).description(OptionDescription.ofText(() -> empty)).build());
+            group.option(entry(InternalLog.placeholder("Nothing changed yet")).availability(() -> false, "", AvailabilityMode.GRAY_OUT).description(OptionDescription.ofText(() -> empty)).build());
         } else {
             for (final InternalLog change : changes) {
-                group.option(Options.ofButton(change.summary(), () -> this.copy(change))
-                    .description(OptionDescription.ofText(change::detail))
-                    .build());
+                group.option(entry(change).description(OptionDescription.ofText(change::detail)).build());
             }
         }
         return Category.builder(name).library().group(group.build()).build();
@@ -68,10 +64,7 @@ public final class LogsConfig {
         return count == 1 ? "1 Change This Session" : count + " Changes This Session";
     }
 
-    private void copy(final InternalLog change) {
-        final Minecraft client = Minecraft.getInstance();
-        if (client != null && client.keyboardHandler != null) {
-            client.keyboardHandler.setClipboard(change.detail() + "  " + change.summary());
-        }
+    private static SimpleOptionBuilder<InternalLog> entry(final InternalLog log) {
+        return new SimpleOptionBuilder<>(log.field(), () -> log, log, null, InternalLog.class);
     }
 }

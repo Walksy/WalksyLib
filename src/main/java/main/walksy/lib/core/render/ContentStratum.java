@@ -37,6 +37,7 @@ public final class ContentStratum {
     private static final WLPipelineSpec CHECKER = new WLPipelineSpec("content_checker", "core/rounded_corner", "program/rounded_checker", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.TRANSLUCENT, MATRICES, List.of());
     private static final WLPipelineSpec BITMAP_TEXT = new WLPipelineSpec("content_bitmap_text", "core/msdf_text", "program/bitmap_text", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.TRANSLUCENT, MATRICES, SAMPLER);
     private static final WLPipelineSpec BITMAP_TEXT_PIXEL = new WLPipelineSpec("content_bitmap_text_pixel", "core/msdf_text", "program/bitmap_text_pixel", WLVertexFormat.POSITION_TEX_COLOR, WLBlend.TRANSLUCENT, MATRICES, SAMPLER);
+    private static final List<WLPipelineSpec> PIPELINES = List.of(COLOR, INVERT_COLOR, TEXTURED, PREMULTIPLIED, GRAYSCALE, ROUNDED_TEXTURED, CORNER, CHECKER, BITMAP_TEXT, BITMAP_TEXT_PIXEL);
     private static final Supplier<String> PASS_LABEL = () -> "walksylib content stratum";
     private WLUniformBuffer projectionUbo;
     private final Channel row = new Channel(false);
@@ -47,6 +48,10 @@ public final class ContentStratum {
     private final Channel direct = new Channel(true);
     private static final int DEFAULT_POPOVER_BOUNDARY = 30;
     private int popoverContentBoundary = DEFAULT_POPOVER_BOUNDARY;
+
+    public void warmPipelines() {
+        PIPELINES.forEach(WLRenderSystem::pipeline);
+    }
 
     private final class Channel {
         private final List<WLElement> queue = new ArrayList<>();
@@ -347,7 +352,7 @@ public final class ContentStratum {
         if (this.projectionUbo == null) {
             this.projectionUbo = WLRenderSystem.uniformBuffer("walksylib content projection", 64);
         }
-        final Matrix4f proj = new Matrix4f().setOrtho(0f, DevicePixels.logicalWidth(), DevicePixels.logicalHeight(), 0f, 1000f, 21000f);
+        final Matrix4f proj = new Matrix4f().setOrtho(0f, DevicePixels.logicalWidth(), DevicePixels.logicalHeight(), 0f, 1000f, 14000f);
         try (final WLMapping map = this.projectionUbo.map()) {
             map.writer().putMat4f(proj);
         }

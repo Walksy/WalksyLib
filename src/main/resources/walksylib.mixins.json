@@ -17,6 +17,7 @@
 		"events.PacketHandleMixin",
 		"core.render.liquidglass.client.ScreenRenderMixin",
 		"core.render.perf.LoadingOverlayWarmupMixin",
+		"core.render.perf.PanelWarmupFrameMixin",
 		"core.render.liquidglass.logical.LiquidGlassGameRendererMixin",
 		"core.render.item.GuiItemAtlasMixin",
 		"core.render.msdf.GameRendererAccessor",

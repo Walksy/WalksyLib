@@ -1,6 +1,8 @@
 package main.walksy.lib.core.gui.style;
 
+import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.utils.ColorUtils;
 
 public final class Theme {
@@ -89,7 +91,13 @@ public final class Theme {
     private int liftedTo;
 
     public static Theme get() {
-        return WalksyLibPanelScreen.THEME;
+        final Theme menu = WalksyLibPanelScreen.THEME;
+        return OldSurface.drawingHud() ? hud(menu) : menu;
+    }
+
+    private static Theme hud(final Theme menu) {
+        final WalksyLib lib = WalksyLib.getInstance();
+        return lib == null || lib.getAppearancePage() == null ? menu : lib.getAppearancePage().hudTheme();
     }
 
     public static float tintAlpha(final float sketchOpacity) {

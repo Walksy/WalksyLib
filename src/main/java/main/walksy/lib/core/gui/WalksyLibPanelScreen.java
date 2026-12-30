@@ -7,6 +7,12 @@ import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.WalksyLibConstants;
 import main.walksy.lib.core.gui.liquid.LiquidProfile;
+import main.walksy.lib.core.gui.old.OldCardGrid;
+import main.walksy.lib.core.gui.old.OldDescriptionPanel;
+import main.walksy.lib.core.gui.old.OldStyle;
+import main.walksy.lib.core.gui.old.OldSurface;
+import main.walksy.lib.core.gui.old.OldTabStrip;
+import main.walksy.lib.core.gui.widget.options.OptionRowWidget;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.gui.liquid.LiquidTransition;
 import main.walksy.lib.api.config.option.Category;
@@ -74,10 +80,14 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.List;
 
 public class WalksyLibPanelScreen extends WLScreen {
-    public static Theme THEME = Theme.LIGHT;
+    public static Theme THEME = Theme.DARK;
     public static final int PANEL_LAYER = 0;
     private static final float REST_TOLERANCE_PX = 0.25f;
     private static final float PANEL_CORNER_RADIUS = 18f;
@@ -208,6 +218,42 @@ public class WalksyLibPanelScreen extends WLScreen {
     private List<String> subtitleLines = List.of();
     private Mod devPerformanceMod;
     private static final float OVERFLOW_GAP = 6f;
+    private static final float OLD_BACKDROP_BLEED = 8f;
+    private static final float OLD_BACKDROP_BLUR = 14f;
+    private static final float OLD_HEADER_HEIGHT = 27f;
+    private static final float OLD_FOOTER_HEIGHT = 28f;
+    private static final float OLD_BUTTON_INSET = 5f;
+    private static final float OLD_EDGE_INSET = 8f;
+    private static final float OLD_BUTTON_WIDTH = 50f;
+    private static final float OLD_BUTTON_HEIGHT = 16f;
+    private static final float OLD_SEARCH_WIDTH = 150f;
+    private static final float OLD_CONTENT_MARGIN = 15f;
+    private static final float OLD_CONTENT_GAP = 10f;
+    private static final float OLD_READING_WIDTH = 520f;
+    private static final float OLD_SIDE_FRACTION = 0.25f;
+    private static final float OLD_SIDE_MIN = 100f;
+    private static final float OLD_SIDE_MAX = 230f;
+    private static final float OLD_INTRO_GAP = 6f;
+    private static final int OLD_INTRO_LINES = 2;
+    private static final String OLD_HOVER_HINT = "Hover an option to read about it";
+    private static final float OLD_HEADING_HEIGHT = 18f;
+    private static final float OLD_TITLE_SIZE = Type.HEADLINE.size();
+    private final List<Mod> oldTrail = new ArrayList<>();
+    private final Set<Option<?>> oldBaseline = Collections.newSetFromMap(new IdentityHashMap<>());
+    private boolean oldLayout;
+    private boolean swappedFromOld;
+    private Mod oldHome;
+    private ResetButton oldLibraryButton;
+    private ResetButton oldBackButton;
+    private ResetButton undoButton;
+    private ResetButton saveButton;
+    private OldDescriptionPanel oldDescription;
+    private int oldIntroHeight;
+    private List<String> oldIntro = List.of();
+    private String oldTitle = "";
+    private float oldTitleX;
+    private OldDescriptionPanel.Page oldHoveredPage;
+    private Option<?> oldHoveredOption;
 
     private static GlassStyle panelSheetStyle() {
         return new GlassStyle()
@@ -373,6 +419,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         this.swapSidebarFrom = this.sidebarShellStyle();
         final LiquidRect before = this.getBounds();
         final ScrollPanel previousScroll = this.detailScroll();
+        this.swappedFromOld = this.oldLayout;
         apply.run();
         this.rebuildWidgets();
         final ScrollPanel nextScroll = this.detailScroll();
@@ -380,7 +427,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             nextScroll.carryScroll(previousScroll);
         }
         final LiquidRect after = this.getBounds();
-        if (!before.equals(after)) {
+        if (!before.equals(after) && !this.oldLayout && !this.swappedFromOld) {
             this.transition.reshape(before, after);
         }
     }
@@ -410,11 +457,12 @@ public class WalksyLibPanelScreen extends WLScreen {
             this.shellMinecraft = UiStyle.minecraft() ? 1f : 0f;
             this.swapPanelFrom = null;
             this.swapSidebarFrom = null;
+            this.swappedFromOld = false;
             return;
         }
         final float step = APPEARANCE_SWAP_SPEED * Math.max(0f, delta);
         this.appearanceSwap = Math.min(this.pendingSwap != null ? APPEARANCE_SWAP_FLIP : 1f, this.appearanceSwap + step);
-        final float gap = (WalksyLib.getInstance().getAppearancePage().targetStyle() == UiStyle.MINECRAFT ? 1f : 0f) - this.shellMinecraft;
+        final float gap = (WalksyLib.getInstance().getAppearancePage().targetStyle().pixelated() ? 1f : 0f) - this.shellMinecraft;
         this.shellMinecraft += Math.signum(gap) * Math.min(step, Math.abs(gap));
     }
 
@@ -424,6 +472,19 @@ public class WalksyLibPanelScreen extends WLScreen {
         }
         final float d = Math.abs(2f * this.appearanceSwap - 1f);
         return d * d * (3f - 2f * d);
+    }
+
+    private float shellPresence() {
+        if (this.appearanceSwap >= 1f) {
+            return this.oldLayout ? 0f : 1f;
+        }
+        if (this.oldLayout) {
+            return 0f;
+        }
+        if (this.pendingSwap != null) {
+            return WalksyLib.getInstance().getAppearancePage().targetStyle() == UiStyle.OLD ? MathUtils.clamp(1f - this.appearanceSwap / APPEARANCE_SWAP_FLIP, 0f, 1f) : 1f;
+        }
+        return this.swappedFromOld ? MathUtils.clamp((this.appearanceSwap - APPEARANCE_SWAP_FLIP) / (1f - APPEARANCE_SWAP_FLIP), 0f, 1f) : 1f;
     }
 
     private float shellMinecraftAmount() {
@@ -484,6 +545,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         }
         final float scale = WLScreen.uiScaleFactor();
         this.uiScale = scale;
+        this.oldLayout = UiStyle.old();
         this.panelCornerRadius = PANEL_CORNER_RADIUS * scale;
         this.sidebarCornerRadius = SIDEBAR_CORNER_RADIUS * scale;
         final int sidebarMargin = Math.round(SIDEBAR_MARGIN * scale);
@@ -504,6 +566,12 @@ public class WalksyLibPanelScreen extends WLScreen {
         this.targetH = (int) (this.height * panelFraction);
         this.targetX = (this.width - this.targetW) / 2;
         this.targetY = (this.height - this.targetH) / 2;
+        if (this.oldLayout) {
+            this.targetW = this.width;
+            this.targetH = this.height;
+            this.targetX = 0;
+            this.targetY = 0;
+        }
         if (!this.initialized) {
             this.transition.reset();
             this.initialized = true;
@@ -514,6 +582,17 @@ public class WalksyLibPanelScreen extends WLScreen {
         } else {
             this.transition.open(this.getBounds());
         }
+        active = this;
+        if (this.oldLayout) {
+            this.initOldChrome();
+            this.selectInitialPage();
+            return;
+        }
+        this.oldDescription = null;
+        this.oldBackButton = null;
+        this.oldLibraryButton = null;
+        this.undoButton = null;
+        this.saveButton = null;
         final float sidebarMin = Math.min(128f * scale, this.targetW * 0.32f);
         this.sidebarW = (int) MathUtils.clamp(this.targetW * 0.208f, sidebarMin, 208f * scale);
         this.sidebarX = this.targetX + sidebarMargin;
@@ -584,11 +663,14 @@ public class WalksyLibPanelScreen extends WLScreen {
         }
         sidebarScroll.relayout();
         this.addRenderableWidget(sidebarScroll);
-        active = this;
         this.contentX = this.sidebarX + this.sidebarW + sidebarMargin;
         this.contentY = this.sidebarY;
         this.contentW = (this.targetX + this.targetW - sidebarMargin) - this.contentX;
         this.contentH = (this.targetY + this.targetH) - this.contentY;
+        this.selectInitialPage();
+    }
+
+    private void selectInitialPage() {
         Mod toSelect = null;
         if (this.preselectModId != null && this.selectedMod == null && !this.showingAllMods) {
             for (final Mod candidate : WalksyLib.getInstance().getModEntryPointList().getMods()) {
@@ -604,6 +686,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             this.preselectLibraryPage = null;
         }
         if (toSelect != null) {
+            this.oldHome = toSelect;
             this.selectMod(toSelect);
         } else if (this.pendingShowAllMods && this.selectedMod == null) {
             this.pendingShowAllMods = false;
@@ -611,8 +694,134 @@ public class WalksyLibPanelScreen extends WLScreen {
             this.rebuildDetailPane();
         } else {
             this.pendingShowAllMods = false;
+            if (this.oldLayout && this.selectedMod == null) {
+                this.showingAllMods = true;
+            }
             this.rebuildDetailPane();
         }
+    }
+
+    private int px(final float size) {
+        return Math.round(size * this.uiScale);
+    }
+
+    private void initOldChrome() {
+        final int buttonH = this.px(OLD_BUTTON_HEIGHT);
+        final int edge = this.px(OLD_EDGE_INSET);
+        final int gap = this.px(OLD_BUTTON_INSET);
+        final int footerY = this.height - this.px(OLD_FOOTER_HEIGHT) + (this.px(OLD_FOOTER_HEIGHT) - buttonH + 1) / 2;
+        this.editHudRow = null;
+        this.builtWithUpdateRow = WalksyLib.getInstance().getModUpdates().library().isOutdated();
+        this.oldBackButton = this.oldButton("Back", edge, gap, this::goBack);
+        this.oldLibraryButton = this.oldButton(SECTION_LIBRARY, this.width - edge - this.oldButtonWidth(SECTION_LIBRARY), gap, this::showAllMods);
+        this.saveButton = this.oldButton("Save", this.width - edge - this.oldButtonWidth("Save"), footerY, this::saveChanges);
+        this.resetButton = this.oldButton("Reset", this.saveButton.getX() - gap - this.oldButtonWidth("Reset"), footerY, this::askToReset);
+        this.undoButton = this.oldButton("Undo", this.resetButton.getX() - gap - this.oldButtonWidth("Undo"), footerY, this::undoChanges);
+        final int searchW = Math.max(buttonH * 3, Math.min(this.px(OLD_SEARCH_WIDTH), this.undoButton.getX() - gap - edge));
+        this.searchBar = new SearchBar(edge, footerY, searchW, buttonH, this::applySearch).setLiftedText(true).setPlaceholder("Search...");
+        this.searchBar.setValue(this.searchQuery);
+        this.addRenderableWidget(this.searchBar);
+        this.contentX = this.px(OLD_CONTENT_MARGIN);
+        this.contentY = this.px(OLD_HEADER_HEIGHT);
+        this.contentW = Math.max(1, this.width - this.contentX * 2);
+        this.contentH = Math.max(1, this.height - this.px(OLD_FOOTER_HEIGHT) - this.contentY);
+        this.updateResetButtonVisibility();
+    }
+
+    private int oldButtonWidth(final String label) {
+        return Math.max(this.px(OLD_BUTTON_WIDTH), ResetButton.preferredWidth(label, this.px(OLD_BUTTON_HEIGHT)));
+    }
+
+    private ResetButton oldButton(final String label, final int x, final int y, final Runnable action) {
+        final ResetButton button = new ResetButton(x, y, this.oldButtonWidth(label), this.px(OLD_BUTTON_HEIGHT), label, action);
+        this.addRenderableWidget(button);
+        return button;
+    }
+
+    private void trackTrail(final Mod destination) {
+        if (!this.oldLayout || this.selectedMod == null && !this.showingAllMods) {
+            return;
+        }
+        final Mod current = this.showingAllMods ? null : this.selectedMod;
+        if (destination == current) {
+            return;
+        }
+        final int seen = this.oldTrail.indexOf(destination);
+        if (seen >= 0) {
+            this.oldTrail.subList(seen, this.oldTrail.size()).clear();
+            return;
+        }
+        this.oldTrail.add(current);
+    }
+
+    private void goBack() {
+        if (!this.searchQuery.isBlank()) {
+            this.searchBar.clear();
+            return;
+        }
+        if (this.oldTrail.isEmpty()) {
+            if (this.showingAllMods || this.selectedMod == this.oldHome) {
+                this.onClose();
+                return;
+            }
+            this.showAllMods();
+            this.oldTrail.clear();
+            return;
+        }
+        final Mod destination = this.oldTrail.get(this.oldTrail.size() - 1);
+        final List<Mod> kept = new ArrayList<>(this.oldTrail.subList(0, this.oldTrail.size() - 1));
+        if (destination == null) {
+            this.showAllMods();
+        } else {
+            this.selectMod(destination);
+        }
+        this.oldTrail.clear();
+        this.oldTrail.addAll(kept);
+    }
+
+    private void trackBaseline() {
+        if (this.selectedMod == null || !this.selectedMod.hasConfig()) {
+            return;
+        }
+        this.selectedMod.getConfig().options().forEach(option -> {
+            if (this.oldBaseline.add(option)) {
+                option.setScreenInstance();
+            }
+        });
+    }
+
+    private boolean changedSinceBaseline(final Option<?> option) {
+        return option.canReset() && this.oldBaseline.contains(option) && !option.screenInstanceCheck();
+    }
+
+    private void undoChanges() {
+        if (this.selectedMod == null || !this.selectedMod.hasConfig()) {
+            return;
+        }
+        final List<Option<?>> changed = new ArrayList<>();
+        this.selectedMod.getConfig().options().filter(this::changedSinceBaseline).forEach(changed::add);
+        for (final Option<?> option : changed) {
+            option.undo();
+            option.runChange();
+            option.setScreenInstance();
+        }
+        this.refreshDetailPane();
+    }
+
+    private void saveChanges() {
+        this.saveAllModConfigs();
+        this.oldBaseline.forEach(Option::setScreenInstance);
+        this.updateResetButtonVisibility();
+    }
+
+    private void refreshDetailPane() {
+        final ScrollPanel previous = this.detailScroll();
+        this.rebuildDetailPane();
+        final ScrollPanel next = this.detailScroll();
+        if (next != null) {
+            next.carryScroll(previous);
+        }
+        this.updateResetButtonVisibility();
     }
 
     private Mod libraryPageMod(final String category) {
@@ -821,6 +1030,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             return;
         }
         this.discardPanePopover();
+        this.trackTrail(mod);
         this.showingAllMods = false;
         this.selectedMod = mod;
         this.updateResetButtonVisibility();
@@ -834,6 +1044,15 @@ public class WalksyLibPanelScreen extends WLScreen {
         final boolean hasConfig = !this.showingAllMods && this.selectedMod != null && this.selectedMod.hasConfig();
         this.resetButton.shown(hasConfig);
         this.resetButton.active = hasConfig && this.hasChangesToReset();
+        if (!this.oldLayout || this.undoButton == null) {
+            return;
+        }
+        final boolean changed = hasConfig && this.selectedMod.getConfig().options().anyMatch(this::changedSinceBaseline);
+        this.undoButton.shown(hasConfig);
+        this.saveButton.shown(hasConfig);
+        this.undoButton.active = changed;
+        this.saveButton.active = changed;
+        this.oldLibraryButton.shown(!this.showingAllMods);
     }
 
     private boolean hasChangesToReset() {
@@ -873,12 +1092,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             }
         });
         WalksyLib.getInstance().getHudSpaces().save();
-        final ScrollPanel previous = this.detailScroll();
-        this.rebuildDetailPane();
-        final ScrollPanel next = this.detailScroll();
-        if (next != null) {
-            next.carryScroll(previous);
-        }
+        this.refreshDetailPane();
     }
 
     private ScrollPanel detailScroll() {
@@ -903,6 +1117,7 @@ public class WalksyLibPanelScreen extends WLScreen {
             return;
         }
         this.discardPanePopover();
+        this.trackTrail(null);
         this.showingAllMods = true;
         this.selectedMod = null;
         this.selectedCategory = null;
@@ -945,6 +1160,9 @@ public class WalksyLibPanelScreen extends WLScreen {
     }
 
     private int paneContentTop() {
+        if (this.oldLayout) {
+            return this.contentY + this.oldIntroHeight;
+        }
         return this.contentY + Math.round(MOD_TITLE_SIZE * this.uiScale) + Math.round(2 * this.uiScale) + this.subtitleRowHeight();
     }
 
@@ -974,9 +1192,10 @@ public class WalksyLibPanelScreen extends WLScreen {
 
     private String modAuthorText() {
         final ModMetadata metadata = this.ownMetadata();
-        if (metadata == null) {
-            return "";
-        }
+        return metadata == null ? "" : authorText(metadata);
+    }
+
+    private static String authorText(final ModMetadata metadata) {
         final List<String> names = metadata.getAuthors()
             .stream()
             .map(Person::getName)
@@ -1092,11 +1311,297 @@ public class WalksyLibPanelScreen extends WLScreen {
         return Math.max(0, controlsBottom - subtitleTop);
     }
 
+    private void buildOldHeader() {
+        final boolean searching = !this.searchQuery.isBlank();
+        final int size = this.oldBackButton.getHeight();
+        final int step = size + this.px(LINK_GAP);
+        final List<String> links = new ArrayList<>();
+        if (!searching) {
+            for (final String contactKey : new String[]{"sources", "homepage"}) {
+                final String url = this.modLink(contactKey);
+                if (url != null && !url.isBlank()) {
+                    links.add(contactKey);
+                }
+            }
+        }
+        final float titleSize = OLD_TITLE_SIZE * this.uiScale;
+        final float linksW = links.isEmpty() ? 0f : AUTHOR_LINK_GAP * this.uiScale + links.size() * step - this.px(LINK_GAP);
+        final float edge = Math.max(this.oldBackButton.getX() + this.oldBackButton.getWidth(), this.width - this.oldLibraryButton.getX()) + OLD_CONTENT_GAP * this.uiScale;
+        final float room = Math.max(1f, this.width - edge * 2f - linksW);
+        final String title = searching ? "Search" : this.showingAllMods ? SECTION_LIBRARY : this.modTitle();
+        this.oldTitle = Fonts.SFPRO_DISPLAY.truncate(title, titleSize, room);
+        final float textW = Fonts.SFPRO_DISPLAY.width(this.oldTitle, titleSize);
+        this.oldTitleX = (this.width - textW - linksW) / 2f;
+        int x = Math.round(this.oldTitleX + textW + AUTHOR_LINK_GAP * this.uiScale);
+        for (final String contactKey : links) {
+            this.addDetail(new LinkButton(x, this.oldBackButton.getY(), size, "sources".equals(contactKey) ? Icons.GITHUB : Icons.WEB, this.modLink(contactKey)));
+            x += step;
+        }
+        this.buildOldIntro(searching);
+    }
+
+    private void buildOldIntro(final boolean searching) {
+        final boolean libraryPage = !this.showingAllMods && this.selectedMod != null && this.selectedMod.isLibraryPage();
+        final String text = searching ? "" : libraryPage ? libraryPageText(this.selectedMod.getDisplayName()) : this.modSubtitle();
+        if (text.isBlank()) {
+            return;
+        }
+        final float size = MOD_SUBTITLE_SIZE * this.uiScale;
+        final List<String> wrapped = Fonts.SFPRO_DISPLAY.wrap(text, size, this.contentW);
+        final List<String> lines = new ArrayList<>(wrapped.subList(0, Math.min(OLD_INTRO_LINES, wrapped.size())));
+        if (wrapped.size() > OLD_INTRO_LINES) {
+            lines.set(OLD_INTRO_LINES - 1, String.join(" ", wrapped.subList(OLD_INTRO_LINES - 1, wrapped.size())));
+        }
+        lines.replaceAll(line -> Fonts.SFPRO_DISPLAY.truncate(line, size, this.contentW));
+        this.oldIntro = List.copyOf(lines);
+        this.oldIntroHeight = lines.size() * this.subtitleLineAdvance() + this.px(OLD_INTRO_GAP);
+    }
+
+    private boolean buildOldSide(final OldDescriptionPanel.Page page) {
+        final int margin = this.px(OLD_CONTENT_GAP);
+        final int sideW = Math.min(this.px(OLD_SIDE_MAX), Math.round(this.width * OLD_SIDE_FRACTION) - margin);
+        this.oldHoveredPage = page;
+        if (sideW < this.px(OLD_SIDE_MIN)) {
+            return false;
+        }
+        final int x = this.width - margin - sideW;
+        final int y = this.oldPaneTop() + margin;
+        this.oldDescription = new OldDescriptionPanel(x, y, sideW, this.contentY + this.contentH - margin - y);
+        this.contentW = Math.max(1, x - this.px(OLD_BUTTON_INSET) - this.contentX);
+        return true;
+    }
+
+    private int oldPaneTop() {
+        return this.contentY + this.oldIntroHeight + (this.oldTabsShown() ? this.px(OldTabStrip.HEIGHT) : 0);
+    }
+
+    private boolean oldTabsShown() {
+        return this.searchQuery.isBlank() && this.selectedMod != null && this.selectedMod.hasConfig() && !this.selectedMod.isSuggestion() && this.selectedMod.getConfig().categories().size() > 1;
+    }
+
+    private void addDetail(final AbstractWidget widget) {
+        this.addRenderableWidget(widget);
+        this.detailWidgets.add(widget);
+    }
+
+    private void buildOldPane(final OldTabStrip previousTabs) {
+        this.contentX = this.px(OLD_CONTENT_MARGIN);
+        this.contentW = Math.max(1, this.width - this.contentX * 2);
+        this.oldDescription = null;
+        this.oldIntroHeight = 0;
+        this.oldIntro = List.of();
+        this.oldHoveredOption = null;
+        this.oldHoveredPage = null;
+        this.buildOldHeader();
+        final boolean searching = !this.searchQuery.isBlank();
+        if (this.showingAllMods && !searching) {
+            this.buildOldHub();
+            return;
+        }
+        if (!searching && this.selectedMod == null) {
+            return;
+        }
+        if (!searching && (this.selectedMod.isSuggestion() || this.selectedMod == this.changelogLibraryMod || this.selectedMod == this.updateLibraryMod)) {
+            final int reading = Math.min(this.contentW, this.px(OLD_READING_WIDTH));
+            this.contentX = (this.width - reading) / 2;
+            this.contentW = reading;
+            if (this.selectedMod.isSuggestion()) {
+                this.buildSuggestionPane(this.selectedMod.getSuggestion());
+            } else if (this.selectedMod == this.changelogLibraryMod) {
+                this.buildChangelogPane();
+            } else {
+                this.buildUpdatePane();
+            }
+            return;
+        }
+        this.trackBaseline();
+        final boolean configured = this.selectedMod != null && this.selectedMod.hasConfig();
+        final List<Category> categories = configured ? this.selectedMod.getConfig().categories() : List.of();
+        if (this.selectedCategory == null || !categories.contains(this.selectedCategory)) {
+            this.selectedCategory = categories.isEmpty() ? null : categories.get(0);
+        }
+        if (this.oldTabsShown()) {
+            final int tabH = this.px(OldTabStrip.HEIGHT);
+            final int tabY = this.contentY + this.oldIntroHeight;
+            final OldTabStrip tabs = previousTabs != null && previousTabs.matches(categories, 0, tabY, this.width, tabH) ? previousTabs : new OldTabStrip(List.copyOf(categories), this::selectCategory, () -> this.selectedCategory, 0, tabY, this.width, tabH);
+            tabs.reveal();
+            this.addDetail(tabs);
+        }
+        final OldDescriptionPanel.Page modPage = this.oldPage(this.selectedMod);
+        final boolean side = this.buildOldSide(searching ? new OldDescriptionPanel.Page("Search", "", OLD_HOVER_HINT) : new OldDescriptionPanel.Page(modPage.title(), modPage.detail(), OLD_HOVER_HINT));
+        final int top = this.oldPaneTop();
+        final int inset = this.px(OLD_CONTENT_GAP);
+        final ModUpdate modUpdate = this.bannerUpdateFor(this.selectedMod);
+        this.builtWithBanner = modUpdate != null;
+        final int scrollY = modUpdate == null ? top : top + inset;
+        final ScrollPanel scroll = new ScrollPanel(this.contentX, scrollY, this.contentW, Math.max(1, this.contentY + this.contentH - scrollY));
+        scroll.setContentInsetRight(this.px(OptionRowWidget.RESET_BOX_SIZE + OptionRowWidget.RESET_BOX_GAP));
+        scroll.setContentInsetBottom(inset);
+        scroll.setScrollbarInsets(OLD_CONTENT_GAP, 0f);
+        if (modUpdate != null) {
+            final ModUpdateBanner banner = new ModUpdateBanner(modUpdate, this.contentX, scrollY, scroll.contentWidth(), null, scroll);
+            scroll.setHeader(banner);
+            scroll.setContentInsetTop(banner.getHeight() + inset);
+        } else {
+            scroll.setContentInsetTop(inset);
+        }
+        final RowContext ctx = this.rowContext(true, side);
+        if (searching) {
+            final String query = this.searchQuery.trim();
+            OptionWidgetFactory.populateSearchScopes(scroll, this.searchScopes(), this.searchQuery, ctx, (x, y, w) -> new EmptyStateWidget("No options found", "Nothing in this window matches \"" + query + "\"", x, y, w, EmptyStateWidget.preferredHeight()));
+        } else if (this.selectedCategory == null) {
+            scroll.addChild(0, (x, y, w) -> new EmptyStateWidget("No settings", this.modTitle() + " has nothing to configure", x, y, w, EmptyStateWidget.preferredHeight()));
+            scroll.relayout();
+        } else {
+            final boolean keyBinds = KeyBinds.CATEGORY.equals(this.selectedCategory.name());
+            OptionWidgetFactory.populate(scroll, this.selectedCategory, ctx, (x, y, w) -> new EmptyStateWidget(keyBinds ? "No key binds" : "Nothing here", keyBinds ? "No mod has registered a key bind yet" : "This category has no options", x, y, w, EmptyStateWidget.preferredHeight()));
+        }
+        this.addDetail(scroll);
+    }
+
+    private OldDescriptionPanel.Page oldPage(final Mod mod) {
+        if (mod == null) {
+            return new OldDescriptionPanel.Page(SECTION_LIBRARY, "", "Pick a mod to change its settings");
+        }
+        if (mod.isLibraryPage()) {
+            return new OldDescriptionPanel.Page(mod.getDisplayName(), SECTION_LIBRARY, libraryPageText(mod.getDisplayName()));
+        }
+        if (mod.getContainer() == null) {
+            return new OldDescriptionPanel.Page(mod.getDisplayName(), "Suggested", "");
+        }
+        final ModMetadata metadata = mod.getContainer().getMetadata();
+        final String author = authorText(metadata);
+        final String version = "v" + metadata.getVersion().getFriendlyString();
+        final String description = metadata.getDescription();
+        return new OldDescriptionPanel.Page(mod.getDisplayName(), author.isEmpty() ? version : version + "\n" + author, description == null ? "" : description);
+    }
+
+    private static String libraryPageText(final String page) {
+        return switch (page) {
+            case GlobalTeams.CATEGORY -> "Group players into teams that every WalksyLib mod can use";
+            case AppearanceConfig.CATEGORY -> "Change the style, colours, scale and notifications of WalksyLib";
+            case KeyBinds.CATEGORY -> "Every key bind registered by your WalksyLib mods";
+            case ChangelogConfig.PAGE -> "What changed in each WalksyLib release";
+            case LogsConfig.PAGE -> "Recent messages from WalksyLib and the mods using it";
+            case UpdateConfig.CATEGORY -> "A newer WalksyLib is ready to download";
+            default -> "";
+        };
+    }
+
+    private void addOldLibraryCard(final List<OldCardGrid.Card> cards, final Mod mod, final String label, final Icons.Icon icon) {
+        if (mod == null) {
+            return;
+        }
+        cards.add(this.oldLibraryCard(label, icon, libraryPageText(mod.getDisplayName()), () -> true, () -> this.selectMod(mod)));
+    }
+
+    private OldCardGrid.Card oldLibraryCard(final String label, final Icons.Icon icon, final String description, final BooleanSupplier enabled, final Runnable action) {
+        return new OldCardGrid.Card(label, "", description, null, icon, false, false, enabled, action);
+    }
+
+    private void buildOldHub() {
+        this.buildOldSide(this.oldPage(null));
+        final int inset = this.px(OLD_CONTENT_GAP);
+        final ScrollPanel scroll = new ScrollPanel(this.contentX, this.contentY + this.oldIntroHeight, this.contentW, this.contentH - this.oldIntroHeight);
+        scroll.setContentInsetTop(inset);
+        scroll.setContentInsetBottom(inset);
+        scroll.setScrollbarInsets(OLD_CONTENT_GAP, 0f);
+        final List<OldCardGrid.Card> mods = new ArrayList<>();
+        for (final Mod mod : WalksyLib.getInstance().getModEntryPointList().getMods()) {
+            final OldDescriptionPanel.Page page = this.oldPage(mod);
+            final String text = mod.hasConfig() || mod.isSuggestion() ? page.text() : "This mod has no settings\n" + page.text();
+            final String detail = page.detail().isEmpty() ? "" : page.detail().split("\n")[0];
+            mods.add(new OldCardGrid.Card(page.title(), detail, text, mod.getModIcon(), Icons.ALL_MODS, !mod.hasConfig() && !mod.isSuggestion(), this.bannerUpdateFor(mod) != null, () -> true, () -> this.selectMod(mod)));
+        }
+        final List<OldCardGrid.Card> library = new ArrayList<>();
+        this.addOldLibraryCard(library, this.updateMod(), UPDATE_ROW_LABEL, Icons.UPDATE);
+        this.addOldLibraryCard(library, this.appearanceMod(), AppearanceConfig.CATEGORY, Icons.APPEARANCE);
+        this.addOldLibraryCard(library, this.keyBindsMod(), KeyBinds.CATEGORY, Icons.KEYBOARD);
+        library.add(this.oldLibraryCard("Edit HUD", Icons.HUD, "Move and resize the HUD widgets of your mods", HudEditScreen::hasAnything, this::openHudEditor));
+        this.addOldLibraryCard(library, this.libraryMod(), GlobalTeams.CATEGORY, Icons.TEAM);
+        this.addOldLibraryCard(library, this.logsMod(), LogsConfig.PAGE, Icons.LOGS);
+        this.addOldLibraryCard(library, this.changelogMod(), ChangelogConfig.PAGE, Icons.CHANGELOG);
+        this.addOldLibraryCard(library, this.glassTestMod(), GlassTestConfig.CATEGORY, Icons.APPEARANCE);
+        this.addOldLibraryCard(library, this.devMod(), PerformanceConfig.CATEGORY, Icons.PULSE);
+        this.addOldHeading(scroll, SECTION_MODS, 0);
+        if (mods.isEmpty()) {
+            scroll.addChild(inset, (x, y, w) -> new EmptyStateWidget("No mods yet", "Nothing installed is using WalksyLib", x, y, w, EmptyStateWidget.preferredHeight()));
+        } else {
+            scroll.addChild(inset, (x, y, w) -> new OldCardGrid(mods, this::describeCard, x, y, w));
+        }
+        this.addOldHeading(scroll, SECTION_LIBRARY, inset * 2);
+        scroll.addChild(inset, (x, y, w) -> new OldCardGrid(library, this::describeCard, x, y, w));
+        scroll.relayout();
+        this.addDetail(scroll);
+    }
+
+    private void addOldHeading(final ScrollPanel scroll, final String title, final int gap) {
+        scroll.addChild(gap, (x, y, w) -> new OptionGroupHeaderWidget(title, x, y, w, this.px(OLD_HEADING_HEIGHT)).oldPage(true, null));
+    }
+
+    private void describeCard(final OldCardGrid.Card card) {
+        this.oldHoveredPage = new OldDescriptionPanel.Page(card.name(), card.detail(), card.description());
+    }
+
+    private float backdropPresence() {
+        if (!this.oldLayout) {
+            return 0f;
+        }
+        if (this.appearanceSwap >= 1f) {
+            return 1f;
+        }
+        if (this.pendingSwap != null) {
+            return WalksyLib.getInstance().getAppearancePage().targetStyle() == UiStyle.OLD ? 1f : MathUtils.clamp(1f - this.appearanceSwap / APPEARANCE_SWAP_FLIP, 0f, 1f);
+        }
+        return this.swappedFromOld ? 1f : MathUtils.clamp((this.appearanceSwap - APPEARANCE_SWAP_FLIP) / (1f - APPEARANCE_SWAP_FLIP), 0f, 1f);
+    }
+
+    private void extractOldBackdrop(final WLGraphics2D graphics) {
+        final float op = this.backdropPresence() * MathUtils.clamp(this.transition.value(), 0f, 1f);
+        if (op <= 0.001f) {
+            return;
+        }
+        final int bleed = this.px(OLD_BACKDROP_BLEED);
+        final GlassStyle style = this.panelShellStyle().copy().layer(OldSurface.BACKDROP_LAYER).blurRadius(this.px(OLD_BACKDROP_BLUR)).opacity(op);
+        graphics.glass().dimensions(-bleed, -bleed, this.width + bleed * 2, this.height + bleed * 2).cornerRadius(0f).style(style).minecraftAmount(1f).extract();
+    }
+
+    private void extractOldChrome(final WLGraphics2D graphics) {
+        final float op = this.contentOpacity();
+        if (op <= 0.001f) {
+            return;
+        }
+        final float p = OldStyle.pixel();
+        final int dark = ColorUtils.withAlpha(OldStyle.outerLine(), op);
+        final int light = ColorUtils.withAlpha(OldStyle.innerLine(false), op);
+        final float titleY = (this.contentY - p * 2f) / 2f;
+        final float headerY = this.contentY + this.oldIntroHeight - p * 2f;
+        final float footerY = this.contentY + this.contentH;
+        OldStyle.line(graphics, 0f, this.width, headerY, dark);
+        OldStyle.line(graphics, 0f, this.width, headerY + p, light);
+        OldStyle.line(graphics, 0f, this.width, footerY, dark);
+        OldStyle.line(graphics, 0f, this.width, footerY + p, light);
+        final float size = OLD_TITLE_SIZE * this.uiScale;
+        Fonts.SFPRO_DISPLAY.extract(graphics, this.oldTitle, this.oldTitleX, OldStyle.textTop(titleY, size), size, ColorUtils.withAlpha(Theme.get().label(), op));
+        final float introSize = MOD_SUBTITLE_SIZE * this.uiScale;
+        float introY = this.contentY + this.subtitleLineAdvance() / 2f;
+        for (final String line : this.oldIntro) {
+            OldStyle.centeredText(graphics, line, this.width / 2f, introY, introSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), op));
+            introY += this.subtitleLineAdvance();
+        }
+        if (this.oldDescription != null && this.oldHoveredPage != null) {
+            this.oldDescription.extract(graphics, this.oldHoveredOption, this.oldHoveredPage, op);
+        }
+    }
+
     private void buildSuggestionPane(final ModSuggestion suggestion) {
         final int scrollY = this.paneContentTop();
         final int scrollH = Math.max(1, (this.contentY + this.contentH) - scrollY);
         final ScrollPanel scroll = new ScrollPanel(this.contentX, scrollY, this.contentW, scrollH);
         scroll.setTopEdge(scrollY);
+        if (this.oldLayout) {
+            scroll.setContentInsetTop(this.px(OLD_CONTENT_GAP));
+        }
         scroll.addChild(0, (x, y, w) -> new SuggestionPaneWidget(suggestion, x, y, w));
         scroll.relayout();
         this.addRenderableWidget(scroll);
@@ -1122,7 +1627,11 @@ public class WalksyLibPanelScreen extends WLScreen {
     }
 
     private RowContext rowContext() {
-        return new RowContext(option -> { }, (anchor, content) -> {
+        return this.rowContext(false, false);
+    }
+
+    private RowContext rowContext(final boolean oldPage, final boolean sideDescriptions) {
+        return new RowContext(option -> this.oldHoveredOption = option, (anchor, content) -> {
             this.activePopover.open(anchor, this.width, this.height, content);
             this.rideDetailScroll();
         }, (anchor, content) -> {
@@ -1131,7 +1640,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         }, (anchor, x, y, content) -> {
             this.activePopover.openAt(anchor, x, y, this.width, this.height, content);
             this.rideDetailScroll();
-        }, this.activePopover::close);
+        }, this.activePopover::close, RowContext.DEFAULT_CARD_LAYER, oldPage, sideDescriptions);
     }
 
     private void rideDetailScroll() {
@@ -1154,6 +1663,15 @@ public class WalksyLibPanelScreen extends WLScreen {
         this.detailWidgets.add(scroll);
     }
 
+    private OldTabStrip oldTabs() {
+        for (final AbstractWidget widget : this.detailWidgets) {
+            if (widget instanceof final OldTabStrip tabs) {
+                return tabs;
+            }
+        }
+        return null;
+    }
+
     private void rebuildDetailPane() {
         final CategoryTabBar previousTabBar = this.tabBar;
         for (final AbstractWidget widget : this.detailWidgets) {
@@ -1161,6 +1679,7 @@ public class WalksyLibPanelScreen extends WLScreen {
         }
         final CategoryOverflowButton previousOverflow = this.categoryOverflow;
         final CategorySidebarWidget previousRail = this.categoryRail;
+        final OldTabStrip previousTabs = this.oldTabs();
         this.detailWidgets.clear();
         this.tabBar = null;
         this.categoryOverflow = null;
@@ -1168,6 +1687,10 @@ public class WalksyLibPanelScreen extends WLScreen {
         this.builtWithBanner = false;
         CategorySidebarWidget.setWanted(false);
         if (this.contentW <= 0 || this.contentH <= 0) {
+            return;
+        }
+        if (this.oldLayout) {
+            this.buildOldPane(previousTabs);
             return;
         }
         if (this.showingAllMods) {
@@ -1318,6 +1841,21 @@ public class WalksyLibPanelScreen extends WLScreen {
         pose.translate(-restCx, -restCy);
     }
 
+    public void warmPages() {
+        final Mod home = this.selectedMod;
+        final boolean allMods = this.showingAllMods;
+        final Mod page = this.appearanceMod();
+        if (page == null) {
+            return;
+        }
+        this.selectMod(page);
+        if (allMods) {
+            this.showAllMods();
+        } else if (home != null) {
+            this.selectMod(home);
+        }
+    }
+
     @Override
     protected void prepareWarmFrame() {
         this.warming = true;
@@ -1370,10 +1908,20 @@ public class WalksyLibPanelScreen extends WLScreen {
     public void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
         this.advanceTransition();
         CategorySidebarWidget.tickPresence(WLRenderSystem.frameDeltaSeconds());
-        final GlassStyle style = this.swapBlend(this.swapPanelFrom, this.panelShellStyle()).copy().opacity(this.transition.value());
-        this.transition.emit(graphics, style, PANEL_LAYER, this.shellMinecraftAmount());
-        this.extractSidebar(graphics);
-        ResetButton.lift(false, () -> this.extractModTitle(graphics));
+        this.extractOldBackdrop(graphics);
+        final float shell = this.shellPresence();
+        if (shell > 0.001f) {
+            final GlassStyle style = this.swapBlend(this.swapPanelFrom, this.panelShellStyle()).copy().opacity(this.transition.value() * shell);
+            this.transition.emit(graphics, style, PANEL_LAYER, this.shellMinecraftAmount());
+            this.extractSidebar(graphics, shell);
+        }
+        ResetButton.lift(false, () -> {
+            if (this.oldLayout) {
+                this.extractOldChrome(graphics);
+            } else {
+                this.extractModTitle(graphics);
+            }
+        });
         this.activePopover.setHostAlpha(this.swapContentAlpha());
         this.activePopover.extract(graphics, mouseX, mouseY, delta);
     }
@@ -1416,12 +1964,12 @@ public class WalksyLibPanelScreen extends WLScreen {
         pose.popMatrix();
     }
 
-    private void extractSidebar(final WLGraphics2D graphics) {
+    private void extractSidebar(final WLGraphics2D graphics, final float presence) {
         if (this.targetW <= 0 || this.targetH <= 0) {
             return;
         }
         final LiquidRect r = this.toContentRect(this.sidebarX, this.sidebarY, this.sidebarW, this.sidebarH, this.sidebarCornerRadius);
-        final float op = MathUtils.clamp(this.transition.value(), 0f, 1f);
+        final float op = MathUtils.clamp(this.transition.value(), 0f, 1f) * presence;
         if (op <= 0.001f) {
             return;
         }

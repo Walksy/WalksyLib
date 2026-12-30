@@ -2,11 +2,15 @@ package main.walksy.lib.core.gui.widget.options.types;
 
 import main.walksy.lib.core.gui.widget.PressFeel;
 import main.walksy.lib.core.gui.widget.PressGate;
+import main.walksy.lib.core.gui.widget.ResetButton;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.value.WLColor;
 import main.walksy.lib.core.gui.animation.Materialize;
+import main.walksy.lib.core.gui.old.OldStyle;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.gui.style.Theme;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.gui.modal.PopoverHost;
@@ -58,12 +62,6 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
     private static final float SLIDER_KNOB_REST_H = 10f;
     private static final float SLIDER_KNOB_PRESS_H = 16f;
     private static final float SLIDER_KNOB_RATIO = 1.4f;
-    private static final float SWITCH_W = ToggleControl.TRACK_W;
-    private static final float SWITCH_H = ToggleControl.TRACK_H;
-    private static final float SWITCH_KNOB_RATIO = ToggleControl.KNOB_WIDTH_RATIO;
-    private static final float SWITCH_KNOB_INSET = ToggleControl.KNOB_REST_INSET;
-    private static final float SWITCH_KNOB_OUTSET = ToggleControl.KNOB_PRESS_OUTSET;
-    private static final float CHROMA_DRAG_START_THRESHOLD = 2f;
     private static final float SPEED_FIELD_RESERVE = 26f;
     private static final float SPEED_FIELD_GAP = 4f;
     private static final float HUE_KNOB_REST_DIAMETER = 9f;
@@ -76,11 +74,8 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
     private final GlassStyle trackStyle;
     private final GlassStyle fillStyle;
     private final GlassStyle speedFieldStyle;
-    private final GlassStyle switchOffStyle;
-    private final GlassStyle switchOnStyle;
-    private final long switchTrackFadeKey;
     private final LiquidKnob speedKnob;
-    private final LiquidKnob chromaKnob;
+    private final ToggleControl chromaToggle;
     private final LiquidKnob2D alphaKnob;
     private final ColorPickerBody colorPickerBody;
     private final SpeedField speedField;
@@ -125,12 +120,9 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         this.trackStyle = LiquidKnob.grayTrackStyle().layer(PICKER_TRACK_LAYER);
         this.fillStyle = LiquidKnob.accentFillStyle().layer(PICKER_FILL_LAYER);
         this.speedFieldStyle = SearchBar.defaultStyle().layer(PopoverHost.CONTENT_LAYER).fadeKey(FADE_KEYS.incrementAndGet());
-        this.switchOffStyle = LiquidKnob.grayTrackStyle().layer(PICKER_TRACK_LAYER);
-        this.switchOnStyle = this.switchOffStyle.copy().tint(LiquidKnob.ACCENT_COLOR(), 1.25f);
-        this.switchTrackFadeKey = FADE_KEYS.incrementAndGet();
         final WLColor color = option.getValue();
         this.speedKnob = new LiquidKnob(speed01(color.getRainbowSpeed()), SLIDER_KNOB_RATIO, this.uiScale, FADE_KEYS.addAndGet(4), PICKER_KNOB_LAYER);
-        this.chromaKnob = new LiquidKnob(color.isRainbow() ? 1f : 0f, SWITCH_KNOB_RATIO, this.uiScale, FADE_KEYS.addAndGet(4), PICKER_KNOB_LAYER);
+        this.chromaToggle = new ToggleControl(() -> this.option.getValue().isRainbow(), this.uiScale, FADE_KEYS.addAndGet(4), enabled -> this.mutate(c -> c.setRainbow(enabled)), PICKER_TRACK_LAYER);
         this.alphaKnob = new LiquidKnob2D(color.getAlpha() / 255f, 0.5f, this.uiScale, FADE_KEYS.addAndGet(4), PICKER_KNOB_LAYER, HUE_KNOB_REST_DIAMETER, HUE_KNOB_PRESS_DIAMETER).withoutInnerShadow();
         final long colorPickerFadeKeyBase = FADE_KEYS.addAndGet(ColorPickerBody.FADE_KEY_COUNT) - ColorPickerBody.FADE_KEY_COUNT + 1;
         this.colorPickerBody = new ColorPickerBody(this.option::getValue, t -> this.mutate(c -> {
@@ -203,7 +195,12 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             .extract();
         this.patternReveal = MathUtils.approach(this.patternReveal, 1f, PATTERN_SPEED, dt);
         final int rgb = ColorUtils.lerpColor(Theme.get().trackFillSolid() | 0xFF000000, color.getRGB() | 0xFF000000, saturation);
-        this.feel.content(graphics, () -> this.extractCheckerboardCapsule(graphics, bx0, by0, bx1, by1, opacity, rgb, color.getAlpha() / 255f, this.patternReveal));
+        this.feel.content(graphics, () -> {
+            this.extractCheckerboardCapsule(graphics, bx0, by0, bx1, by1, opacity, rgb, color.getAlpha() / 255f, this.patternReveal);
+            if (OldSurface.active()) {
+                OldStyle.swatchFrame(graphics, bx0, by0, bx1, by1, opacity);
+            }
+        });
     }
 
     private void extractCheckerboardCapsule(final WLGraphics2D graphics, final float x0, final float y0, final float x1, final float y1, final float alpha, final int targetRgb, final float colorAlpha, final float pattern) {
@@ -265,6 +262,9 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
     }
 
     private boolean isOverSwatch(final double mouseX, final double mouseY) {
+        if (this.isOverOldRow(mouseX, mouseY)) {
+            return true;
+        }
         final float slop = 2f * this.uiScale;
         return mouseX >= this.backingX - slop && mouseX <= this.backingX + this.backingW + slop && mouseY >= this.backingY - slop && mouseY <= this.backingY + this.backingH + slop;
     }
@@ -293,9 +293,6 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         private static final int SECTIONS = 9;
         private Drag drag = Drag.NONE;
         private float dragT;
-        private boolean chromaPressed;
-        private boolean chromaDragStarted;
-        private float chromaPressX;
 
         private enum Drag { NONE, HUE, BOX, ALPHA, SPEED, CHROMA }
 
@@ -379,23 +376,6 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             return this.favoritesLabelY(panelY, panelW) + SWATCH_ROW_LABEL_H * this.s() + SWATCH_LABEL_GAP * this.s();
         }
 
-        private float chromaSwitchX0(final float x1) {
-            return x1 - SWITCH_W * this.s();
-        }
-
-        private float chromaHalfRestW() {
-            final float restH = SWITCH_H * this.s() - SWITCH_KNOB_INSET * this.s() * 2f;
-            return restH * SWITCH_KNOB_RATIO / 2f;
-        }
-
-        private float chromaTravelMin(final float x1) {
-            return this.chromaSwitchX0(x1) + SWITCH_KNOB_INSET * this.s() + this.chromaHalfRestW();
-        }
-
-        private float chromaTravelMax(final float x1) {
-            return x1 - SWITCH_KNOB_INSET * this.s() - this.chromaHalfRestW();
-        }
-
         private float speedTrackX1(final float x1) {
             return x1 - SPEED_FIELD_RESERVE * this.s() - SPEED_FIELD_GAP * this.s();
         }
@@ -433,6 +413,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         @Override
         public void onClosed() {
             ColorOptionWidget.this.pickerActive = false;
+            ColorOptionWidget.this.chromaToggle.cancel();
             ColorOptionWidget.this.patternReveal = 0f;
         }
 
@@ -466,7 +447,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             if (this.showChromaRow()) {
                 final float chY = this.chromaY(panelY, panelW);
                 a = Materialize.enter(graphics.pose(), Materialize.stagger(reveal, section++, SECTIONS), cx, chY + CHROMA_ROW_H * this.s() / 2f, this.s());
-                this.extractChromaRow(graphics, dtSeconds, color, x0, x1, chY, a);
+                this.extractChromaRow(graphics, dtSeconds, x0, x1, chY, a);
                 Materialize.exit(graphics.pose());
             } else {
                 section++;
@@ -519,8 +500,9 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             final float y1 = WLScreen.snapPhysical(y0 + HUE_H * this.s());
             final float r = (y1 - y0) / 2f;
             final int rgb = color.getRGB() | 0xFF000000;
-            final float gx0 = x0 + r;
-            final float gx1 = x1 - r;
+            final boolean square = UiStyle.minecraft();
+            final float gx0 = square ? x0 : x0 + r;
+            final float gx1 = square ? x1 : x1 - r;
             WLRenderSystem.contentStratum().beginPopover();
             try {
                 final int light = ColorUtils.withAlpha(CHECKER_LIGHT(), reveal);
@@ -528,7 +510,9 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
                 final float cell = ALPHA_CHECKER_CELL * this.s();
                 final int cols = Math.max(1, (int) Math.ceil((gx1 - gx0) / cell));
                 final float centerY = (y0 + y1) / 2f;
-                graphics.fillCheckerCircle(x0 + r, centerY, r, reveal, false);
+                if (!square) {
+                    graphics.fillCheckerCircle(x0 + r, centerY, r, reveal, false);
+                }
                 for (int col = 0; col < cols; col++) {
                     final float cx0 = gx0 + col * cell;
                     final float cx1 = Math.min(gx1, cx0 + cell);
@@ -546,9 +530,17 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
                 final int transparent = ColorUtils.withAlpha(rgb, 0f);
                 final int opaque = ColorUtils.withAlpha(rgb, reveal);
                 graphics.fillRoundedGradient(gx0, y0, gx1, y1, transparent, opaque, opaque, transparent, 0f);
-                graphics.fillRoundedGradient(x1 - 2f * r, y0, x1, y1, opaque, opaque, opaque, opaque, r);
+                if (!square) {
+                    graphics.fillRoundedGradient(x1 - 2f * r, y0, x1, y1, opaque, opaque, opaque, opaque, r);
+                }
+                if (UiStyle.old()) {
+                    OldStyle.pickerThumb(graphics, x0 + (x1 - x0) * MathUtils.clamp(target01, 0f, 1f), (y0 + y1) / 2f, reveal);
+                }
             } finally {
                 WLRenderSystem.contentStratum().endPopover();
+            }
+            if (UiStyle.old()) {
+                return;
             }
             final float centerY = (y0 + y1) / 2f;
             final float insetX = HUE_KNOB_REST_DIAMETER * this.s() / 2f;
@@ -558,14 +550,19 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         private void extractSlider(final WLGraphics2D graphics, final float dt, final float x0, final float x1, final float y, final float target01, final boolean dragging, final LiquidKnob knob, final float reveal) {
             final float h = SLIDER_TRACK_H * this.s();
             final float sy0 = y + (SLIDER_ROW_H * this.s() - h) / 2f;
+            final float restH = SLIDER_KNOB_REST_H * this.s();
+            final float travelMin = x0 + this.sliderInset();
+            final float travelMax = x1 - this.sliderInset();
+            if (UiStyle.old()) {
+                final float thumbX = travelMin + (travelMax - travelMin) * MathUtils.clamp(target01, 0f, 1f);
+                ResetButton.lift(true, PICKER_TRACK_LAYER, () -> OldStyle.slider(graphics, x0, x1, sy0 + h / 2f, thumbX, this.s(), dragging, 1f, reveal));
+                return;
+            }
             graphics.glass()
                 .dimensions(x0, sy0, x1 - x0, h)
                 .cornerRadius(h / 2f)
                 .style(ColorOptionWidget.this.trackStyle.copy().scaled(this.s()).opacity(reveal))
                 .extract();
-            final float restH = SLIDER_KNOB_REST_H * this.s();
-            final float travelMin = x0 + restH * SLIDER_KNOB_RATIO / 2f;
-            final float travelMax = x1 - restH * SLIDER_KNOB_RATIO / 2f;
             knob.extract(graphics, dt, target01, dragging, dragging, travelMin, travelMax, sy0 + h / 2f, restH, SLIDER_KNOB_PRESS_H * this.s(), reveal);
             final float fillW = travelMin + (travelMax - travelMin) * MathUtils.clamp(knob.position01(), 0f, 1f) - x0;
             graphics.glass()
@@ -575,35 +572,26 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
                 .extract();
         }
 
-        private void extractChromaRow(final WLGraphics2D graphics, final float dt, final WLColor color, final float x0, final float x1, final float y, final float reveal) {
+        private void extractChromaRow(final WLGraphics2D graphics, final float dt, final float x0, final float x1, final float y, final float reveal) {
             final float textSize = LABEL_SIZE * this.s();
             final float cap = textSize * 0.59043f;
-            final float baseline = y + CHROMA_ROW_H * this.s() / 2f + cap * 0.5f;
+            final float rowH = CHROMA_ROW_H * this.s();
+            final float baseline = y + rowH / 2f + cap * 0.5f;
             Fonts.SFPRO_DISPLAY.extract(graphics, "Chroma", x0, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), reveal));
-            final float swW = SWITCH_W * this.s();
-            final float swH = SWITCH_H * this.s();
-            final float sx0 = this.chromaSwitchX0(x1);
-            final float syc = y + CHROMA_ROW_H * this.s() / 2f;
-            final float restH = swH - SWITCH_KNOB_INSET * this.s() * 2f;
-            final boolean dragging = this.drag == Drag.CHROMA && this.chromaPressed && this.chromaDragStarted;
-            final float knobTarget = dragging ? this.dragT : (color.isRainbow() ? 1f : 0f);
-            ColorOptionWidget.this.chromaKnob.extract(graphics, dt, knobTarget, this.chromaPressed, dragging, this.chromaTravelMin(x1), this.chromaTravelMax(x1), syc, restH, swH + SWITCH_KNOB_OUTSET * 2f * this.s(), reveal);
-            final GlassStyle track = GlassStyle.lerp(ColorOptionWidget.this.switchOffStyle, ColorOptionWidget.this.switchOnStyle, ColorOptionWidget.this.chromaKnob.position01())
-                .layer(PICKER_TRACK_LAYER)
-                .fadeKey(ColorOptionWidget.this.switchTrackFadeKey)
-                .scaled(this.s())
-                .opacity(reveal);
-            graphics.glass().dimensions(sx0, syc - swH / 2f, swW, swH).cornerRadius(swH / 2f).style(track).extract();
+            ColorOptionWidget.this.chromaToggle.extract(graphics, dt, reveal, x1, y, rowH);
         }
 
         private float alphaT(final double mouseX, final float x0, final float x1) {
             return MathUtils.clamp((float) ((mouseX - x0) / (x1 - x0)), 0f, 1f);
         }
 
+        private float sliderInset() {
+            return UiStyle.old() ? OldStyle.sliderInset(this.s()) : SLIDER_KNOB_REST_H * SLIDER_KNOB_RATIO * this.s() / 2f;
+        }
+
         private float sliderT(final double mouseX, final float x0, final float x1) {
-            final float restH = SLIDER_KNOB_REST_H * this.s();
-            final float travelMin = x0 + restH * SLIDER_KNOB_RATIO / 2f;
-            final float travelMax = x1 - restH * SLIDER_KNOB_RATIO / 2f;
+            final float travelMin = x0 + this.sliderInset();
+            final float travelMax = x1 - this.sliderInset();
             return MathUtils.clamp((float) ((mouseX - travelMin) / (travelMax - travelMin)), 0f, 1f);
         }
 
@@ -665,15 +653,8 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
                 ColorOptionWidget.this.mutate(c -> c.setAlpha(Math.round(this.dragT * 255f)));
                 return true;
             }
-            final float cy = this.chromaY(panelY, panelW);
-            final float syc = cy + CHROMA_ROW_H * this.s() / 2f;
-            final float swH = SWITCH_H * this.s();
-            final float chromaSlop = 2f * this.s();
-            if (this.showChromaRow() && mx >= this.chromaSwitchX0(x1) - chromaSlop && mx <= x1 + chromaSlop && my >= syc - swH / 2f - chromaSlop && my <= syc + swH / 2f + chromaSlop) {
+            if (this.showChromaRow() && ColorOptionWidget.this.chromaToggle.mouseClicked(event)) {
                 this.drag = Drag.CHROMA;
-                this.chromaPressed = true;
-                this.chromaDragStarted = false;
-                this.chromaPressX = (float) mx;
                 return true;
             }
             final float sy = this.speedY(panelY, panelW);
@@ -714,16 +695,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
                     this.dragT = this.sliderT(mx, x0, this.speedTrackX1(x1));
                     ColorOptionWidget.this.mutate(c -> c.setRainbowSpeed(Math.round(this.dragT * 100f)));
                 }
-                case CHROMA -> {
-                    if (!this.chromaDragStarted && Math.abs((float) mx - this.chromaPressX) > CHROMA_DRAG_START_THRESHOLD * this.s()) {
-                        this.chromaDragStarted = true;
-                    }
-                    if (this.chromaDragStarted) {
-                        final float travelMin = this.chromaTravelMin(x1);
-                        final float travelMax = this.chromaTravelMax(x1);
-                        this.dragT = MathUtils.clamp((float) ((mx - travelMin) / (travelMax - travelMin)), 0f, 1f);
-                    }
-                }
+                case CHROMA -> ColorOptionWidget.this.chromaToggle.mouseDragged(event);
                 default -> {
                     if (colorPickerBody.isFieldFocused()) {
                         return colorPickerBody.fieldDragged(event, dragX, dragY);
@@ -738,19 +710,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
         @Override
         public boolean mouseReleased(final MouseButtonEvent event) {
             ColorOptionWidget.this.colorPickerBody.release(event.x(), event.y());
-            if (this.drag == Drag.CHROMA) {
-                final boolean value = ColorOptionWidget.this.option.getValue().isRainbow();
-                if (this.chromaDragStarted) {
-                    final boolean next = this.dragT > 0.5f;
-                    if (next != value) {
-                        ColorOptionWidget.this.mutate(c -> c.setRainbow(next));
-                    }
-                } else if (this.chromaPressed) {
-                    ColorOptionWidget.this.mutate(c -> c.setRainbow(!value));
-                }
-                this.chromaPressed = false;
-                this.chromaDragStarted = false;
-            }
+            ColorOptionWidget.this.chromaToggle.mouseReleased(event);
             this.drag = Drag.NONE;
             return false;
         }
@@ -831,9 +791,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             final float innerWidth = Math.max(4f, this.getWidth() - 8f * ColorOptionWidget.this.uiScale);
             final float size = Math.min(LABEL_SIZE * ColorOptionWidget.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float capHeight = size * 0.7f;
-            final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
                 Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }

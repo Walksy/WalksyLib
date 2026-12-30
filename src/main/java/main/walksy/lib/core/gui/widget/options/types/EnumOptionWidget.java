@@ -26,11 +26,17 @@ public class EnumOptionWidget extends OptionRowWidget<Enum> {
         super(option, ctx, x, y, width, height);
         final GlassStyle pillStyle = PillSelectorWidget.defaultStyle().fadeKey(FADE_KEYS.incrementAndGet());
         final Enum[] declared = (Enum[]) option.getValue().getDeclaringClass().getEnumConstants();
-        this.pill = new PillSelectorWidget<>(option::getValue, option::setValue, Arrays.asList(declared), EnumNames::pretty, pillStyle, this.uiScale, PopoverHost.PANEL_LAYER, this.ctx == null ? null : this.ctx.onOpenPopoverAt(), this.ctx == null ? null : this.ctx.onClosePopover()).heldBy(() -> this.gate.isArmed());
+        this.pill = new PillSelectorWidget<>(option::getValue, option::setValue, Arrays.asList(declared), EnumNames::pretty, pillStyle, this.uiScale, PopoverHost.PANEL_LAYER, this.ctx == null ? null : this.ctx.onOpenPopoverAt(), this.ctx == null ? null : this.ctx.onClosePopover()).heldBy(() -> this.gate.isArmed()).extraArea(this::isOverPillRow);
+    }
+
+    private boolean isOverPillRow(final double mouseX, final double mouseY) {
+        return this.isInteractive() && this.isOverOldRow(mouseX, mouseY) && !coveredByOverlay(mouseX, mouseY);
     }
 
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
+        this.pill.maxWidth(this.controlRoom());
+        this.pill.maxHeight(this.controlHeight(Float.MAX_VALUE));
         this.pill.extract(graphics, alpha, this.getX() + this.getWidth() - PADDING * this.uiScale, this.getY(), this.rowLabelHeight(), mouseX, mouseY, dt * 20f);
     }
 

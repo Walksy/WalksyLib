@@ -609,6 +609,9 @@ void main() {
                 vec4 sc = ScissorRects[wi];
                 vec4 rc = Rects[wi];
                 float shFalloff = max(outlineMode ? Shadow0[wi].z : expandRaw, 0.0);
+                bool squareOutline = outlineMode && Extra3[wi].z < -0.0001;
+                vec2 squareEdge = abs(coord - (rc.xy + 0.5 * rc.zw)) - 0.5 * rc.zw;
+                float squareOut = max(squareEdge.x, squareEdge.y);
                 bool bodyClipped = rc.x < sc.x - 0.5 || rc.y < sc.y - 0.5 || rc.x + rc.z > sc.z + 0.5 || rc.y + rc.w > sc.w + 0.5;
                 float shBleed = bodyClipped ? 0.0 : shFalloff * 3.0 + max(abs(shOffset.x), abs(shOffset.y));
 
@@ -621,7 +624,7 @@ void main() {
                     float softReach = (softLen > 0.0 && peakSoft > 1e-4) ? softLen * log(peakSoft / 1e-4) + 1.0 : -1.0;
                     float shiftedOut = boxOutsidePx(coord + shOffset, rc) - scaleOffPx;
                     bool softGone = softReach < 0.0 || shiftedOut > softReach;
-                    bool outlineGone = !outlineMode || boxOutsidePx(coord, rc) - scaleOffPx > -expandRaw + 1.5;
+                    bool outlineGone = !outlineMode || (squareOutline ? squareOut : boxOutsidePx(coord, rc) - scaleOffPx) > -expandRaw + 1.5;
                     if (softGone && outlineGone) continue;
                 }
 
@@ -647,8 +650,8 @@ void main() {
                     float w = max(-expandRaw, 1e-4);
                     vec3 gOutline = stretchedBox(screenToUV(coord, inSize) - c, b, rad, shPull);
                     float dOutline = abs(gOutline.x - shScaleOff) * inSize.y;
-                    float outline = bandCoverage(dOutline, w);
-                    if (factor >= 0.0 && Extra1[wi].w < -0.0001) {
+                    float outline = squareOutline ? clamp(w - squareOut + 0.5, 0.0, 1.0) : bandCoverage(dOutline, w);
+                    if (!squareOutline && factor >= 0.0 && Extra1[wi].w < -0.0001) {
                         float outlineCode = Extra2[wi].w;
                         bool outlineProfiled = outlineCode > 0.5;
                         float signedOutline = (gOutline.x - shScaleOff) * inSize.y;
@@ -724,7 +727,8 @@ void main() {
 
             float refThickness = o0.x;
             float refFactor = o0.y;
-            float refDisp = o0.z;
+            float refDisp = abs(o0.z);
+            bool wideFringe = o0.z < 0.0;
             float refFresRange = o0.w;
 
             float refFresHard = o1.x / 100.0;
@@ -871,7 +875,7 @@ void main() {
                     warpSlope *= maxReachPx / reachPx;
                 }
 
-                float maxDispersionPx = lensMode ? 6.0 : 1.5;
+                float maxDispersionPx = lensMode || wideFringe ? 6.0 : 1.5;
                 dispDelta = refrOffset * ((NB - 1.0) * refDisp);
                 float dispPx = length(dispDelta * inSize);
                 if (dispPx > maxDispersionPx) dispDelta *= maxDispersionPx / dispPx;
@@ -1152,6 +1156,12 @@ void main() {
                 } else {
                     rimGlow = rimColor * rimAmt;
                 }
+            }
+
+            if (ex3.z < -0.0001) {
+                float framePx = floor(-ex3.z);
+                float frameInside = -merged * inSize.y;
+                outColor.rgb = mix(outColor.rgb, vec3(1.0), fract(-ex3.z) * clamp(framePx - frameInside + 0.5, 0.0, 1.0));
             }
 
             outColor.rgb = outColor.rgb * (1.0 - heldTextA) + heldTextRgb;

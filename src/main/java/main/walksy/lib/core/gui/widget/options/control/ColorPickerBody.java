@@ -4,7 +4,9 @@ import main.walksy.lib.core.gui.widget.PressGate;
 import main.walksy.lib.core.WalksyLib;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.value.WLColor;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.style.Theme;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.widget.AbstractTextEditWidget;
@@ -121,8 +123,14 @@ public final class ColorPickerBody {
         WLRenderSystem.contentStratum().beginPopover(this.layers.contentBoundaryLayer());
         try {
             graphics.fillRoundedGradient(x0, y0, x1, y1, white, hue, black, black, BOX_RADIUS * this.uiScale);
+            if (UiStyle.old()) {
+                OldStyle.pickerThumb(graphics, x0 + (x1 - x0) * MathUtils.clamp(c.getSaturation(), 0f, 1f), y1 - (y1 - y0) * MathUtils.clamp(c.getBrightness(), 0f, 1f), alpha);
+            }
         } finally {
             WLRenderSystem.contentStratum().endPopover();
+        }
+        if (UiStyle.old()) {
+            return;
         }
         final float inset = this.metrics.boxKnobRestDiameter() * this.uiScale / 2f;
         this.boxKnob.extract(graphics, dt, c.getSaturation(), 1f - c.getBrightness(), dragging, c.isPulse(), x0 + inset, x1 - inset, y0 + inset, y1 - inset, alpha);
@@ -152,8 +160,14 @@ public final class ColorPickerBody {
             for (int i = 0; i < 6; i++) {
                 graphics.fillRoundedGradient(gx0 + i * segW, y0, gx0 + (i + 1) * segW, y1, stops[i], stops[i + 1], stops[i + 1], stops[i], 0f);
             }
+            if (UiStyle.old()) {
+                OldStyle.pickerThumb(graphics, x0 + (x1 - x0) * MathUtils.clamp(c.getHue(), 0f, 1f), (y0 + y1) / 2f, alpha);
+            }
         } finally {
             WLRenderSystem.contentStratum().endPopover();
+        }
+        if (UiStyle.old()) {
+            return;
         }
         final float insetX = this.metrics.hueKnobRestDiameter() * this.uiScale / 2f;
         final float knobY = (y0 + y1) / 2f;
@@ -313,9 +327,7 @@ public final class ColorPickerBody {
             final float innerWidth = Math.max(4f, this.getWidth() - 8f * ColorPickerBody.this.uiScale);
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * ColorPickerBody.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float capHeight = size * 0.7f;
-            final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
                 Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }
@@ -353,9 +365,7 @@ public final class ColorPickerBody {
             final float innerWidth = Math.max(4f, this.getWidth() - 10f * ColorPickerBody.this.uiScale);
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * ColorPickerBody.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float capHeight = size * 0.7f;
-            final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
                 Fonts.SFPRO_DISPLAY.extract(graphics, "#" + visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }

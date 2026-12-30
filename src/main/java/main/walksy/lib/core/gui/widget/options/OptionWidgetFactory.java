@@ -19,6 +19,7 @@ import main.walksy.lib.core.gui.widget.ScrollPanel;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.resources.Identifier;
 
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +27,10 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import main.walksy.lib.core.gui.widget.options.types.BooleanOptionWidget;
+import main.walksy.lib.core.gui.widget.options.types.KeyboardOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.ButtonOptionWidget;
+import main.walksy.lib.core.gui.widget.options.types.LogOptionWidget;
+import main.walksy.lib.core.utils.log.InternalLog;
 import main.walksy.lib.core.gui.widget.options.types.ColorOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.EnumOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.HudSpaceOptionWidget;
@@ -49,9 +53,19 @@ public final class OptionWidgetFactory {
     private static final int GROUP_GAP_BASE = 14;
     private static final int ROW_GAP_BASE = 0;
     private static final int LOOSE_ROW_GAP_BASE = 2;
+    private static final int OLD_ROW_GAP_BASE = 6;
+    private static final int OLD_GROUP_GAP_BASE = 16;
     private static final String HIDDEN_FALLBACK_REASON = "";
 
     private OptionWidgetFactory() {
+    }
+
+    private static int groupGap(final RowContext ctx, final float scale) {
+        return Math.round((ctx.oldPage() ? OLD_GROUP_GAP_BASE : GROUP_GAP_BASE) * scale);
+    }
+
+    private static int rowGap(final RowContext ctx, final float scale) {
+        return Math.round((ctx.oldPage() ? OLD_ROW_GAP_BASE : ROW_GAP_BASE) * scale);
     }
 
     public static void populate(final ScrollPanel scroll, final Category category, final RowContext ctx) {
@@ -70,9 +84,9 @@ public final class OptionWidgetFactory {
         final float scale = WLScreen.uiScaleFactor();
         final int groupHeaderHeight = Math.round(GROUP_HEADER_HEIGHT_BASE * scale);
         final int rowHeight = Math.round(ROW_HEIGHT_BASE * scale);
-        final int groupGap = Math.round(GROUP_GAP_BASE * scale);
-        final int rowGap = Math.round(ROW_GAP_BASE * scale);
-        final int looseRowGap = Math.round(LOOSE_ROW_GAP_BASE * scale);
+        final int groupGap = groupGap(ctx, scale);
+        final int rowGap = rowGap(ctx, scale);
+        final int looseRowGap = ctx.oldPage() ? rowGap : Math.round(LOOSE_ROW_GAP_BASE * scale);
         final Runnable rebuild = () -> scroll.defer(() -> {
             scroll.clear();
             populate(scroll, groups, looseOptions, ctx, emptyState);
@@ -90,13 +104,16 @@ public final class OptionWidgetFactory {
             }
             final int gapBefore = anyGroup ? groupGap : 0;
             anyGroup = true;
-            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(group, x, y, w, groupHeaderHeight, ctx.cardLayer()));
+            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(group, x, y, w, groupHeaderHeight, ctx.cardLayer()).oldPage(ctx.oldPage(), group));
+            if (watch.collapsed(group, ctx)) {
+                continue;
+            }
             addCardRows(scroll, header, group.getOptions(), ctx, rowGap, rowHeight, rebuild, watch);
         }
         boolean firstLoose = true;
         for (final Option<?> option : looseOptions) {
             final int gapBefore = firstLoose ? (anyGroup ? groupGap : 0) : looseRowGap;
-            final OptionGroupHeaderWidget card = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, ctx.cardLayer()));
+            final OptionGroupHeaderWidget card = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, ctx.cardLayer()).oldPage(ctx.oldPage(), null));
             for (final AbstractWidget row : addRow(scroll, option, ctx, 0, rowHeight, rebuild, watch)) {
                 card.addRow(row);
             }
@@ -165,8 +182,8 @@ public final class OptionWidgetFactory {
         final float scale = WLScreen.uiScaleFactor();
         final int groupHeaderHeight = Math.round(GROUP_HEADER_HEIGHT_BASE * scale);
         final int rowHeight = Math.round(ROW_HEIGHT_BASE * scale);
-        final int groupGap = Math.round(GROUP_GAP_BASE * scale);
-        final int rowGap = Math.round(ROW_GAP_BASE * scale);
+        final int groupGap = groupGap(ctx, scale);
+        final int rowGap = rowGap(ctx, scale);
         final String needle = query.toLowerCase(Locale.ROOT).trim();
         final Runnable rebuild = () -> scroll.defer(() -> {
             scroll.clear();
@@ -192,7 +209,7 @@ public final class OptionWidgetFactory {
             any = true;
             final int gapBefore = first ? 0 : groupGap;
             first = false;
-            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(scope.heading(), x, y, w, groupHeaderHeight, ctx.cardLayer()));
+            final OptionGroupHeaderWidget header = scroll.addChild(gapBefore, (x, y, w) -> new OptionGroupHeaderWidget(scope.heading(), x, y, w, groupHeaderHeight, ctx.cardLayer()).oldPage(ctx.oldPage(), null));
             addCardRows(scroll, header, matches, ctx, rowGap, rowHeight, rebuild, watch);
         }
         if (!any && emptyState != null) {
@@ -225,7 +242,7 @@ public final class OptionWidgetFactory {
     }
 
     private static void addCardRows(final ScrollPanel scroll, final OptionGroupHeaderWidget header, final List<Option<?>> options, final RowContext ctx, final int gap, final int rowHeight, final Runnable onPageChanged, final ShownWatch watch) {
-        final int groupGap = Math.round(GROUP_GAP_BASE * WLScreen.uiScaleFactor());
+        final int groupGap = groupGap(ctx, WLScreen.uiScaleFactor());
         OptionGroupHeaderWidget card = header;
         boolean split = false;
         for (final Option<?> option : options) {
@@ -233,9 +250,9 @@ public final class OptionWidgetFactory {
                 continue;
             }
             if (split) {
-                card = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, ctx.cardLayer()));
+                card = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, ctx.cardLayer()).oldPage(ctx.oldPage(), null));
             }
-            for (final AbstractWidget row : addRow(scroll, option, ctx, split ? 0 : gap, rowHeight, onPageChanged, watch)) {
+            for (final AbstractWidget row : addRow(scroll, option, ctx, split && !ctx.oldPage() ? 0 : gap, rowHeight, onPageChanged, watch)) {
                 card.addRow(row);
             }
             split = opensNestedCards(option, watch);
@@ -288,12 +305,12 @@ public final class OptionWidgetFactory {
         }
         float scale = WLScreen.uiScaleFactor();
         int groupHeaderHeight = Math.round(GROUP_HEADER_HEIGHT_BASE * scale);
-        int groupGap = Math.round(GROUP_GAP_BASE * scale);
-        int nestedRowGap = Math.round(ROW_GAP_BASE * scale);
+        int groupGap = groupGap(ctx, scale);
+        int nestedRowGap = rowGap(ctx, scale);
         String title = option.pageLabel(option.getActivePageId());
         final List<OptionGroup> groups = option.getActivePageGroups();
         if (groups.isEmpty()) {
-            OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(title, x, y, w, groupHeaderHeight, ctx.cardLayer()));
+            OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(title, x, y, w, groupHeaderHeight, ctx.cardLayer()).oldPage(ctx.oldPage(), null));
             addCardRows(scroll, header, page, ctx, nestedRowGap, rowHeight, onPageChanged, watch);
             return List.of(listRow);
         }
@@ -304,7 +321,10 @@ public final class OptionWidgetFactory {
             }
             final String groupTitle = first ? title : group.getName();
             first = false;
-            final OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(groupTitle, x, y, w, groupHeaderHeight, ctx.cardLayer()));
+            final OptionGroupHeaderWidget header = scroll.addChild(groupGap, (x, y, w) -> new OptionGroupHeaderWidget(groupTitle, x, y, w, groupHeaderHeight, ctx.cardLayer()).oldPage(ctx.oldPage(), group));
+            if (watch.collapsed(group, ctx)) {
+                continue;
+            }
             addCardRows(scroll, header, group.getOptions(), ctx, nestedRowGap, rowHeight, onPageChanged, watch);
         }
         return List.of(listRow);
@@ -321,6 +341,9 @@ public final class OptionWidgetFactory {
         } else if (type == String.class) {
             final Option<String> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new StringOptionWidget(o, ctx, x, y, w, rowHeight));
+        } else if (type == List.class && option.isKeyboard()) {
+            final Option<List<String>> o = cast(option);
+            return scroll.addChild(gap, option, (x, y, w) -> new KeyboardOptionWidget(o, ctx, x, y, w, rowHeight));
         } else if (type == List.class) {
             final Option<List<String>> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new StringListOptionWidget(o, ctx, scroll::relayout, x, y, w, rowHeight));
@@ -354,6 +377,9 @@ public final class OptionWidgetFactory {
         } else if (type == WLKeyMapping.class) {
             final Option<WLKeyMapping> o = cast(option);
             return scroll.addChild(gap, option, (x, y, w) -> new KeybindOptionWidget(o, ctx, x, y, w, rowHeight));
+        } else if (type == InternalLog.class) {
+            final Option<InternalLog> o = cast(option);
+            return scroll.addChild(gap, option, (x, y, w) -> new LogOptionWidget(o, ctx, x, y, w, rowHeight));
         } else if (type == Runnable.class) {
             final Option<Runnable> o = cast(option);
             if (o.getHudElement() != null) {
@@ -376,6 +402,16 @@ public final class OptionWidgetFactory {
         private final Map<Option<?>, Boolean> watched = new LinkedHashMap<>();
 
         private final Map<Option<?>, String> conflicts = new LinkedHashMap<>();
+
+        private final Map<OptionGroup, Boolean> expansion = new IdentityHashMap<>();
+
+        private boolean collapsed(final OptionGroup group, final RowContext ctx) {
+            if (!ctx.oldPage()) {
+                return false;
+            }
+            this.expansion.put(group, group.isExpanded());
+            return !group.isExpanded();
+        }
 
         private void trackConflicts(final Option<?> option) {
             if (option.getType() == WLKeyMapping.class) {
@@ -413,6 +449,11 @@ public final class OptionWidgetFactory {
         public boolean getAsBoolean() {
             for (final Map.Entry<Option<?>, Boolean> entry : this.watched.entrySet()) {
                 if (entry.getKey().isShown() != entry.getValue()) {
+                    return true;
+                }
+            }
+            for (final Map.Entry<OptionGroup, Boolean> entry : this.expansion.entrySet()) {
+                if (entry.getKey().isExpanded() != entry.getValue()) {
                     return true;
                 }
             }

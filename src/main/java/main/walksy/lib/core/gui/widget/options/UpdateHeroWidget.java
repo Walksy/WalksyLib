@@ -1,5 +1,7 @@
 package main.walksy.lib.core.gui.widget.options;
 
+import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
@@ -33,6 +35,8 @@ public final class UpdateHeroWidget extends WLWidget {
     private static final float ARROW_SIZE = 7f;
     private static final float ARROW_GAP = 5f;
     private static final float META_GAP = 8f;
+    private static final String MODRINTH_LABEL = "View on Modrinth";
+    private static final float OLD_BUTTON_SHARE = 0.32f;
     private static final float BUTTON_H = 20f;
     private static final float PRIMARY_W = 104f;
     private static final float SECONDARY_W = 104f;
@@ -53,9 +57,25 @@ public final class UpdateHeroWidget extends WLWidget {
         this.installButton = new WLButton(0, 0, 1, 1, "", press -> update.installLatest());
         this.installButton.setTextColor(Theme.get().onAccent());
         this.installButton.style().layer(ControlLayers.KNOB);
-        this.modrinthButton = new WLButton(0, 0, 1, 1, "View on Modrinth", press -> WLClient.openUri(update.pageUrl()));
+        this.modrinthButton = new WLButton(0, 0, 1, 1, MODRINTH_LABEL, press -> WLClient.openUri(update.pageUrl()));
         this.modrinthButton.style().layer(ControlLayers.KNOB);
         this.setHeight(Math.round(this.cardHeight() + this.s(SECTION_GAP) + this.sectionLabelSize() + this.s(SECTION_LABEL_GAP)));
+    }
+
+    private float primaryWidth() {
+        return this.buttonWidth(PRIMARY_W, this.installLabel());
+    }
+
+    private float secondaryWidth() {
+        return this.buttonWidth(SECONDARY_W, MODRINTH_LABEL);
+    }
+
+    private float buttonWidth(final float base, final String label) {
+        if (!UiStyle.old()) {
+            return this.s(base);
+        }
+        final float needed = Fonts.SFPRO_DISPLAY.width(label, Type.CAPTION1.size() * this.uiScale) + this.s(BUTTON_GAP) * 2f + OldStyle.pixel() * 2f;
+        return Math.max(this.s(base), Math.min(needed, this.getWidth() * OLD_BUTTON_SHARE));
     }
 
     private float s(final float v) {
@@ -106,7 +126,7 @@ public final class UpdateHeroWidget extends WLWidget {
         final float wellTop = y + this.s(PAD);
         final float pillRow = wellTop + this.s(WELL_SIZE) + this.s(ROW_GAP);
         final float buttonTop = pillRow + this.pillHeight() + this.s(ROW_GAP);
-        final float statusX = left + this.s(PRIMARY_W + BUTTON_GAP + SECONDARY_W + STATUS_GAP);
+        final float statusX = left + (this.primaryWidth() + this.secondaryWidth() + this.s(BUTTON_GAP + STATUS_GAP));
         ResetButton.lift(false, () -> {
             this.extractHeading(graphics, left, right, wellTop, alpha);
             this.extractVersionJump(graphics, left, right, pillRow + this.pillHeight() / 2f, alpha);
@@ -161,11 +181,11 @@ public final class UpdateHeroWidget extends WLWidget {
 
     private void extractButtons(final WLGraphics2D graphics, final float left, final float top, final int mouseX, final int mouseY, final float delta, final float alpha) {
         final float h = this.s(BUTTON_H);
-        this.layOut(this.installButton, left, top, this.s(PRIMARY_W), h, alpha);
+        this.layOut(this.installButton, left, top, this.primaryWidth(), h, alpha);
         this.installButton.setLabel(this.installLabel());
         this.installButton.active = this.canInstall();
         this.installButton.style().tint(ModUpdateBanner.green() & 0x00FFFFFF, PRIMARY_TINT);
-        this.layOut(this.modrinthButton, left + this.s(PRIMARY_W) + this.s(BUTTON_GAP), top, this.s(SECONDARY_W), h, alpha);
+        this.layOut(this.modrinthButton, left + this.primaryWidth() + this.s(BUTTON_GAP), top, this.secondaryWidth(), h, alpha);
         graphics.widget(this.installButton, mouseX, mouseY, delta);
         graphics.widget(this.modrinthButton, mouseX, mouseY, delta);
     }

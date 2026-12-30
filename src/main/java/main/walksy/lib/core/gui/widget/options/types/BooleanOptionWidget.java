@@ -22,7 +22,7 @@ public class BooleanOptionWidget extends OptionRowWidget<Boolean> {
 
     public BooleanOptionWidget(final Option<Boolean> option, final RowContext ctx, final int x, final int y, final int width, final int height) {
         super(option, ctx, x, y, width, height);
-        this.toggle = new ToggleControl(() -> Boolean.TRUE.equals(this.option.getValue()), this.uiScale, FADE_KEY_BASE, this::requestToggle, null, option).motion(ToggleMotion.of(option));
+        this.toggle = new ToggleControl(() -> Boolean.TRUE.equals(this.option.getValue()), this.uiScale, FADE_KEY_BASE, this::requestToggle, null, option).motion(ToggleMotion.of(option)).extraArea(this::isOverOldRow);
     }
 
     @Override

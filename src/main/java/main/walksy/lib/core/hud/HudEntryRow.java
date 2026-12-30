@@ -39,7 +39,8 @@ final class HudEntryRow extends WLWidget {
     HudEntryRow(final int x, final int y, final int width, final int height, final HudSpace space, final BooleanSupplier shown, final Consumer<Boolean> onShown, final BooleanSupplier selected, final Runnable onSelect) {
         super(x, y, width, height);
         this.name = space.name();
-        this.owner = HudOptions.ownerName(space);
+        final String owner = HudOptions.ownerName(space);
+        this.owner = owner.equalsIgnoreCase(this.name) ? "" : owner;
         this.shown = shown;
         this.selected = selected;
         this.onSelect = onSelect;

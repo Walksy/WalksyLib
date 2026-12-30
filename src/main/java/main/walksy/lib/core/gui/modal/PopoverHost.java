@@ -349,6 +349,9 @@ public class PopoverHost {
         default void extractLanding(final WLGraphics2D graphics, final LiquidRect current, final float landing) {
         }
 
+        default void morphFrame(final LiquidRect current) {
+        }
+
         default void onClosed() {
         }
 
@@ -984,6 +987,7 @@ public class PopoverHost {
             reveal = 1f;
         }
         final LiquidRect current = this.morph.current();
+        this.content.morphFrame(current);
         final float excess = Math.max(0f, current.clampedRadius() - this.panelRect.cornerRadius());
         final float cut = 0.293f * excess;
         final int insetX = Math.round(Math.min(cut, 0.06f * current.w()));

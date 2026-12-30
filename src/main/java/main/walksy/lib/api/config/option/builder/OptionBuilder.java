@@ -130,6 +130,10 @@ public abstract class OptionBuilder<T, SELF extends OptionBuilder<T, SELF>> {
         return true;
     }
 
+    public boolean isMenuGlass() {
+        return false;
+    }
+
     public float glassPreviewWidth() {
         return 0f;
     }
@@ -147,6 +151,10 @@ public abstract class OptionBuilder<T, SELF extends OptionBuilder<T, SELF>> {
     }
 
     public boolean isReorderable() {
+        return false;
+    }
+
+    public boolean isKeyboard() {
         return false;
     }
 

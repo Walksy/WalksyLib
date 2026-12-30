@@ -47,11 +47,13 @@ public final class Option<T> {
     private final float cropAspect;
     private final boolean glassCornersEditable;
     private final boolean glassBlurEditable;
+    private final boolean menuGlass;
     private final float glassPreviewWidth;
     private final float glassPreviewHeight;
     private final Function<LiquidGlass, GlassStyle> glassPreview;
     private final ListEntries listEntries;
     private final boolean reorderable;
+    private final boolean keyboard;
     private final boolean allowDuplicates;
     private final boolean container;
     private final Map<String, List<Option<?>>> pages;
@@ -97,11 +99,13 @@ public final class Option<T> {
         this.cropAspect = builder.cropAspect();
         this.glassCornersEditable = builder.glassCornersEditable();
         this.glassBlurEditable = builder.glassBlurEditable();
+        this.menuGlass = builder.isMenuGlass();
         this.glassPreviewWidth = builder.glassPreviewWidth();
         this.glassPreviewHeight = builder.glassPreviewHeight();
         this.glassPreview = builder.glassPreview();
         this.listEntries = builder.listEntries();
         this.reorderable = builder.isReorderable();
+        this.keyboard = builder.isKeyboard();
         this.allowDuplicates = builder.allowsDuplicates();
         this.container = builder.isContainer();
         final Map<String, List<Option<?>>> pages = builder.pages();
@@ -189,6 +193,10 @@ public final class Option<T> {
         return this.glassCornersEditable;
     }
 
+    public boolean isMenuGlass() {
+        return this.menuGlass;
+    }
+
     public boolean isGlassBlurEditable() {
         return this.glassBlurEditable;
     }
@@ -211,6 +219,10 @@ public final class Option<T> {
 
     public boolean isReorderable() {
         return this.reorderable;
+    }
+
+    public boolean isKeyboard() {
+        return this.keyboard;
     }
 
     public boolean allowsDuplicates() {

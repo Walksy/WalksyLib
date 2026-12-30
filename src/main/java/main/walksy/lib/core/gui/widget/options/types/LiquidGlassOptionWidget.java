@@ -16,6 +16,7 @@ import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.animation.Materialize;
 import main.walksy.lib.core.gui.liquid.LiquidRect;
 import main.walksy.lib.core.gui.modal.PopoverHost;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
 import main.walksy.lib.core.gui.style.UiStyle;
@@ -168,6 +169,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
         BLUR("Blur"),
         TINT("Tint"),
         STRENGTH("Tint Strength"),
+        OPACITY("Opacity"),
         REFRACTION("Refraction"),
         LENS("Lens Width"),
         FRINGE("Chromatic Aberration"),
@@ -281,6 +283,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
             case BLUR -> v.blur() != d.blur();
             case TINT -> v.tint() != d.tint();
             case STRENGTH -> v.tintStrength() != d.tintStrength();
+            case OPACITY -> v.advanced().containsKey(GlassParam.OPACITY);
             case REFRACTION -> v.refraction() != d.refraction();
             case LENS -> v.lensWidth() != d.lensWidth();
             case FRINGE -> v.fringe() != d.fringe();
@@ -292,11 +295,16 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     }
 
     private void resetRow(final Row row) {
+        if (row == Row.OPACITY) {
+            this.resetParam(GlassParam.OPACITY);
+            return;
+        }
         final LiquidGlass d = this.defaults();
         this.mutate(v -> switch (row) {
             case BLUR -> v.withBlur(d.blur());
             case TINT -> v.withTint(d.tint());
             case STRENGTH -> v.withTintStrength(d.tintStrength());
+            case OPACITY -> v;
             case REFRACTION -> v.withRefraction(d.refraction());
             case LENS -> v.withLensWidth(d.lensWidth());
             case FRINGE -> v.withFringe(d.fringe());
@@ -363,6 +371,10 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     }
 
     private GlassStyle referenceLook() {
+        return this.option.isMenuGlass() ? this.buildReferenceLook() : OldSurface.asHud(this::buildReferenceLook);
+    }
+
+    private GlassStyle buildReferenceLook() {
         final LiquidGlass base = this.value().withoutAdvanced();
         final Theme theme = Theme.get();
         if (this.referenceLook == null || theme != this.referenceTheme || !base.equals(this.referenceGlass)) {
@@ -399,12 +411,34 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
         }
     }
 
+    private boolean flat() {
+        return UiStyle.minecraft() && this.option.isMenuGlass();
+    }
+
+    private boolean plainBox() {
+        return UiStyle.old() && this.option.isMenuGlass();
+    }
+
+    private List<Row> styleRows() {
+        if (this.plainBox()) {
+            return List.of(Row.BLUR, Row.TINT, Row.STRENGTH, Row.OPACITY);
+        }
+        if (this.flat()) {
+            return List.of(Row.BLUR, Row.TINT, Row.STRENGTH, Row.SHADOWS, Row.SHADOW);
+        }
+        return List.of(Row.BLUR, Row.TINT, Row.STRENGTH, Row.REFRACTION, Row.SHADOWS, Row.SHADOW, Row.INNER_SHADOW);
+    }
+
+    private boolean worksInStyle(final GlassParam param) {
+        return !this.flat() || param.section() == GlassParam.Section.OUTLINE || param == GlassParam.OPACITY || param == GlassParam.SATURATION;
+    }
+
     private List<Row> basicRows() {
-        final List<Row> rows = new ArrayList<>(List.of(Row.BLUR, Row.TINT, Row.STRENGTH, Row.REFRACTION, Row.SHADOWS, Row.SHADOW, Row.INNER_SHADOW));
+        final List<Row> rows = new ArrayList<>(this.styleRows());
         if (!this.option.isGlassBlurEditable()) {
             rows.remove(Row.BLUR);
         }
-        if (this.option.isGlassCornersEditable()) {
+        if (this.option.isGlassCornersEditable() && !this.flat()) {
             rows.add(Row.CORNERS);
         }
         return rows;
@@ -414,6 +448,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
         return switch (row) {
             case BLUR -> this.blurSlider;
             case STRENGTH -> this.strengthSlider;
+            case OPACITY -> this.paramSlider(GlassParam.OPACITY);
             case REFRACTION -> this.refractionSlider;
             case LENS -> this.lensSlider;
             case FRINGE -> this.fringeSlider;
@@ -448,16 +483,16 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
         return presets;
     }
 
-    private static String editLabel() {
-        return UiStyle.minecraft() ? EDIT_STYLE_LABEL : EDIT_GLASS_LABEL;
+    private String editLabel() {
+        return this.flat() ? EDIT_STYLE_LABEL : EDIT_GLASS_LABEL;
     }
 
     @Override
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
         final float rowRight = this.getX() + this.getWidth() - PADDING * this.uiScale;
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        this.pillW = Fonts.SFPRO_DISPLAY.width(editLabel(), pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
-        this.pillH = this.rowLabelHeight() * 0.8f;
+        this.pillW = Fonts.SFPRO_DISPLAY.width(this.editLabel(), pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
+        this.pillH = this.controlHeight(this.rowLabelHeight() * 0.8f);
         this.pillX0 = rowRight - this.pillW;
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
         if (this.popoverActive) {
@@ -479,11 +514,14 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     private void extractPillLabel(final WLGraphics2D graphics, final float alpha) {
         final float size = Type.FOOTNOTE.size() * this.uiScale;
         final float top = Fonts.SFPRO_DISPLAY.topForBaseline(this.pillY0 + this.pillH / 2f + size * 0.59043f * 0.5f, size);
-        final String label = editLabel();
+        final String label = this.editLabel();
         Fonts.SFPRO_DISPLAY.extract(graphics, label, this.pillX0 + (this.pillW - Fonts.SFPRO_DISPLAY.width(label, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private boolean isOverControl(final double mouseX, final double mouseY) {
+        if (this.isOverOldRow(mouseX, mouseY)) {
+            return true;
+        }
         final float slop = 2f * this.uiScale;
         return mouseX >= this.pillX0 - slop && mouseX <= this.pillX0 + this.pillW + slop && mouseY >= this.pillY0 - slop && mouseY <= this.pillY0 + this.pillH + slop;
     }
@@ -545,7 +583,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
         final float presetH = PRESET_HEIGHT * s;
         final float cardY0 = presetY0 + presetH + this.gap() * 1.5f;
         final float rowH = CARD_ROW_H * s;
-        final int rowCount = Math.max(this.basicRows().size(), ADVANCED_VISIBLE_ROWS);
+        final int rowCount = this.plainBox() ? this.basicRows().size() : Math.max(this.basicRows().size(), ADVANCED_VISIBLE_ROWS);
         final float bottom = cardY0 + rowH * rowCount + this.pad();
         return new Layout(titleTop, titleSize, previewY0, previewY1, presetY0, presetH, cardY0, rowH, rowCount, bottom);
     }
@@ -569,18 +607,25 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     private record Entry(GlassParam.Section header, Row row, GlassParam param) {
     }
 
-    private static List<Entry> advancedEntries() {
+    private List<Entry> advancedEntries() {
         final List<Entry> entries = new ArrayList<>();
+        if (this.plainBox()) {
+            return entries;
+        }
         for (final GlassParam.Section section : GlassParam.Section.values()) {
-            entries.add(new Entry(section, null, null));
-            if (section == GlassParam.Section.REFRACTION) {
-                entries.add(new Entry(null, Row.LENS, null));
-                entries.add(new Entry(null, Row.FRINGE, null));
+            final List<Entry> rows = new ArrayList<>();
+            if (section == GlassParam.Section.REFRACTION && !this.flat()) {
+                rows.add(new Entry(null, Row.LENS, null));
+                rows.add(new Entry(null, Row.FRINGE, null));
             }
             for (final GlassParam param : GlassParam.values()) {
-                if (param.section() == section) {
-                    entries.add(new Entry(null, null, param));
+                if (param.section() == section && this.worksInStyle(param)) {
+                    rows.add(new Entry(null, null, param));
                 }
+            }
+            if (!rows.isEmpty()) {
+                entries.add(new Entry(section, null, null));
+                entries.addAll(rows);
             }
         }
         return entries;
@@ -589,7 +634,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     private final class GlassEditorPopover implements PopoverHost.PopoverContent {
         private final PopoverHost colorPopover = new PopoverHost(NESTED_PANEL_LAYER);
         private final List<ResetButton> presetButtons = new ArrayList<>();
-        private final List<Entry> entries = advancedEntries();
+        private final List<Entry> entries = LiquidGlassOptionWidget.this.advancedEntries();
         private final List<SliderControl> liveSliders = new ArrayList<>();
         private final List<Swatch> liveSwatches = new ArrayList<>();
         private final List<ResetMark> liveResets = new ArrayList<>();
@@ -764,30 +809,36 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
 
         private void extractTabs(final WLGraphics2D graphics, final float right, final float centerY, final int mouseX, final int mouseY, final float delta, final float alpha) {
             final float s = this.s();
-            this.tabsW = TABS_WIDTH * s;
+            final boolean tabbed = !this.entries.isEmpty();
+            this.tabsW = tabbed ? TABS_WIDTH * s : 0f;
             this.tabsH = TABS_HEIGHT * s;
             this.tabsX0 = right - this.tabsW;
             this.tabsY0 = centerY - this.tabsH / 2f;
             final int x = Math.round(this.tabsX0);
             final int y = Math.round(this.tabsY0);
-            if (this.tabBar == null) {
+            if (tabbed && this.tabBar == null) {
                 this.tabBar = new CategoryTabBar(List.of(this.basicTab, this.advancedTab), category -> this.setTab(category == this.advancedTab), () -> this.advanced ? this.advancedTab : this.basicTab, null, x, y, Math.round(this.tabsH))
                     .fixedWidth(Math.round(this.tabsW))
                     .layers(TAB_LAYER);
             }
-            this.tabBar.place(x, y);
-            this.tabBar.setAlpha(alpha);
-            this.tabBar.solidAccent(this.colorPopover.isOpen());
-            this.tabsX0 = this.tabBar.getX();
-            this.tabsW = this.tabBar.getWidth();
+            if (tabbed) {
+                this.tabBar.place(x, y);
+                this.tabBar.setAlpha(alpha);
+                this.tabBar.solidAccent(this.colorPopover.isOpen());
+                this.tabsX0 = this.tabBar.getX();
+                this.tabsW = this.tabBar.getWidth();
+            }
             final float iconSize = Type.SUBHEADLINE.size() * s * RESET_SIZE_RATIO;
-            final float pasteX = this.tabsX0 - HEADER_RESET_GAP * s - iconSize;
+            final float pasteX = this.tabsX0 - (tabbed ? HEADER_RESET_GAP * s : 0f) - iconSize;
             final float copyX = pasteX - HEADER_ICON_GAP * s - iconSize;
             this.extractHeaderIcon(graphics, Icons.PASTE, pasteX, centerY, iconSize, LiquidGlassOptionWidget.this::pasteStyle, mouseX, mouseY, alpha);
             this.extractHeaderIcon(graphics, Icons.COPY, copyX, centerY, iconSize, LiquidGlassOptionWidget.this::copyStyle, mouseX, mouseY, alpha);
             if (!LiquidGlassOptionWidget.this.value().equals(LiquidGlassOptionWidget.this.defaults())) {
                 final float iconX = copyX - HEADER_RESET_GAP * s - iconSize;
                 this.extractResetIcon(graphics, iconX, centerY, iconSize, LiquidGlassOptionWidget.this::resetAll, mouseX, mouseY, alpha);
+            }
+            if (!tabbed) {
+                return;
             }
             ResetButton.lift(true, TAB_LAYER + 1, () -> this.tabBar.extractInlineLabels(graphics));
             graphics.widget(this.tabBar, mouseX, mouseY, delta);
@@ -950,11 +1001,16 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
             final float glassH = wantedH > 0f ? Math.min(wantedH * s, roomH) : (y1 - y0) - PREVIEW_GLASS_INSET * 2f * s;
             final float gx = (x0 + x1) / 2f - glassW / 2f;
             final float gy = (y0 + y1) / 2f - glassH / 2f;
-            graphics.glass()
+            final Runnable draw = () -> graphics.glass()
                 .dimensions(gx, gy, glassW, glassH)
                 .cornerRadius(glass.cornerRadius(s, glassW, glassH))
                 .style(LiquidGlassOptionWidget.this.previewStyle(glass, PREVIEW_LAYER, s, LiquidGlassOptionWidget.this.editorPreviewFadeKey).opacity(alpha))
                 .extract();
+            if (LiquidGlassOptionWidget.this.option.isMenuGlass()) {
+                draw.run();
+            } else {
+                OldSurface.hudPreview(draw);
+            }
         }
 
         private void extractScene(final WLGraphics2D graphics, final float x0, final float y0, final float x1, final float y1, final float alpha) {

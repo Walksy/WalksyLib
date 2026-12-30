@@ -1,5 +1,6 @@
 package main.walksy.lib.core.hud;
 import com.mojang.blaze3d.platform.InputConstants;
+import main.walksy.lib.core.gui.old.OldSurface;
 import main.walksy.lib.core.render.TextQueueMark;
 import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.element.WLElement;
@@ -78,7 +79,7 @@ public final class HudEditScreen extends WLScreen {
     private static final float PANEL_PADDING = 12f;
     private static final float PANEL_RADIUS = 18f;
     private static final float PANEL_MAX_HEIGHT_RATIO = 0.8f;
-    private static final float TITLE_GAP = 2f;
+    private static final float TITLE_GAP = 5f;
     private static final float HEADER_GAP = 10f;
     private static final float RESET_HEIGHT = 18f;
     private static final float RESET_GAP = 8f;
@@ -125,6 +126,10 @@ public final class HudEditScreen extends WLScreen {
     private @Nullable ResetButton resetButton;
     private String owner = "";
     private boolean panelOnRight;
+    private float panelAutoX = Float.NaN;
+    private float panelAutoY = Float.NaN;
+    private float listAutoX = Float.NaN;
+    private float listAutoY = Float.NaN;
     private int panelX;
     private int panelY;
     private int panelW;
@@ -199,6 +204,10 @@ public final class HudEditScreen extends WLScreen {
         return HIDDEN.contains(space.id());
     }
 
+    private static boolean absent(final HudSpace space) {
+        return hidden(space) || !space.shownInEditor();
+    }
+
     private void setShown(final HudSpace space, final boolean shown) {
         if (shown) {
             HIDDEN.remove(space.id());
@@ -216,7 +225,7 @@ public final class HudEditScreen extends WLScreen {
 
     private boolean anyHidden() {
         for (final HudSpace space : WalksyLib.getInstance().getHudSpaces().all()) {
-            if (hidden(space)) {
+            if (space.shownInEditor() && hidden(space)) {
                 return true;
             }
         }
@@ -224,6 +233,8 @@ public final class HudEditScreen extends WLScreen {
     }
 
     private void buildList() {
+        this.listAutoX = Float.NaN;
+        this.listAutoY = Float.NaN;
         final List<HudSpace> spaces = WalksyLib.getInstance().getHudSpaces().all();
         if (spaces.isEmpty()) {
             return;
@@ -240,6 +251,9 @@ public final class HudEditScreen extends WLScreen {
         scroll.setScrollbarInsets(PANEL_PADDING / 2f, 0f);
         final OptionGroupHeaderWidget card = scroll.addChild(0, (x, y, w) -> new OptionGroupHeaderWidget("", x, y, w, 0, CARD_LAYER));
         for (final HudSpace space : spaces) {
+            if (!space.shownInEditor()) {
+                continue;
+            }
             card.addRow(scroll.addChild(0, space, (x, y, w) -> new HudEntryRow(x, y, w, rowH, space, () -> !hidden(space), shown -> this.setShown(space, shown), () -> this.selected == space, () -> this.select(space))));
         }
         this.list = scroll;
@@ -309,8 +323,13 @@ public final class HudEditScreen extends WLScreen {
             this.listH = header + contentHeight + pad - edge;
         }
         final int margin = Math.round(PANEL_MARGIN * this.uiScale);
-        final float wantedX = Float.isNaN(listPosX) ? margin : listPosX;
-        final float wantedY = Float.isNaN(listPosY) ? margin : listPosY;
+        if (Float.isNaN(listPosX) && Float.isNaN(this.listAutoX)) {
+            final int[] spot = this.freeSpot(margin, margin, this.listFullW, this.listH, this.panelRect());
+            this.listAutoX = spot[0];
+            this.listAutoY = spot[1];
+        }
+        final float wantedX = Float.isNaN(listPosX) ? this.listAutoX : listPosX;
+        final float wantedY = Float.isNaN(listPosY) ? this.listAutoY : listPosY;
         final int[] placed = this.place(wantedX, wantedY, this.listW, this.listH, this.draggingList ? this.panelRect() : null, this.listX, this.listY);
         this.listX = placed[0];
         this.listY = placed[1];
@@ -361,7 +380,9 @@ public final class HudEditScreen extends WLScreen {
 
     private void buildPanel(final HudSpace space) {
         final HudOptions options = HudOptions.of(space);
-        this.owner = options.owner();
+        this.owner = options.owner().equalsIgnoreCase(space.name()) ? "" : options.owner();
+        this.panelAutoX = Float.NaN;
+        this.panelAutoY = Float.NaN;
         this.panelOnRight = space.screenX() + space.width() / 2f < this.width / 2f;
         this.panelW = Math.round(PANEL_WIDTH * this.uiScale);
         final int pad = Math.round(PANEL_PADDING * this.uiScale);
@@ -407,12 +428,17 @@ public final class HudEditScreen extends WLScreen {
         }
         this.panelH = header + contentHeight + pad - edge;
         final int margin = Math.round(PANEL_MARGIN * this.uiScale);
-        final float wantedX = Float.isNaN(panelPosX) ? (this.panelOnRight ? this.width - margin - this.panelW : margin) : panelPosX;
-        final float wantedY = Float.isNaN(panelPosY) ? margin : panelPosY;
+        if (Float.isNaN(panelPosX) && Float.isNaN(this.panelAutoX)) {
+            final int[] spot = this.freeSpot(this.panelOnRight ? this.width - margin - this.panelW : margin, margin, this.panelW, this.panelH, this.listRect());
+            this.panelAutoX = spot[0];
+            this.panelAutoY = spot[1];
+        }
+        final float wantedX = Float.isNaN(panelPosX) ? this.panelAutoX : panelPosX;
+        final float wantedY = Float.isNaN(panelPosY) ? this.panelAutoY : panelPosY;
         final int[] placed = this.place(wantedX, wantedY, this.panelW, this.panelH, this.listRect(), this.draggingPanel ? this.panelX : wantedX, this.draggingPanel ? this.panelY : wantedY);
         this.panelX = placed[0];
         this.panelY = placed[1];
-        if (!this.draggingPanel && (placed[0] != this.clampWindow(wantedX, this.panelW, this.width, margin) || placed[1] != this.clampWindow(wantedY, this.panelH, this.height, margin))) {
+        if (!this.draggingPanel && !Float.isNaN(panelPosX) && (placed[0] != this.clampWindow(wantedX, this.panelW, this.width, margin) || placed[1] != this.clampWindow(wantedY, this.panelH, this.height, margin))) {
             panelPosX = placed[0];
             panelPosY = placed[1];
         }
@@ -451,6 +477,51 @@ public final class HudEditScreen extends WLScreen {
             }
         }
         return best != null ? best : new int[] {x, y};
+    }
+
+    private int[] freeSpot(final float wantedX, final float wantedY, final int w, final int h, final @Nullable int[] window) {
+        final int margin = Math.round(PANEL_MARGIN * this.uiScale);
+        final int gap = Math.round(WINDOW_GAP * this.uiScale);
+        final List<int[]> taken = new ArrayList<>();
+        for (final HudSpace space : WalksyLib.getInstance().getHudSpaces().all()) {
+            if (!absent(space)) {
+                taken.add(new int[] {(int) Math.floor(space.screenX()), (int) Math.floor(space.screenY()), (int) Math.ceil(space.width()), (int) Math.ceil(space.height())});
+            }
+        }
+        if (window != null) {
+            taken.add(window);
+        }
+        final List<Integer> xs = new ArrayList<>(List.of(Math.round(wantedX), margin, this.width - margin - w));
+        final List<Integer> ys = new ArrayList<>(List.of(Math.round(wantedY), margin, this.height - margin - h));
+        for (final int[] rect : taken) {
+            xs.add(rect[0] - gap - w);
+            xs.add(rect[0] + rect[2] + gap);
+            ys.add(rect[1] - gap - h);
+            ys.add(rect[1] + rect[3] + gap);
+        }
+        final int startX = this.clampWindow(wantedX, w, this.width, margin);
+        final int startY = this.clampWindow(wantedY, h, this.height, margin);
+        int[] best = new int[] {startX, startY};
+        float bestDistance = Float.MAX_VALUE;
+        for (final int candidateX : xs) {
+            for (final int candidateY : ys) {
+                final int x = this.clampWindow(candidateX, w, this.width, margin);
+                final int y = this.clampWindow(candidateY, h, this.height, margin);
+                boolean free = true;
+                for (final int[] rect : taken) {
+                    if (this.windowsOverlap(x, y, w, h, rect)) {
+                        free = false;
+                        break;
+                    }
+                }
+                final float distance = Math.abs(x - startX) + Math.abs(y - startY);
+                if (free && distance < bestDistance) {
+                    best = new int[] {x, y};
+                    bestDistance = distance;
+                }
+            }
+        }
+        return best;
     }
 
     private int clampWindow(final float wanted, final int size, final int screen, final int margin) {
@@ -511,13 +582,13 @@ public final class HudEditScreen extends WLScreen {
 
     @Override
     protected void extractBackground(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
-        if (Minecraft.getInstance().level == null) {
-            this.extractPanorama(graphics, delta);
-        }
     }
 
     @Override
     public void extract(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float delta) {
+        if (Minecraft.getInstance().level == null) {
+            this.extractPanorama(graphics, delta);
+        }
         graphics.fill(0, 0, this.width, this.height, BACKDROP, null);
         this.extractGameHud(graphics);
         graphics.nextStratum();
@@ -525,12 +596,14 @@ public final class HudEditScreen extends WLScreen {
         this.layoutPanel();
         final List<HudSpace> spaces = WalksyLib.getInstance().getHudSpaces().all();
         final LiquidGlassUniforms glass = WLRenderSystem.glassUniforms();
+        final int glassBefore = glass.getCount();
         glass.holdGlassPass();
         try {
             this.extractSpaces(graphics, spaces, mouseX, mouseY);
         } finally {
             glass.releaseGlassPass();
         }
+        glass.lowerLayersSince(glassBefore, PANEL_LAYER - 1);
         glass.lowerEarlyTextBoundary(PANEL_LAYER - 1);
         graphics.nextStratum();
         glass.requestGlassPass(graphics);
@@ -551,14 +624,14 @@ public final class HudEditScreen extends WLScreen {
         for (final HudSpace space : spaces) {
             final float x = space.screenX();
             final float y = space.screenY();
-            if (hidden(space)) {
+            if (absent(space)) {
                 continue;
             }
             final boolean hovered = pointed == space;
             if (hovered) {
                 WLRenderSystem.cursors().request(handle == space ? Cursors.Cursor.RESIZE_DIAGONAL : Cursors.Cursor.MOVE);
             }
-            this.extractBox(graphics, x, y, space.width(), space.height(), hovered || this.selected == space ? Theme.get().accent() : ColorUtils.withAlpha(0xFFFFFFFF, space.element().visible() ? 0.85f : 0.35f));
+            this.extractBox(graphics, x, y, space.width(), space.height(), hovered || this.selected == space ? Theme.get().accent() : ColorUtils.withAlpha(0xFFFFFFFF, space.visible() ? 0.85f : 0.35f));
             this.extractElement(graphics, space);
             if (hovered || this.selected == space) {
                 this.extractHandle(graphics, space, handle == space);
@@ -572,7 +645,7 @@ public final class HudEditScreen extends WLScreen {
         final int glassBefore = glass.getCount();
         final TextQueueMark text = WLRenderSystem.textMark();
         final List<WLElement> shapes = new ArrayList<>();
-        WLGraphics2D.capture(shapes, () -> space.render(graphics, true));
+        WLGraphics2D.capture(shapes, () -> OldSurface.hudPreview(() -> space.render(graphics, true)));
         final boolean overGlass = glass.getCount() > glassBefore;
         for (final WLElement shape : shapes) {
             if (overGlass) {
@@ -635,7 +708,8 @@ public final class HudEditScreen extends WLScreen {
         final float titleSize = Type.HEADLINE.size() * s;
         final float subtitleSize = Type.FOOTNOTE.size() * s;
         final float lineHeight = Type.FOOTNOTE.lineHeight() * s;
-        final float titleTop = this.listY + this.headerTop() + (this.listTitleRow() - titleSize) / 2f;
+        final float titleCenter = this.listY + this.headerTop() + this.listTitleRow() / 2f;
+        final float titleTop = Fonts.SFPRO_DISPLAY_BOLD.pixelated(titleSize) ? Fonts.SFPRO_DISPLAY_BOLD.topForPixelCenter(titleCenter, titleSize) : titleCenter - titleSize / 2f;
         final float subtitleTop = this.listY + this.listSubtitleTop();
         final AbstractWidget rightmost = listMinimized ? this.minimizeButton : this.showAllButton;
         final float titleRoom = (rightmost == null ? this.listX + this.listW - pad : rightmost.getX() - RESET_GAP * s) - left;
@@ -734,7 +808,7 @@ public final class HudEditScreen extends WLScreen {
         final float reach = HANDLE_GRAB * this.uiScale / 2f;
         for (int i = spaces.size() - 1; i >= 0; i--) {
             final HudSpace space = spaces.get(i);
-            if (!hidden(space) && Math.abs(x - this.handleX(space)) <= reach && Math.abs(y - this.handleY(space)) <= reach) {
+            if (!absent(space) && Math.abs(x - this.handleX(space)) <= reach && Math.abs(y - this.handleY(space)) <= reach) {
                 return space;
             }
         }
@@ -811,7 +885,7 @@ public final class HudEditScreen extends WLScreen {
         final float clampedX = space.clampX(x);
         final float clampedY = space.clampY(y);
         for (final HudSpace other : WalksyLib.getInstance().getHudSpaces().all()) {
-            if (other != space && !space.mayOverlap(other) && space.overlapsAt(clampedX, clampedY, other, this.clearance())) {
+            if (other != space && other.shownInEditor() && !space.mayOverlap(other) && space.overlapsAt(clampedX, clampedY, other, this.clearance())) {
                 return true;
             }
         }
@@ -883,7 +957,7 @@ public final class HudEditScreen extends WLScreen {
         final float minimum = MIN_GRAB * this.uiScale;
         for (int i = spaces.size() - 1; i >= 0; i--) {
             final HudSpace space = spaces.get(i);
-            if (hidden(space)) {
+            if (absent(space)) {
                 continue;
             }
             final float w = Math.max(minimum, space.width());

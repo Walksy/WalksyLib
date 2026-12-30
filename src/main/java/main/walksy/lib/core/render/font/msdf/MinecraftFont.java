@@ -67,8 +67,10 @@ public final class MinecraftFont {
         final WLRect scissor = graphics.scissor();
         final float layoutScale = PixelFont.layoutScale(size);
         if (shadow) {
-            final float offset = PixelFont.unit(size);
-            BitmapTextRenderQueue.enqueueShadowed(graphics, atlas, layoutScale, text, pose, x, y, color, offset, offset, PixelFont.shadowColor(color), scissor);
+            final boolean opaque = (color >>> 24) == 0xFF;
+            final float offset = opaque ? PixelFont.unit(size) : 0f;
+            final BitmapFontAtlas shadowAtlas = opaque ? atlas : PixelFont.shadowAtlas();
+            BitmapTextRenderQueue.enqueueShadowed(graphics, atlas, shadowAtlas, layoutScale, text, pose, x, y, color, offset, offset, PixelFont.shadowColor(color), scissor);
             return true;
         }
         BitmapTextRenderQueue.enqueue(graphics, atlas, layoutScale, text, pose, x, y, color, scissor);

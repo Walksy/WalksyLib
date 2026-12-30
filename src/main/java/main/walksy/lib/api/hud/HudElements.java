@@ -61,6 +61,11 @@ public final class HudElements {
             }
 
             @Override
+            public boolean shownInEditor() {
+                return element.shownInEditor();
+            }
+
+            @Override
             public boolean allowsOverlap() {
                 return element.allowsOverlap();
             }

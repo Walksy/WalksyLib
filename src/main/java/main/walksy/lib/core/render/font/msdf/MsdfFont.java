@@ -39,7 +39,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Environment(EnvType.CLIENT)
 public final class MsdfFont {
@@ -53,8 +56,15 @@ public final class MsdfFont {
     private static final float PIXEL_DIST = 255.0f / (2.0f * PADDING);
     private static final float DISTANCE_RANGE = 255.0f / PIXEL_DIST;
     private static final int BITMAP_MAX_DEVICE_PX = 160;
+    private final BitmapFontAtlas[] atlasBySize = new BitmapFontAtlas[BITMAP_MAX_DEVICE_PX + 1];
     private static final int STRETCH_OVERSAMPLE = 3;
     private static final int MOTION_OVERSAMPLE = 2;
+    private static final ExecutorService ATLAS_WORKER = Executors.newSingleThreadExecutor(task -> {
+        final Thread thread = new Thread(task, "WalksyLib font atlas");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.MIN_PRIORITY);
+        return thread;
+    });
     private final AbstractTexture texture;
     private final float metricsLineHeight;
     private final float metricsDescender;
@@ -67,6 +77,7 @@ public final class MsdfFont {
     private final STBTTFontinfo ttfInfo;
     private final String ttfCharset;
     private final Map<BitmapAtlasKey, BitmapFontAtlas> bitmapAtlases;
+    private final Map<BitmapAtlasKey, CompletableFuture<BitmapFontAtlas.Prepared>> pendingAtlases = new ConcurrentHashMap<>();
     private float thickness = 0.0f;
     private float smoothness = 0.5f;
     private boolean outline = false;
@@ -193,7 +204,7 @@ public final class MsdfFont {
         final WLRect scissor = graphics.scissor();
         final BitmapChoice bitmap = this.bitmapFor(size, pose);
         if (bitmap != null) {
-            BitmapTextRenderQueue.enqueueShadowed(graphics, bitmap.atlas(), bitmap.layoutScale(), text, pose, x, y, color, shadowOffsetX, shadowOffsetY, shadowColor, scissor);
+            BitmapTextRenderQueue.enqueueShadowed(graphics, bitmap.atlas(), bitmap.atlas(), bitmap.layoutScale(), text, pose, x, y, color, shadowOffsetX, shadowOffsetY, shadowColor, scissor);
             return;
         }
         MsdfRenderQueue.enqueue(this, text, pose, x + shadowOffsetX, y + shadowOffsetY, size, shadowColor, scissor);
@@ -257,13 +268,82 @@ public final class MsdfFont {
         }
     }
 
+    public void prepareInBackground(final float size) {
+        if (this.ttfInfo == null || size <= 0f) {
+            return;
+        }
+        final int physicalSize = Math.max(1, Math.round(size * DevicePixels.perLogicalY()));
+        if (physicalSize > BITMAP_MAX_DEVICE_PX) {
+            return;
+        }
+        this.schedule(new BitmapAtlasKey(physicalSize));
+        this.schedule(new BitmapAtlasKey(densePx(physicalSize, MOTION_OVERSAMPLE)));
+        this.schedule(new BitmapAtlasKey(densePx(physicalSize, STRETCH_OVERSAMPLE)));
+    }
+
+    public void prepareOversampledInBackground() {
+        for (int px = 1; px < this.atlasBySize.length; px++) {
+            if (this.atlasBySize[px] != null) {
+                this.schedule(new BitmapAtlasKey(densePx(px, MOTION_OVERSAMPLE)));
+                this.schedule(new BitmapAtlasKey(densePx(px, STRETCH_OVERSAMPLE)));
+            }
+        }
+    }
+
+    public boolean finishOneReady() {
+        for (final Map.Entry<BitmapAtlasKey, CompletableFuture<BitmapFontAtlas.Prepared>> entry : this.pendingAtlases.entrySet()) {
+            if (entry.getValue().isDone()) {
+                this.collect(entry.getKey(), false);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int densePx(final int normalPx, final int oversample) {
+        return Math.max(normalPx, Math.min(normalPx * oversample, BITMAP_MAX_DEVICE_PX));
+    }
+
+    private void schedule(final BitmapAtlasKey key) {
+        if (this.ttfInfo == null || this.bitmapAtlases.containsKey(key) || this.pendingAtlases.containsKey(key)) {
+            return;
+        }
+        final int physicalSize = key.physicalSize();
+        this.pendingAtlases.put(key, CompletableFuture.supplyAsync(() -> BitmapFontAtlas.prepare(this.ttfInfo, this.ttfCharset, physicalSize), ATLAS_WORKER));
+    }
+
+    private @Nullable BitmapFontAtlas collect(final BitmapAtlasKey key, final boolean wait) {
+        final BitmapFontAtlas known = this.bitmapAtlases.get(key);
+        if (known != null) {
+            return known;
+        }
+        final CompletableFuture<BitmapFontAtlas.Prepared> pending = this.pendingAtlases.get(key);
+        if (pending == null || (!wait && !pending.isDone())) {
+            return null;
+        }
+        this.pendingAtlases.remove(key);
+        BitmapFontAtlas atlas;
+        try {
+            atlas = BitmapFontAtlas.finish(pending.join());
+        } catch (final RuntimeException failed) {
+            atlas = BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, key.physicalSize());
+        }
+        this.bitmapAtlases.put(key, atlas);
+        return atlas;
+    }
+
     private BitmapChoice denseFor(final BitmapFontAtlas normal, final int oversample) {
         final int normalPx = normal.physicalSize();
-        final int densePx = Math.max(normalPx, Math.min(normalPx * oversample, BITMAP_MAX_DEVICE_PX));
+        final int densePx = densePx(normalPx, oversample);
         if (densePx == normalPx) {
             return new BitmapChoice(normal, 1f);
         }
-        final BitmapFontAtlas dense = this.bitmapAtlases.computeIfAbsent(new BitmapAtlasKey(densePx), key -> BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, key.physicalSize()));
+        final BitmapAtlasKey key = new BitmapAtlasKey(densePx);
+        final BitmapFontAtlas dense = this.collect(key, false);
+        if (dense == null) {
+            this.schedule(key);
+            return new BitmapChoice(normal, 1f);
+        }
         return new BitmapChoice(dense, normalPx / (float) densePx);
     }
 
@@ -275,8 +355,18 @@ public final class MsdfFont {
         if (physicalSize > BITMAP_MAX_DEVICE_PX) {
             return null;
         }
-        final BitmapAtlasKey atlasKey = new BitmapAtlasKey(physicalSize);
-        return this.bitmapAtlases.computeIfAbsent(atlasKey, key -> BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, key.physicalSize()));
+        final BitmapFontAtlas known = this.atlasBySize[physicalSize];
+        if (known != null) {
+            return known;
+        }
+        final BitmapAtlasKey key = new BitmapAtlasKey(physicalSize);
+        BitmapFontAtlas atlas = this.collect(key, true);
+        if (atlas == null) {
+            atlas = BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, physicalSize);
+            this.bitmapAtlases.put(key, atlas);
+        }
+        this.atlasBySize[physicalSize] = atlas;
+        return atlas;
     }
 
     public float width(final String text, final float size) {
@@ -360,6 +450,10 @@ public final class MsdfFont {
 
     public float topForPixelCenter(final float centerY, final float size) {
         return centerY - PixelFont.ascent(size) / 2f;
+    }
+
+    public float topForCenter(final float centerY, final float size, final float capRatio) {
+        return this.pixelated(size) ? this.topForPixelCenter(centerY, size) : this.topForBaseline(centerY + size * capRatio * 0.5f, size);
     }
 
     public float leftForPixelCenter(final float centerX, final String text, final float size) {

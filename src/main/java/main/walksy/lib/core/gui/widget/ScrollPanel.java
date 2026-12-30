@@ -59,6 +59,7 @@ public class ScrollPanel extends WLWidget {
     private Runnable staleRebuild;
     private int contentInsetTop;
     private int contentInsetBottom;
+    private int contentInsetRight;
     private BiPredicate<Integer, Integer> pointerOccluder;
     private float scrollbarEndInset;
     private float scrollbarRightShift;
@@ -138,6 +139,10 @@ public class ScrollPanel extends WLWidget {
         this.relayout();
     }
 
+    public void setContentInsetRight(final int px) {
+        this.contentInsetRight = Math.max(0, px);
+    }
+
     public void setContentInsetBottom(final int px) {
         this.contentInsetBottom = Math.max(0, px);
         this.scrollY = this.clampScroll(this.scrollY);
@@ -213,7 +218,7 @@ public class ScrollPanel extends WLWidget {
     }
 
     public int contentWidth() {
-        return Math.max(1, Math.round(this.getWidth() - (SCROLLBAR_WIDTH + SCROLLBAR_GUTTER) * s()));
+        return Math.max(1, Math.round(this.getWidth() - (SCROLLBAR_WIDTH + SCROLLBAR_GUTTER) * s() - this.contentInsetRight));
     }
 
     public int contentHeight() {

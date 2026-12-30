@@ -5,6 +5,7 @@ import main.walksy.lib.api.hud.HudPlacement;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.render.WLGraphics2D;
 
+import main.walksy.lib.core.render.WLRenderSystem;
 import net.minecraft.client.Minecraft;
 
 public final class HudSpace implements HudPlacement {
@@ -56,6 +57,10 @@ public final class HudSpace implements HudPlacement {
     @Override
     public boolean visible() {
         return this.element.visible();
+    }
+
+    public boolean shownInEditor() {
+        return this.element.shownInEditor();
     }
 
     public HudElement element() {
@@ -288,12 +293,22 @@ public final class HudSpace implements HudPlacement {
 
     @Override
     public float width() {
-        return Math.max(1f, this.element.width(this.scale));
+        WLRenderSystem.beginHud();
+        try {
+            return Math.max(1f, this.element.width(this.scale));
+        } finally {
+            WLRenderSystem.endHud();
+        }
     }
 
     @Override
     public float height() {
-        return Math.max(1f, this.element.height(this.scale));
+        WLRenderSystem.beginHud();
+        try {
+            return Math.max(1f, this.element.height(this.scale));
+        } finally {
+            WLRenderSystem.endHud();
+        }
     }
 
     private static float screenWidth() {

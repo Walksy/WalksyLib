@@ -10,6 +10,9 @@ public final class EnumNames {
         if (value == null) {
             return "";
         }
+        if (value instanceof final EnumLabel labelled) {
+            return labelled.label();
+        }
         final String name = value.name();
         if (!name.equals(name.toUpperCase(Locale.ROOT))) {
             return name;

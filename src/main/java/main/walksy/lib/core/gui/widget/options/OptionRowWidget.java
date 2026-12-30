@@ -7,7 +7,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import main.walksy.lib.api.config.option.Option;
 import main.walksy.lib.api.config.option.OptionDescription;
 import main.walksy.lib.core.gui.modal.PopoverHost;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.style.Theme;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.utils.ColorUtils;
 import main.walksy.lib.core.utils.MathUtils;
 import org.jetbrains.annotations.Nullable;
@@ -36,8 +38,12 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     private static final float AVAIL_DIM = 0.4f;
     private static final float RESET_GAP = 5f;
     private static final float RESET_SIZE_RATIO = 1.1f;
+    private static final float NARROW_ROW_WIDTH = 260f;
     private static final float RESET_SPEED = 14f;
     private static final float RESET_SLOP = 3f;
+    public static final float RESET_BOX_SIZE = 20f;
+    public static final float RESET_BOX_GAP = 4f;
+    private static final float RESET_BOX_IDLE_ALPHA = 0.45f;
     protected final Option<T> option;
     protected final RowContext ctx;
     protected final float uiScale;
@@ -138,7 +144,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
     }
 
     protected final float descriptionHeight() {
-        final OptionDescription description = this.option == null ? null : this.option.getDescription();
+        final OptionDescription description = this.option == null || this.ctx != null && this.ctx.sideDescriptions() ? null : this.option.getDescription();
         if (description == null) {
             return 0f;
         }
@@ -171,7 +177,23 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         return this.descriptionCache;
     }
 
+    protected final float controlHeight(final float wanted) {
+        return OldStyle.controlHeight(wanted, this.rowLabelHeight());
+    }
+
+    protected boolean hasResetBox() {
+        return true;
+    }
+
+    protected final float controlRoom() {
+        final float labelSize = LABEL_SIZE * this.uiScale;
+        return this.getWidth() - PADDING * 2f * this.uiScale - Fonts.SFPRO_DISPLAY.width(this.option.getName(), labelSize) - labelSize * RESET_SIZE_RATIO - RESET_GAP * 2f * this.uiScale;
+    }
+
     private float descriptionWidth() {
+        if (this.getWidth() < NARROW_ROW_WIDTH * this.uiScale) {
+            return Math.max(1f, this.getWidth() - PADDING * 2f * this.uiScale);
+        }
         return Math.max(1f, this.controlAreaX() - (this.getX() + PADDING * this.uiScale));
     }
 
@@ -315,6 +337,13 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
             return;
         }
         final boolean show = this.resettable(available);
+        if (this.ctx != null && this.ctx.oldPage()) {
+            if (!this.hasResetBox()) {
+                return;
+            }
+            this.extractResetBox(graphics, show, mouseX, mouseY, dt, alpha);
+            return;
+        }
         this.resetAnim = MathUtils.approach(this.resetAnim, show ? 1f : 0f, RESET_SPEED, dt);
         if (this.resetAnim <= 0.001f) {
             this.resetX1 = this.resetX0;
@@ -333,6 +362,31 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         this.resetHover = MathUtils.approach(this.resetHover, hovered ? 1f : 0f, RESET_SPEED, dt);
         final int color = ColorUtils.lerpColor(Theme.get().tertiaryLabel(), Theme.get().label(), this.resetHover);
         Icons.RESET.extract(graphics, x, y, size, ColorUtils.withAlpha(color, alpha * this.resetAnim));
+    }
+
+    private void extractResetBox(final WLGraphics2D graphics, final boolean show, final int mouseX, final int mouseY, final float dt, final float alpha) {
+        final float size = RESET_BOX_SIZE * this.uiScale;
+        this.resetAnim = show ? 1f : 0f;
+        this.resetX0 = this.getX() + this.getWidth() + RESET_BOX_GAP * this.uiScale;
+        this.resetY0 = this.getY() + (this.rowLabelHeight() - size) / 2f;
+        this.resetX1 = this.resetX0 + size;
+        this.resetY1 = this.resetY0 + size;
+        final boolean over = !PopoverHost.anyOpen() && this.overResetBox(mouseX, mouseY);
+        WLRenderSystem.cursors().requestControl(over, show);
+        this.resetHover = MathUtils.approach(this.resetHover, over && show ? 1f : 0f, RESET_SPEED, dt);
+        final boolean lit = this.resetHover > 0.5f;
+        final float boxAlpha = alpha * (show ? 1f : RESET_BOX_IDLE_ALPHA);
+        OldStyle.panel(graphics, this.resetX0, this.resetY0, this.resetX1, this.resetY1, OldStyle.fill(), OldStyle.innerLine(lit), boxAlpha);
+        OldStyle.resetIcon(graphics, (this.resetX0 + this.resetX1) / 2f, (this.resetY0 + this.resetY1) / 2f, size, ColorUtils.withAlpha(OldStyle.buttonText(lit, show), boxAlpha));
+    }
+
+    private boolean overResetBox(final double mouseX, final double mouseY) {
+        return this.ctx != null && this.ctx.oldPage() && this.resetLabel == null && mouseX >= this.resetX0 && mouseX < this.resetX1 && mouseY >= this.resetY0 && mouseY < this.resetY1;
+    }
+
+    @Override
+    public boolean isMouseOver(final double mouseX, final double mouseY) {
+        return super.isMouseOver(mouseX, mouseY) || this.active && this.visible && this.overResetBox(mouseX, mouseY);
     }
 
     @Override
@@ -386,6 +440,10 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
 
     protected final boolean isOverRow(final double mouseX, final double mouseY) {
         return mouseX >= this.getX() && mouseX < this.getX() + this.getWidth() && mouseY >= this.getY() && mouseY < this.getY() + this.rowLabelHeight();
+    }
+
+    protected final boolean isOverOldRow(final double mouseX, final double mouseY) {
+        return UiStyle.old() && this.isOverRow(mouseX, mouseY);
     }
 
     protected float controlAreaX() {

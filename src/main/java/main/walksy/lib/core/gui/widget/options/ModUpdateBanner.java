@@ -1,5 +1,7 @@
 package main.walksy.lib.core.gui.widget.options;
 
+import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.gui.old.OldStyle;
 import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.Type;
@@ -34,6 +36,8 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
     private static final float WELL_GAP = 10f;
     private static final float WELL_FILL_ALPHA = 0.16f;
     private static final float META_GAP = 8f;
+    private static final String MODRINTH_LABEL = "View on Modrinth";
+    private static final float OLD_BUTTON_SHARE = 0.32f;
     private static final float BUTTON_H = 20f;
     private static final float PRIMARY_W = 104f;
     private static final float SECONDARY_W = 104f;
@@ -72,6 +76,22 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
 
     public @Nullable WLWidget shortcut() {
         return this.shortcut;
+    }
+
+    private float primaryWidth() {
+        return this.buttonWidth(PRIMARY_W, this.installLabel());
+    }
+
+    private float secondaryWidth() {
+        return this.buttonWidth(SECONDARY_W, MODRINTH_LABEL);
+    }
+
+    private float buttonWidth(final float base, final String label) {
+        if (!UiStyle.old()) {
+            return this.s(base);
+        }
+        final float needed = Fonts.SFPRO_DISPLAY.width(label, Type.CAPTION1.size() * this.uiScale) + this.s(BUTTON_GAP) * 2f + OldStyle.pixel() * 2f;
+        return Math.max(this.s(base), Math.min(needed, this.getWidth() * OLD_BUTTON_SHARE));
     }
 
     private float s(final float v) {
@@ -151,13 +171,13 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
         final float h = this.getHeight();
         this.extractCard(graphics, x, y, w, h, alpha);
         final float left = x + this.s(PAD);
-        final float buttonsLeft = x + w - this.s(PAD) - this.s(PRIMARY_W + BUTTON_GAP + SECONDARY_W);
+        final float buttonsLeft = x + w - this.s(PAD) - (this.primaryWidth() + this.secondaryWidth() + this.s(BUTTON_GAP));
         final float centerY = y + h / 2f;
         this.extractButtons(graphics, buttonsLeft, centerY - this.s(BUTTON_H) / 2f, mouseX, mouseY, delta, alpha);
         ResetButton.lift(false, () -> {
             this.extractHeading(graphics, left, buttonsLeft - this.s(TEXT_GAP), centerY - this.s(WELL_SIZE) / 2f, alpha);
             this.extractButtonLabel(graphics, this.installButton, this.installLabel(), Theme.get().onAccent(), alpha);
-            this.extractButtonLabel(graphics, this.modrinthButton, "View on Modrinth", Theme.get().label(), alpha);
+            this.extractButtonLabel(graphics, this.modrinthButton, MODRINTH_LABEL, Theme.get().label(), alpha);
         });
     }
 
@@ -188,10 +208,10 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
 
     private void extractButtons(final WLGraphics2D graphics, final float left, final float top, final int mouseX, final int mouseY, final float delta, final float alpha) {
         final float h = this.s(BUTTON_H);
-        this.layOut(this.installButton, left, top, this.s(PRIMARY_W), h, alpha);
+        this.layOut(this.installButton, left, top, this.primaryWidth(), h, alpha);
         this.installButton.active = this.canInstall();
         this.installButton.style().tint(green() & 0x00FFFFFF, PRIMARY_TINT);
-        this.layOut(this.modrinthButton, left + this.s(PRIMARY_W) + this.s(BUTTON_GAP), top, this.s(SECONDARY_W), h, alpha);
+        this.layOut(this.modrinthButton, left + this.primaryWidth() + this.s(BUTTON_GAP), top, this.secondaryWidth(), h, alpha);
         graphics.widget(this.installButton, mouseX, mouseY, delta);
         graphics.widget(this.modrinthButton, mouseX, mouseY, delta);
     }
