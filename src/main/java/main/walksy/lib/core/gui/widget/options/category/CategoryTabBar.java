@@ -43,6 +43,8 @@ public class CategoryTabBar extends WLWidget {
     private static final float BAR_HOVER_SPEED = 14f;
     private static final float BAR_HOVER_POP = 0f;
     private static final float WIDTH_LERP_SPEED = 10f;
+    private static final float MINECRAFT_SLIDE_SECONDS = 0.15f;
+    private static final float DRAG_THRESHOLD = 3f;
     private static final float MOULD_BULGE = 0f;
     private static final float MOULD_SMOOTHING = 0.006f;
 
@@ -96,6 +98,8 @@ public class CategoryTabBar extends WLWidget {
     private Spring1D followerX;
     private Spring1D trailX;
     private boolean pressed;
+    private double pressX;
+    private boolean minecraftDragging;
     private float prevMouseX;
     private boolean mouseTracked;
     private float velocityWindowTime;
@@ -113,6 +117,10 @@ public class CategoryTabBar extends WLWidget {
     private float smoothedBaseW;
     private float barHoverAnim;
     private int prevSelected = Integer.MIN_VALUE;
+    private int slideTarget = -1;
+    private float slideStartX;
+    private float slideStartWidth;
+    private float slideElapsed = MINECRAFT_SLIDE_SECONDS;
     private int fixedWidth = -1;
     private float dragShrink;
     private float edgeStretch;
@@ -286,6 +294,33 @@ public class CategoryTabBar extends WLWidget {
         this.setWidth(Math.round(cursor - this.getX()));
     }
 
+    private void slideMinecraftHighlight(final int mouseX, final float center, final float dt) {
+        if (this.pressed && Math.abs(mouseX - this.pressX) >= DRAG_THRESHOLD * this.uiScale) {
+            this.minecraftDragging = true;
+        }
+        final int target = this.minecraftDragging ? this.nearestSegmentIndex(mouseX) : this.prevSelected;
+        if (target != this.slideTarget) {
+            this.slideTarget = target;
+            this.slideStartX = this.followerX.value;
+            this.slideStartWidth = this.smoothedBaseW;
+            this.slideElapsed = 0f;
+        }
+        this.slideElapsed = Math.min(MINECRAFT_SLIDE_SECONDS, this.slideElapsed + dt);
+        final float remaining = 1f - this.slideElapsed / MINECRAFT_SLIDE_SECONDS;
+        final float weight = remaining * remaining * remaining;
+        this.followerX.velocity = 0f;
+        this.smoothedBaseW = this.segmentW[target] + (this.slideStartWidth - this.segmentW[target]) * weight;
+        if (this.minecraftDragging) {
+            final float margin = OUTER_PADDING_X * this.uiScale + this.smoothedBaseW / 2f;
+            this.followerX.value = MathUtils.clamp((float) mouseX, this.getX() + margin, this.getX() + this.getWidth() - margin);
+        } else {
+            this.followerX.value = center + (this.slideStartX - center) * weight;
+        }
+        // Keep the pixelated highlight rectangular by eliminating spring lag.
+        this.trailX.value = this.followerX.value;
+        this.trailX.velocity = 0f;
+    }
+
     private int selectedIndex() {
         final Category selected = this.selectedSupplier == null ? null : this.selectedSupplier.get();
         return this.categories.indexOf(selected);
@@ -370,9 +405,14 @@ public class CategoryTabBar extends WLWidget {
                 this.trailX = new Spring1D(desiredCenter);
                 this.smoothedBaseW = this.segmentW[target];
             }
-            final boolean sliding = dragging && this.dragTravel > DRAG_TRAVEL_THRESHOLD * this.uiScale;
-            this.followerX.step(desiredCenter, sliding ? DRAG_LEAD_STIFFNESS : LEAD_STIFFNESS, sliding ? DRAG_LEAD_DAMPING : LEAD_DAMPING, dt);
-            this.trailX.step(this.followerX.value, sliding ? DRAG_TRAIL_STIFFNESS : TRAIL_STIFFNESS, sliding ? DRAG_TRAIL_DAMPING : TRAIL_DAMPING, dt);
+            if (UiStyle.minecraft()) {
+                this.slideMinecraftHighlight(mouseX, segCenter, dt);
+            } else {
+                final boolean sliding = dragging && this.dragTravel > DRAG_TRAVEL_THRESHOLD * this.uiScale;
+                this.followerX.step(desiredCenter, sliding ? DRAG_LEAD_STIFFNESS : LEAD_STIFFNESS, sliding ? DRAG_LEAD_DAMPING : LEAD_DAMPING, dt);
+                this.trailX.step(this.followerX.value, sliding ? DRAG_TRAIL_STIFFNESS : TRAIL_STIFFNESS, sliding ? DRAG_TRAIL_DAMPING : TRAIL_DAMPING, dt);
+                this.smoothedBaseW = MathUtils.approach(this.smoothedBaseW, this.segmentW[target], WIDTH_LERP_SPEED, dt);
+            }
             if (dragging) {
                 this.completing = true;
             }
@@ -391,7 +431,6 @@ public class CategoryTabBar extends WLWidget {
             if (this.completing && !dragging && this.clickGlow >= COMPLETE_THRESHOLD && this.sizeAmount >= this.earnedSize * COMPLETE_THRESHOLD) {
                 this.completing = false;
             }
-            this.smoothedBaseW = UiStyle.minecraft() ? this.segmentW[target] : MathUtils.approach(this.smoothedBaseW, this.segmentW[target], WIDTH_LERP_SPEED, dt);
             if (!Float.isFinite(this.followerX.value) || !Float.isFinite(this.trailX.value)) {
                 this.followerX = new Spring1D(desiredCenter);
                 this.trailX = new Spring1D(desiredCenter);
@@ -486,6 +525,7 @@ public class CategoryTabBar extends WLWidget {
             return false;
         }
         this.pressed = true;
+        this.pressX = event.x();
         this.dragTravel = 0f;
         this.dragTargetX = Float.NaN;
         return true;
@@ -502,6 +542,11 @@ public class CategoryTabBar extends WLWidget {
             return false;
         }
         this.pressed = false;
+        if (this.minecraftDragging) {
+            this.minecraftDragging = false;
+            // Settle from the pointer even when returning to the same tab.
+            this.slideTarget = -1;
+        }
         if (!this.isMouseOver(event.x(), event.y())) {
             return true;
         }
