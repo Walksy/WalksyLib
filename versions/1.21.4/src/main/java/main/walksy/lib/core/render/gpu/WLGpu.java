@@ -66,6 +66,11 @@ public final class WLGpu {
         return true;
     }
 
+    public static String deviceName() {
+        final String name = VulkanBackend.active() ? VulkanBackend.deviceName() : GL11.glGetString(GL11.GL_RENDERER);
+        return name == null ? "" : name;
+    }
+
     public static WLTexture mainTarget() {
         final RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
         return new WLTexture(target.getColorTextureId(), target, null, false);
@@ -115,40 +120,6 @@ public final class WLGpu {
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, target.frameBufferId);
         GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
         main.bindWrite(true);
-        if (scissor) {
-            GlStateManager._enableScissorTest();
-        }
-    }
-
-    public static void copyToMain(final WLTexture source) {
-        if (VulkanBackend.active()) {
-            return;
-        }
-        final RenderTarget target = source.target();
-        if (target == null) {
-            return;
-        }
-        final RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
-        final boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        GlStateManager._disableScissorTest();
-        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
-        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
-        GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
-        main.bindWrite(true);
-        if (scissor) {
-            GlStateManager._enableScissorTest();
-        }
-    }
-
-    public static void clearMainDepth() {
-        if (VulkanBackend.active()) {
-            return;
-        }
-        final boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        GlStateManager._disableScissorTest();
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
-        GlStateManager._depthMask(true);
-        GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
         if (scissor) {
             GlStateManager._enableScissorTest();
         }

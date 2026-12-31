@@ -210,14 +210,14 @@ public final class ChangelogPaneWidget extends WLWidget {
                     if (i > 0) {
                         y += this.s(HEADING_GAP);
                     }
-                    for (final String part : Fonts.SFPRO_DISPLAY_BOLD.wrap(note.text(), bodySize, textW)) {
+                    for (final String part : Fonts.BOLD.wrap(note.text(), bodySize, textW)) {
                         lines.add(new Line(Kind.HEADING, part, y));
                         y += this.lineHeight();
                     }
                     continue;
                 }
                 final boolean bullet = note.bullet();
-                final List<String> wrapped = Fonts.SFPRO_DISPLAY.wrap(note.text(), bodySize, bullet ? textW - this.s(BULLET_INDENT) : textW);
+                final List<String> wrapped = Fonts.REGULAR.wrap(note.text(), bodySize, bullet ? textW - this.s(BULLET_INDENT) : textW);
                 for (int w = 0; w < wrapped.size(); w++) {
                     lines.add(new Line(bullet ? (w == 0 ? Kind.BULLET : Kind.BULLET_CONTINUED) : Kind.TEXT, wrapped.get(w), y));
                     y += this.lineHeight();
@@ -295,15 +295,15 @@ public final class ChangelogPaneWidget extends WLWidget {
         final float size = Type.HEADLINE.size() * this.uiScale;
         final String label = this.installed.isEmpty() ? "WalksyLib" : "Installed " + this.installed;
         final float textX = this.getX();
-        drawText(graphics, Fonts.SFPRO_DISPLAY_BOLD, label, textX, centerY, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        drawText(graphics, Fonts.BOLD, label, textX, centerY, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         if (this.installedForGame && this.latestForGame != null) {
             final boolean current = this.latestForGame.versionNumber().equals(this.installed);
             final int color = Theme.get().systemPalette()[current ? RELEASE : BETA];
-            this.pill(graphics, current ? "Up to date" : "Update available: " + this.latestForGame.versionNumber(), textX + Fonts.SFPRO_DISPLAY_BOLD.width(label, size) + this.s(PILL_GAP * 2f), centerY, this.metaSize(), color, alpha);
+            this.pill(graphics, current ? "Up to date" : "Update available: " + this.latestForGame.versionNumber(), textX + Fonts.BOLD.width(label, size) + this.s(PILL_GAP * 2f), centerY, this.metaSize(), color, alpha);
         }
         final String link = "Full changelog";
         final float linkSize = this.metaSize();
-        final float linkW = Fonts.SFPRO_DISPLAY_MEDIUM.width(link, linkSize) + this.s(PILL_PAD_X * 2f + 4f);
+        final float linkW = Fonts.MEDIUM.width(link, linkSize) + this.s(PILL_PAD_X * 2f + 4f);
         final float linkH = linkSize * 2.2f;
         this.linkX1 = this.getX() + this.getWidth();
         this.linkX0 = this.linkX1 - linkW;
@@ -318,7 +318,7 @@ public final class ChangelogPaneWidget extends WLWidget {
             .style(this.cardStyle.scaled(this.uiScale).opacity(alpha).fadeKey(0xC4A9E105L))
             .hover(this.linkHover)
             .extract();
-        ResetButton.lift(false, () -> drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, link, this.linkX0 + (linkW - Fonts.SFPRO_DISPLAY_MEDIUM.width(link, linkSize)) / 2f, centerY, linkSize, ColorUtils.withAlpha(Theme.get().accent(), alpha)));
+        ResetButton.lift(false, () -> drawText(graphics, Fonts.MEDIUM, link, this.linkX0 + (linkW - Fonts.MEDIUM.width(link, linkSize)) / 2f, centerY, linkSize, ColorUtils.withAlpha(Theme.get().accent(), alpha)));
         if (this.filterPill != null) {
             this.filterPill.extract(graphics, alpha, this.linkX0 - this.s(FILTER_GAP), y, h, mouseX, mouseY, dt * 20f);
         }
@@ -358,18 +358,18 @@ public final class ChangelogPaneWidget extends WLWidget {
         final float metaSize = this.metaSize();
         final float bodySize = this.bodySize();
         final float versionCenter = y + padY + versionSize * 0.65f;
-        drawText(graphics, Fonts.SFPRO_DISPLAY_BOLD, block.release().versionNumber(), left, versionCenter, versionSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
-        float pillX = left + Fonts.SFPRO_DISPLAY_BOLD.width(block.release().versionNumber(), versionSize) + this.s(PILL_GAP * 2f);
+        drawText(graphics, Fonts.BOLD, block.release().versionNumber(), left, versionCenter, versionSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        float pillX = left + Fonts.BOLD.width(block.release().versionNumber(), versionSize) + this.s(PILL_GAP * 2f);
         pillX += this.pill(graphics, block.type(), pillX, versionCenter, metaSize, block.typeColor(), alpha) + this.s(PILL_GAP);
         if (block.installed()) {
             this.pill(graphics, "Installed", pillX, versionCenter, metaSize, Theme.get().accent(), alpha);
         } else if (block.latest()) {
             this.pill(graphics, "Latest", pillX, versionCenter, metaSize, Theme.get().systemPalette()[RELEASE], alpha);
         }
-        drawText(graphics, Fonts.SFPRO_DISPLAY, block.date(), right - Fonts.SFPRO_DISPLAY.width(block.date(), metaSize), versionCenter, metaSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        drawText(graphics, Fonts.REGULAR, block.date(), right - Fonts.REGULAR.width(block.date(), metaSize), versionCenter, metaSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
         if (!block.versions().isEmpty()) {
             final float versionsCenter = y + padY + versionSize * 1.3f + metaSize * 0.8f;
-            drawText(graphics, Fonts.SFPRO_DISPLAY, Fonts.SFPRO_DISPLAY.truncate(block.versions(), metaSize, right - left), left, versionsCenter, metaSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+            drawText(graphics, Fonts.REGULAR, Fonts.REGULAR.truncate(block.versions(), metaSize, right - left), left, versionsCenter, metaSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
         }
         final float bodyTop = y + padY + this.headerHeight();
         final float lineH = this.lineHeight();
@@ -379,31 +379,31 @@ public final class ChangelogPaneWidget extends WLWidget {
         for (final Line line : block.lines()) {
             final float center = bodyTop + line.offset() + lineH / 2f;
             switch (line.kind()) {
-                case HEADING -> drawText(graphics, Fonts.SFPRO_DISPLAY_BOLD, line.text(), left, center, bodySize, headingColor);
+                case HEADING -> drawText(graphics, Fonts.BOLD, line.text(), left, center, bodySize, headingColor);
                 case BULLET -> {
                     final float dot = this.s(BULLET_RADIUS);
                     final float dotX = left + indent * 0.35f;
                     final int dotColor = ColorUtils.withAlpha(block.typeColor(), alpha);
                     graphics.fillRoundedGradient(dotX - dot, center - dot, dotX + dot, center + dot, dotColor, dotColor, dotColor, dotColor, dot);
-                    drawText(graphics, Fonts.SFPRO_DISPLAY, line.text(), left + indent, center, bodySize, bodyColor);
+                    drawText(graphics, Fonts.REGULAR, line.text(), left + indent, center, bodySize, bodyColor);
                 }
-                case BULLET_CONTINUED -> drawText(graphics, Fonts.SFPRO_DISPLAY, line.text(), left + indent, center, bodySize, bodyColor);
-                case TEXT -> drawText(graphics, Fonts.SFPRO_DISPLAY, line.text(), left, center, bodySize, bodyColor);
+                case BULLET_CONTINUED -> drawText(graphics, Fonts.REGULAR, line.text(), left + indent, center, bodySize, bodyColor);
+                case TEXT -> drawText(graphics, Fonts.REGULAR, line.text(), left, center, bodySize, bodyColor);
             }
         }
         final String footer = block.hidden() > 0 ? block.hidden() + " more " + (block.hidden() == 1 ? "line" : "lines") + " - Open on Modrinth" : "Open on Modrinth";
         final float footerCenter = y + block.height() - padY - this.footerHeight() / 2f + metaSize * 0.3f;
         final int footerColor = ColorUtils.withAlpha(ColorUtils.withAlpha(Theme.get().accent(), 0.75f + 0.25f * hover), alpha);
-        drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, footer, left, footerCenter, metaSize, footerColor);
+        drawText(graphics, Fonts.MEDIUM, footer, left, footerCenter, metaSize, footerColor);
     }
 
     private float pill(final WLGraphics2D graphics, final String text, final float x, final float centerY, final float size, final int color, final float alpha) {
-        final float textW = Fonts.SFPRO_DISPLAY_MEDIUM.width(text, size);
+        final float textW = Fonts.MEDIUM.width(text, size);
         final float w = textW + this.s(PILL_PAD_X) * 2f;
         final float h = size * PILL_HEIGHT;
         final int fill = ColorUtils.withAlpha(ColorUtils.withAlpha(color, PILL_FILL_ALPHA), alpha);
         graphics.fillRoundedGradient(x, centerY - h / 2f, x + w, centerY + h / 2f, fill, fill, fill, fill, h / 2f);
-        drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, text, x + this.s(PILL_PAD_X), centerY, size, ColorUtils.withAlpha(color, alpha));
+        drawText(graphics, Fonts.MEDIUM, text, x + this.s(PILL_PAD_X), centerY, size, ColorUtils.withAlpha(color, alpha));
         return w;
     }
 
@@ -426,16 +426,16 @@ public final class ChangelogPaneWidget extends WLWidget {
             case LOADED -> "WalksyLib has not published anything on Modrinth.";
             default -> "Looking up WalksyLib's recent releases.";
         };
-        drawText(graphics, Fonts.SFPRO_DISPLAY_BOLD, title, centerX - Fonts.SFPRO_DISPLAY_BOLD.width(title, titleSize) / 2f, centerY - titleSize, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
-        final String shownBody = Fonts.SFPRO_DISPLAY.truncate(body == null ? "" : body, bodySize, this.getWidth());
-        drawText(graphics, Fonts.SFPRO_DISPLAY, shownBody, centerX - Fonts.SFPRO_DISPLAY.width(shownBody, bodySize) / 2f, centerY + bodySize * 0.4f, bodySize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        drawText(graphics, Fonts.BOLD, title, centerX - Fonts.BOLD.width(title, titleSize) / 2f, centerY - titleSize, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final String shownBody = Fonts.REGULAR.truncate(body == null ? "" : body, bodySize, this.getWidth());
+        drawText(graphics, Fonts.REGULAR, shownBody, centerX - Fonts.REGULAR.width(shownBody, bodySize) / 2f, centerY + bodySize * 0.4f, bodySize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
         if (this.state != Changelog.State.FAILED) {
             this.linkX0 = this.linkX1 = 0f;
             return;
         }
         final String retry = "Try Again";
         final float size = this.metaSize();
-        final float w = Fonts.SFPRO_DISPLAY_MEDIUM.width(retry, size) + this.s(PILL_PAD_X * 2f + 6f);
+        final float w = Fonts.MEDIUM.width(retry, size) + this.s(PILL_PAD_X * 2f + 6f);
         final float h = size * 2.2f;
         this.linkX0 = centerX - w / 2f;
         this.linkX1 = centerX + w / 2f;
@@ -450,7 +450,7 @@ public final class ChangelogPaneWidget extends WLWidget {
             .style(this.cardStyle.scaled(this.uiScale).opacity(alpha).fadeKey(0xC4A9E105L))
             .hover(this.linkHover)
             .extract();
-        ResetButton.lift(false, () -> drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, retry, centerX - Fonts.SFPRO_DISPLAY_MEDIUM.width(retry, size) / 2f, this.linkY0 + h / 2f, size, ColorUtils.withAlpha(Theme.get().accent(), alpha)));
+        ResetButton.lift(false, () -> drawText(graphics, Fonts.MEDIUM, retry, centerX - Fonts.MEDIUM.width(retry, size) / 2f, this.linkY0 + h / 2f, size, ColorUtils.withAlpha(Theme.get().accent(), alpha)));
     }
 
     @Override

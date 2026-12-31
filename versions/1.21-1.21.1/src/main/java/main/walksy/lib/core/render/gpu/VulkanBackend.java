@@ -34,6 +34,10 @@ final class VulkanBackend {
         VulkanModRenderer.restoreScissor();
     }
 
+    static String deviceName() {
+        return VulkanModRenderer.deviceName();
+    }
+
     static int textureWidth(final int id) {
         return VulkanModRenderer.textureWidth(id);
     }

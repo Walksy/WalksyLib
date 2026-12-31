@@ -65,7 +65,7 @@ public class ModLinksOptionWidget extends OptionRowWidget<ModLinks> {
         if (this.links.isEmpty()) {
             final float textSize = EMPTY_TEXT_SIZE * this.uiScale;
             final float baseline = y + h / 2f + textSize * 0.59043f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, EMPTY_TEXT, this.getX() + PADDING * this.uiScale, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+            Fonts.REGULAR.extract(graphics, EMPTY_TEXT, this.getX() + PADDING * this.uiScale, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
             return;
         }
         final boolean hoverEnabled = available && !this.coveredByOverlay(mouseX, mouseY);
@@ -121,7 +121,7 @@ public class ModLinksOptionWidget extends OptionRowWidget<ModLinks> {
 
         float width(final float uiScale) {
             final float textSize = Math.min(OptionRowWidget.LABEL_SIZE * uiScale, ModLinksOptionWidget.this.pillHeight() * 0.55f);
-            return PILL_INSET * uiScale * 2f + ICON_SIZE * uiScale + PILL_ICON_GAP * uiScale + Fonts.SFPRO_DISPLAY.width(this.name, textSize);
+            return PILL_INSET * uiScale * 2f + ICON_SIZE * uiScale + PILL_ICON_GAP * uiScale + Fonts.REGULAR.width(this.name, textSize);
         }
 
         void extract(WLGraphics2D graphics, float x, float y, float w, float h, int mouseX, int mouseY, float dt, float alpha, boolean available, boolean hoverEnabled) {
@@ -144,7 +144,7 @@ public class ModLinksOptionWidget extends OptionRowWidget<ModLinks> {
             final float baseline = this.button.getY() + h / 2f + textSize * 0.7f * 0.5f;
             this.button.stretchContent(() -> {
                 graphics.blitRounded(this.mod.getModIcon(), DevicePixels.snapX(iconX, graphics.pose()), DevicePixels.snapY(iconY, graphics.pose()), 0f, 0f, iconSize, iconSize, (int) ICON_SIZE, (int) ICON_SIZE, (int) ICON_SIZE, (int) ICON_SIZE, ColorUtils.withAlpha(0xFFFFFFFF, alpha), 3f * s);
-                Fonts.SFPRO_DISPLAY.extract(graphics, this.name, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(available ? Theme.get().label() : Theme.get().tertiaryLabel(), alpha));
+                Fonts.REGULAR.extract(graphics, this.name, textX, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(available ? Theme.get().label() : Theme.get().tertiaryLabel(), alpha));
             });
         }
 }

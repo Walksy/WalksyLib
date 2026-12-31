@@ -22,9 +22,11 @@ import main.walksy.lib.core.gui.widget.options.control.LiquidKnob;
 import main.walksy.lib.core.gui.widget.options.control.ControlLayers;
 import main.walksy.lib.core.gui.widget.options.category.CategoryTabBar;
 import main.walksy.lib.core.render.WLRenderSystem;
+import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.glass.api.GlassStyle;
 import main.walksy.lib.core.render.glass.LiquidGlassComposite;
 import main.walksy.lib.core.render.glass.LiquidGlassUniforms;
+import main.walksy.lib.core.render.glass.SimpleGlass;
 import main.walksy.lib.core.render.glass.api.LiquidGlassConstants;
 import main.walksy.lib.core.toast.WLToast;
 import main.walksy.lib.core.toast.ToastCorner;
@@ -76,6 +78,7 @@ public final class AppearanceConfig {
     private boolean oldLightMode;
     private boolean focusRing;
     private boolean updateChecks = true;
+    private SimpleGlass.Mode simpleGlass = SimpleGlass.Mode.AUTO;
     private boolean limitHudGlass;
     private int hudGlassRate = GLASS_RATE_DEFAULT;
     private boolean limitPanelGlass;
@@ -156,6 +159,9 @@ public final class AppearanceConfig {
                         .option(Options.ofLiquidGlass("Notifications", () -> this.toastGlass, TOAST_GLASS, v -> this.toastGlass = v).saveKey("Notifications Glass").visibility(() -> !this.targetStyle().pixelated()).preview(glass -> glass.toastStyle(0, 1f)).previewSize(TOAST_PREVIEW_WIDTH, TOAST_PREVIEW_HEIGHT).description("The notification cards").build())
                         .build())
                     .group(OptionGroup.builder("Performance")
+                        .option(Options.ofEnum("Simple Glass", () -> this.simpleGlass, SimpleGlass.Mode.AUTO, this::setSimpleGlass, SimpleGlass.Mode.class)
+                            .description(OptionDescription.ofText(() -> "Draw glass without bending or reflections, for graphics cards that struggle with it. Auto uses the full glass on newer graphics cards and simpler glass on older or unknown ones. Off always uses the full glass."))
+                            .build())
                         .option(Options.ofBoolean("Limit HUD Glass Updates", () -> this.limitHudGlass, false, v -> { this.limitHudGlass = v; this.applyGlassRates(); })
                             .description(OptionDescription.ofText(() -> "Redraw the glass of HUD widgets less often than your monitor refreshes. Saves FPS, but the world seen through the glass trails fast camera turns."))
                             .build())
@@ -210,6 +216,11 @@ public final class AppearanceConfig {
         this.surfaceGlass.put(Surface.BACKGROUND, this.surfaceGlass.get(Surface.BACKGROUND).withBlur(BACKGROUND_BLUR_DEFAULT));
         this.config.save();
         defaults.save();
+    }
+
+    private void setSimpleGlass(final SimpleGlass.Mode value) {
+        this.simpleGlass = value == null ? SimpleGlass.Mode.AUTO : value;
+        SimpleGlass.mode(this.simpleGlass);
     }
 
     private void applyGlassRates() {
@@ -293,7 +304,9 @@ public final class AppearanceConfig {
             return;
         }
         this.queuedStyle = next;
+        Fonts.prepareMenuText(next, true);
         if (WalksyLibPanelScreen.swapAppearance(() -> this.applyStyle(next))) {
+            WLRenderSystem.warmGlass(next);
             return;
         }
         this.applyStyle(next);

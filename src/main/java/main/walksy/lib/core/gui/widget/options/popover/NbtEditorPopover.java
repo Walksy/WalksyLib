@@ -163,7 +163,7 @@ public final class NbtEditorPopover implements PopoverHost.PopoverContent {
 
     private float titleTop(final int panelY) {
         final float size = OptionRowWidget.LABEL_SIZE * this.s();
-        return Fonts.SFPRO_DISPLAY.topForBaseline(panelY + PAD * this.s() + size * 0.59043f, size);
+        return Fonts.REGULAR.topForBaseline(panelY + PAD * this.s() + size * 0.59043f, size);
     }
 
     private float editorTop(final int panelY) {
@@ -192,14 +192,14 @@ public final class NbtEditorPopover implements PopoverHost.PopoverContent {
         final float titleSize = OptionRowWidget.LABEL_SIZE * s;
         final float titleTop = this.titleTop(panelY);
         float a = Materialize.enter(pose, Materialize.stagger(reveal, 0, SECTIONS), cx, titleTop + titleSize / 2f, s);
-        Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, "NBT", x0, titleTop, titleSize, ColorUtils.withAlpha(OptionRowWidget.LABEL_COLOR(), a));
+        Fonts.BOLD.extract(graphics, "NBT", x0, titleTop, titleSize, ColorUtils.withAlpha(OptionRowWidget.LABEL_COLOR(), a));
         final ItemSpec item = this.spec.get();
         if (item != null) {
             final float subSize = Type.FOOTNOTE.size() * s;
-            final float titleW = Fonts.SFPRO_DISPLAY_BOLD.width("NBT", titleSize);
-            final String subtitle = Fonts.SFPRO_DISPLAY.truncate(item.itemDisplayName(), subSize, Math.max(0f, x1 - x0 - titleW - 8f * s));
-            final float subW = Fonts.SFPRO_DISPLAY.width(subtitle, subSize);
-            Fonts.SFPRO_DISPLAY.extract(graphics, subtitle, x1 - subW, Fonts.SFPRO_DISPLAY.topForBaseline(titleTop + titleSize * 0.8f, subSize), subSize, ColorUtils.withAlpha(this.style().tertiaryLabel(), a));
+            final float titleW = Fonts.BOLD.width("NBT", titleSize);
+            final String subtitle = Fonts.REGULAR.truncate(item.itemDisplayName(), subSize, Math.max(0f, x1 - x0 - titleW - 8f * s));
+            final float subW = Fonts.REGULAR.width(subtitle, subSize);
+            Fonts.REGULAR.extract(graphics, subtitle, x1 - subW, Fonts.REGULAR.topForBaseline(titleTop + titleSize * 0.8f, subSize), subSize, ColorUtils.withAlpha(this.style().tertiaryLabel(), a));
         }
         Materialize.exit(pose);
         final float top = this.editorTop(panelY);
@@ -223,11 +223,11 @@ public final class NbtEditorPopover implements PopoverHost.PopoverContent {
             .accent();
         final float lineHeight = size * 1.25f;
         int line = 0;
-        for (final String wrapped : Fonts.SFPRO_DISPLAY.wrap(text, size, x1 - x0)) {
+        for (final String wrapped : Fonts.REGULAR.wrap(text, size, x1 - x0)) {
             if (line >= 2) {
                 break;
             }
-            Fonts.SFPRO_DISPLAY.extract(graphics, wrapped, x0, Fonts.SFPRO_DISPLAY.topForBaseline(y + size + line * lineHeight, size), size, ColorUtils.withAlpha(color, alpha));
+            Fonts.REGULAR.extract(graphics, wrapped, x0, Fonts.REGULAR.topForBaseline(y + size + line * lineHeight, size), size, ColorUtils.withAlpha(color, alpha));
             line++;
         }
     }

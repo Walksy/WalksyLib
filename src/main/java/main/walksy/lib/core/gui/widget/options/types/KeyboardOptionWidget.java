@@ -111,7 +111,7 @@ public class KeyboardOptionWidget extends OptionRowWidget<List<String>> {
 
         final float hintSize = Type.FOOTNOTE.size() * s;
         final float hintBaseline = cardY0 + cardH + HINT_HEIGHT * s * 0.5f + hintSize * 0.3f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, HINT, cardX0, Fonts.SFPRO_DISPLAY.topForBaseline(hintBaseline, hintSize), hintSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, HINT, cardX0, Fonts.REGULAR.topForBaseline(hintBaseline, hintSize), hintSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
     }
 
     private float animate(final Map<String, Float> values, final String id, final boolean on, final float speed, final float dt) {
@@ -138,12 +138,12 @@ public class KeyboardOptionWidget extends OptionRowWidget<List<String>> {
         graphics.fillRoundedGradient(x0, y0, x1, y1, color, color, color, color, this.pitch * KEY_RADIUS);
         final float room = x1 - x0 - this.pitch * LABEL_PAD * 2f;
         float size = this.pitch * LABEL_RATIO;
-        final float width = Fonts.SFPRO_DISPLAY_MEDIUM.width(key.label(), size);
+        final float width = Fonts.MEDIUM.width(key.label(), size);
         if (width > room && width > 0f) {
             size *= room / width;
         }
         final int text = ColorUtils.withAlpha(ColorUtils.lerpColor(Theme.get().secondaryLabel(), 0xFFFFFFFF, pick), alpha);
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, key.label(), (x0 + x1) / 2f - Fonts.SFPRO_DISPLAY_MEDIUM.width(key.label(), size) / 2f, Fonts.SFPRO_DISPLAY_MEDIUM.topForCenter((y0 + y1) / 2f, size, 0.59043f), size, text);
+        Fonts.MEDIUM.extract(graphics, key.label(), (x0 + x1) / 2f - Fonts.MEDIUM.width(key.label(), size) / 2f, Fonts.MEDIUM.topForCenter((y0 + y1) / 2f, size, 0.59043f), size, text);
     }
 
     private void extractMouse(final WLGraphics2D graphics, final float pick, final float over, final float alpha) {

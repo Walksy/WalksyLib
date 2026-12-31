@@ -119,11 +119,11 @@ public final class PreviewCanvas {
     }
 
     public float textWidth(final String text, final float size) {
-        return Fonts.SFPRO_DISPLAY.width(text, size);
+        return Fonts.REGULAR.width(text, size);
     }
 
     public void text(final String text, final float x, final float baselineY, final float size, final int color) {
-        Fonts.SFPRO_DISPLAY.extract(this.graphics, text, x, Fonts.SFPRO_DISPLAY.topForBaseline(baselineY, size), size, QuadBatch.fade(color, this.alpha));
+        Fonts.REGULAR.extract(this.graphics, text, x, Fonts.REGULAR.topForBaseline(baselineY, size), size, QuadBatch.fade(color, this.alpha));
     }
 
     public void centeredText(final String text, final float centerX, final float baselineY, final float size, final int color) {

@@ -577,7 +577,7 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             final float cap = textSize * 0.59043f;
             final float rowH = CHROMA_ROW_H * this.s();
             final float baseline = y + rowH / 2f + cap * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, "Chroma", x0, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), reveal));
+            Fonts.REGULAR.extract(graphics, "Chroma", x0, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), reveal));
             ColorOptionWidget.this.chromaToggle.extract(graphics, dt, reveal, x1, y, rowH);
         }
 
@@ -791,9 +791,9 @@ public class ColorOptionWidget extends OptionRowWidget<WLColor> {
             final float innerWidth = Math.max(4f, this.getWidth() - 8f * ColorOptionWidget.this.uiScale);
             final float size = Math.min(LABEL_SIZE * ColorOptionWidget.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
+            final float textTop = Fonts.REGULAR.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+                Fonts.REGULAR.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }
             this.extractCaretAndSelection(graphics, "", textStartX, size, alpha, ColorOptionWidget.this.uiScale);
         }

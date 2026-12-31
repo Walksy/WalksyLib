@@ -20,7 +20,7 @@ public final class ToastRenderer {
     }
 
     public static void render(final WLGraphics2D graphics, final float topInset) {
-        if (Fonts.SFPRO_DISPLAY == null || Fonts.SFPRO_DISPLAY_BOLD == null) {
+        if (Fonts.REGULAR == null || Fonts.BOLD == null) {
             return;
         }
         if (WLClient.overlay() != null) {

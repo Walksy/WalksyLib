@@ -632,12 +632,12 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
         final float textRight = panelX + panelW - PAD * s;
         final float titleSize = OptionRowWidget.LABEL_SIZE * s;
         final float subSize = CAPTION_SIZE * s;
-        final String title = Fonts.SFPRO_DISPLAY.truncate(item.displayName(), titleSize, textRight - textX);
+        final String title = Fonts.REGULAR.truncate(item.displayName(), titleSize, textRight - textX);
         final int titleColor = item.hasCustomName() ? LegacyText.colorOf(item.getCustomName(), OptionRowWidget.LABEL_COLOR()) : OptionRowWidget.LABEL_COLOR();
         final float titleBaseline = top + iconSize * 0.42f;
-        Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, title, textX, Fonts.SFPRO_DISPLAY_BOLD.topForBaseline(titleBaseline, titleSize), titleSize, ColorUtils.withAlpha(titleColor, alpha));
+        Fonts.BOLD.extract(graphics, title, textX, Fonts.BOLD.topForBaseline(titleBaseline, titleSize), titleSize, ColorUtils.withAlpha(titleColor, alpha));
         final String subtitle = this.slotName == null || this.slotName.isEmpty() ? item.getItemId() : this.slotName + " · " + item.getItemId();
-        Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(subtitle, subSize, textRight - textX), textX, Fonts.SFPRO_DISPLAY.topForBaseline(top + iconSize * 0.82f, subSize), subSize, ColorUtils.withAlpha(this.style().tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(subtitle, subSize, textRight - textX), textX, Fonts.REGULAR.topForBaseline(top + iconSize * 0.82f, subSize), subSize, ColorUtils.withAlpha(this.style().tertiaryLabel(), alpha));
     }
 
     private void extractActions(final WLGraphics2D graphics, final int panelX, final float y, final int panelW, final int mouseX, final int mouseY, final float delta, final float alpha) {
@@ -705,7 +705,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
         final float s = this.s();
         final float h = ENTRY_H * s;
         final float textSize = Math.max(Type.CAPTION2.size() * s, h * 0.46f);
-        final float w = Fonts.SFPRO_DISPLAY.width(this.editNbtButton.getLabel(), textSize) + 14f * s;
+        final float w = Fonts.REGULAR.width(this.editNbtButton.getLabel(), textSize) + 14f * s;
         this.layoutPill(this.editNbtButton, x0, y, w, h, alpha);
         this.extractTrigger(graphics, this.editNbtButton, mouseX, mouseY, delta);
     }
@@ -834,7 +834,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
             final int vanillaMax = ItemSpec.enchantmentMaxLevel(id);
             final String name = ItemSpec.enchantmentDisplayName(id);
             final String label = entry.getValue() > vanillaMax ? name + "  (max " + vanillaMax + ")" : name;
-            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(label, labelSize, levelX - BUTTON_GAP * s - x0), x0, Fonts.SFPRO_DISPLAY.topForBaseline(cursorY + rowH / 2f + labelSize * 0.59043f * 0.5f, labelSize), labelSize, ColorUtils.withAlpha(entry.getValue() > vanillaMax ? this.style().accent() : this.style().label(), alpha));
+            Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(label, labelSize, levelX - BUTTON_GAP * s - x0), x0, Fonts.REGULAR.topForBaseline(cursorY + rowH / 2f + labelSize * 0.59043f * 0.5f, labelSize), labelSize, ColorUtils.withAlpha(entry.getValue() > vanillaMax ? this.style().accent() : this.style().label(), alpha));
             final TextFieldControl level = this.enchantLevelFields.get(id);
             level.syncText(String.valueOf(entry.getValue()));
             level.extract(graphics, levelX, cursorY, levelW, rowH, mouseX, mouseY, delta, alpha, true, true);
@@ -850,7 +850,7 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
 
     private float extractSectionLabel(final WLGraphics2D graphics, final String text, final float x, final float y, final float alpha) {
         final float size = SECTION_LABEL_SIZE * this.s();
-        Fonts.SFPRO_DISPLAY.extract(graphics, text.toUpperCase(Locale.ROOT), x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size, size), size, ColorUtils.withAlpha(this.style().label(), alpha));
+        Fonts.REGULAR.extract(graphics, text.toUpperCase(Locale.ROOT), x, Fonts.REGULAR.topForBaseline(y + size, size), size, ColorUtils.withAlpha(this.style().label(), alpha));
         return y + this.sectionLabelHeight();
     }
 
@@ -866,12 +866,12 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
 
     private void extractCaption(final WLGraphics2D graphics, final String text, final float x, final float y, final float alpha) {
         final float size = CAPTION_SIZE * this.s();
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size, size), size, ColorUtils.withAlpha(this.style().tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, text, x, Fonts.REGULAR.topForBaseline(y + size, size), size, ColorUtils.withAlpha(this.style().tertiaryLabel(), alpha));
     }
 
     private void extractRowLabel(final WLGraphics2D graphics, final String text, final float x, final float rowY, final float rowH, final float size, final float alpha) {
         final float cap = size * 0.59043f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, x, Fonts.SFPRO_DISPLAY.topForBaseline(rowY + rowH / 2f + cap * 0.5f, size), size, ColorUtils.withAlpha(this.style().label(), alpha));
+        Fonts.REGULAR.extract(graphics, text, x, Fonts.REGULAR.topForBaseline(rowY + rowH / 2f + cap * 0.5f, size), size, ColorUtils.withAlpha(this.style().label(), alpha));
     }
 
     private void extractTriggerLabel(final WLGraphics2D graphics, final WLButton button, final float alpha) {
@@ -880,14 +880,14 @@ public final class ItemEditorPopover implements PopoverHost.PopoverContent {
             return;
         }
         final float size = Math.max(Type.CAPTION2.size() * this.s(), button.getHeight() * 0.46f);
-        final float width = Fonts.SFPRO_DISPLAY.width(label, size);
+        final float width = Fonts.REGULAR.width(label, size);
         final float cap = size * 0.59043f;
         final float centerX = button.getX() + button.getWidth() / 2f;
         final float centerY = button.getY() + button.getHeight() / 2f;
-        final boolean pixelated = Fonts.SFPRO_DISPLAY.pixelated(size);
-        final float x = pixelated ? Fonts.SFPRO_DISPLAY.leftForPixelCenter(centerX, label, size) : centerX - width / 2f;
-        final float y = pixelated ? Fonts.SFPRO_DISPLAY.topForPixelCenter(centerY, size) : Fonts.SFPRO_DISPLAY.topForBaseline(centerY + cap * 0.5f, size);
-        button.stretchContent(() -> Fonts.SFPRO_DISPLAY.extract(graphics, label, x, y, size, ColorUtils.withAlpha(this.style().label(), alpha)));
+        final boolean pixelated = Fonts.REGULAR.pixelated(size);
+        final float x = pixelated ? Fonts.REGULAR.leftForPixelCenter(centerX, label, size) : centerX - width / 2f;
+        final float y = pixelated ? Fonts.REGULAR.topForPixelCenter(centerY, size) : Fonts.REGULAR.topForBaseline(centerY + cap * 0.5f, size);
+        button.stretchContent(() -> Fonts.REGULAR.extract(graphics, label, x, y, size, ColorUtils.withAlpha(this.style().label(), alpha)));
     }
 
     private boolean extractTrigger(final WLGraphics2D graphics, final WLButton button, final int mouseX, final int mouseY, final float delta) {

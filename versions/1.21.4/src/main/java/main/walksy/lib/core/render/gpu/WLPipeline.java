@@ -42,6 +42,15 @@ public final class WLPipeline {
         return this.vulkan;
     }
 
+    public boolean valid() {
+        if (VulkanBackend.active()) {
+            this.vulkan();
+        } else {
+            this.program();
+        }
+        return true;
+    }
+
     int samplerUnit(final String name) {
         if (VulkanBackend.active()) {
             return this.spec.samplers().indexOf(name);

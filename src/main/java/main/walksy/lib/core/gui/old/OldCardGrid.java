@@ -109,9 +109,9 @@ public final class OldCardGrid extends WLWidget {
         final float nameSize = Type.SUBHEADLINE.size() * this.uiScale;
         final float detailSize = Type.CAPTION1.size() * this.uiScale;
         final boolean detailed = !card.detail().isEmpty();
-        Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(card.name(), nameSize, room), textX, OldStyle.textTop(detailed ? centerY - h * 0.17f : centerY, nameSize), nameSize, ColorUtils.withAlpha(Theme.get().label(), inkAlpha));
+        Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(card.name(), nameSize, room), textX, OldStyle.textTop(detailed ? centerY - h * 0.17f : centerY, nameSize), nameSize, ColorUtils.withAlpha(Theme.get().label(), inkAlpha));
         if (detailed) {
-            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(card.detail(), detailSize, room), textX, OldStyle.textTop(centerY + h * 0.19f, detailSize), detailSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), inkAlpha));
+            Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(card.detail(), detailSize, room), textX, OldStyle.textTop(centerY + h * 0.19f, detailSize), detailSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), inkAlpha));
         }
     }
 

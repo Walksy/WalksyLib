@@ -1,5 +1,6 @@
 package main.walksy.lib.api.config.value;
 
+import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.core.WalksyLib;
 import main.walksy.lib.core.platform.WLClient;
@@ -7,6 +8,7 @@ import main.walksy.lib.core.platform.WLKeys;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +24,7 @@ public final class WLKeyMapping {
     private InputConstants.Key localKey;
     private boolean localDown;
     private boolean localClickPending;
+    private @Nullable JsonObject unsupportedKey;
 
     private WLKeyMapping(final String name, final int defaultKey, final String category, final boolean vanilla) {
         this.name = name;
@@ -58,6 +61,12 @@ public final class WLKeyMapping {
 
     public static WLKeyMapping detached(final InputConstants.Key key) {
         return new WLKeyMapping(key);
+    }
+
+    public static WLKeyMapping unsupported(final JsonObject savedKey) {
+        final WLKeyMapping keymapping = new WLKeyMapping(InputConstants.UNKNOWN);
+        keymapping.unsupportedKey = savedKey;
+        return keymapping;
     }
 
     public static void attachPending() {
@@ -152,6 +161,18 @@ public final class WLKeyMapping {
         return this.vanilla ? WLKeys.boundKey(this.keyMapping) : this.localKey;
     }
 
+    public @Nullable JsonObject unsupportedKey() {
+        return this.unsupportedKey;
+    }
+
+    public void load(final WLKeyMapping saved) {
+        if (saved.unsupportedKey == null) {
+            this.rebind(saved.currentKey());
+        } else {
+            this.unsupportedKey = saved.unsupportedKey;
+        }
+    }
+
     public void rebind(final InputConstants.Key key) {
         if (this.vanilla) {
             this.keyMapping.setKey(key);
@@ -159,6 +180,7 @@ public final class WLKeyMapping {
             Minecraft.getInstance().options.save();
         } else {
             this.localKey = key;
+            this.unsupportedKey = null;
             this.localDown = false;
             this.localClickPending = false;
         }

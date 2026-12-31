@@ -9,6 +9,7 @@ public final class WLPipeline {
     private final WLPipelineSpec spec;
     private final List<String> uniformBlocks;
     private VulkanBackend.Program vulkan;
+    private boolean valid = true;
 
     public WLPipeline(final RenderPipeline pipeline, final WLPipelineSpec spec) {
         this.pipeline = pipeline;
@@ -25,6 +26,17 @@ public final class WLPipeline {
             this.vulkan = VulkanBackend.compile(this.spec);
         }
         return this.vulkan;
+    }
+
+    void valid(final boolean value) {
+        this.valid = value;
+    }
+
+    public boolean valid() {
+        if (this.valid && VulkanBackend.active()) {
+            this.vulkan();
+        }
+        return this.valid;
     }
 
     public RenderPipeline pipeline() {

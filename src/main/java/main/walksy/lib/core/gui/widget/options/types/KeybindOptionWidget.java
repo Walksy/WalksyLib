@@ -76,7 +76,7 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
 
     private List<String> conflictLines() {
         final List<String> names = this.conflicts();
-        if (names.isEmpty() || Fonts.SFPRO_DISPLAY == null) {
+        if (names.isEmpty() || Fonts.REGULAR == null) {
             return List.of();
         }
         final List<String> lines = this.wrapAt("Also bound to " + String.join(", ", names), this.conflictWidth(), DESCRIPTION_SIZE * this.uiScale);
@@ -104,7 +104,7 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         float y = this.extraBandTop() + DESCRIPTION_TOP_GAP * this.uiScale;
         for (final String line : lines) {
             final int color = ColorUtils.withAlpha(conflictColor(), this.bandAlphaAt(y + lineHeight / 2f));
-            Fonts.SFPRO_DISPLAY.extract(graphics, line, x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size * 0.8f, size), size, color);
+            Fonts.REGULAR.extract(graphics, line, x, Fonts.REGULAR.topForBaseline(y + size * 0.8f, size), size, color);
             y += lineHeight;
         }
     }
@@ -124,7 +124,7 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         this.hoverAnim = MathUtils.approach(this.hoverAnim, hovered || this.listening ? 1f : 0f, HOVER_SPEED, dt);
         final float textSize = LABEL_SIZE * this.uiScale * 0.9f;
         final String text = this.label();
-        final float textWidth = Fonts.SFPRO_DISPLAY.width(text, textSize);
+        final float textWidth = Fonts.REGULAR.width(text, textSize);
         this.pillH = this.controlHeight(this.rowLabelHeight() * PILL_HEIGHT_RATIO);
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
         final float glyphSize = this.pillH * GLYPH_RATIO;
@@ -146,7 +146,7 @@ public class KeybindOptionWidget extends OptionRowWidget<WLKeyMapping> {
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
         ResetButton.lift(false, () -> this.feel.content(graphics, () -> {
             Icons.KEYBOARD.extract(graphics, contentX, this.pillY0 + (this.pillH - glyphSize) / 2f, glyphSize, ColorUtils.withAlpha(glyphColor, alpha));
-            Fonts.SFPRO_DISPLAY.extract(graphics, text, contentX + glyphSize + glyphGap, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(textColor, alpha));
+            Fonts.REGULAR.extract(graphics, text, contentX + glyphSize + glyphGap, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(textColor, alpha));
         }));
         this.extractConflicts(graphics);
     }

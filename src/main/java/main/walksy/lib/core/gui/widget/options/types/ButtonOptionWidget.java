@@ -57,7 +57,7 @@ public class ButtonOptionWidget extends OptionRowWidget<Runnable> {
         final float size = LABEL_SIZE * this.uiScale;
         final float h = OLD_BUTTON_H * this.uiScale;
         final float x1 = this.getX() + this.getWidth() - PADDING * this.uiScale;
-        final float x0 = x1 - Math.max(OLD_BUTTON_W * this.uiScale, Fonts.SFPRO_DISPLAY.width(OLD_LABEL, size) + PADDING * 2f * this.uiScale);
+        final float x0 = x1 - Math.max(OLD_BUTTON_W * this.uiScale, Fonts.REGULAR.width(OLD_LABEL, size) + PADDING * 2f * this.uiScale);
         final float y0 = this.getY() + (this.rowLabelHeight() - h) / 2f;
         final boolean lit = this.hoverAnim > 0.5f;
         OldStyle.panel(graphics, x0, y0, x1, y0 + h, OldStyle.fill(), OldStyle.innerLine(lit), alpha);

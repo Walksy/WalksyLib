@@ -206,21 +206,24 @@ public final class LiquidGlassComposite {
     private static void warmPipelines(final LiquidGlassUniforms uniforms) {
         final LiquidGlassPrecomputeRuntime runtime = WLRenderSystem.glassRuntime();
         final WLTexture source = runtime.captureSceneRegion(new int[] {0, 0, WARM_SIZE, WARM_SIZE});
-        runtime.warmBlur(source);
+        if (!SimpleGlass.flat()) {
+            runtime.warmBlur(source);
+        }
         try (final WLTexture target = WLRenderSystem.colorTexture(WARM_LABEL, WARM_SIZE, WARM_SIZE)) {
-            for (final WLPipeline pipeline : List.of(LiquidGlassPipelines.getGuiPipeline(), LiquidGlassPipelines.getGuiOverPipeline())) {
+            for (int i = 0; i < 2; i++) {
+                final WLPipeline pipeline = i == 0 ? LiquidGlassPipelines.getGuiPipeline() : LiquidGlassPipelines.getGuiOverPipeline();
                 try (final WLPass pass = WLRenderSystem.pass(GLASS_PASS_LABEL, target)) {
                     pass.pipeline(pipeline);
                     pass.uniform("SamplerInfo", uniforms.getSamplerInfoBuffer());
                     pass.uniform("CustomUniforms", uniforms.getCustomUniformsBuffer(0));
                     pass.uniform("WidgetInfo", uniforms.getWidgetInfoBuffer(0));
                     pass.uniform("BgConfig", uniforms.getBgConfigBuffer());
-                    pass.texture("Sampler0", source, WLFilter.LINEAR);
+                    bind(pass, "Sampler0", source);
                     for (final String sampler : BLUR_SAMPLERS) {
-                        pass.texture(sampler, source, WLFilter.LINEAR);
+                        bind(pass, sampler, source);
                     }
                     for (final String sampler : STRATA_SAMPLERS) {
-                        pass.texture(sampler, source, WLFilter.LINEAR);
+                        bind(pass, sampler, source);
                     }
                     pass.noScissor();
                     pass.drawFullscreenQuad();
@@ -317,9 +320,9 @@ public final class LiquidGlassComposite {
                 pass.uniform("CustomUniforms", uniforms.getCustomUniformsBuffer(slot));
                 pass.uniform("WidgetInfo", uniforms.getWidgetInfoBuffer(slot));
                 pass.uniform("BgConfig", uniforms.getBgConfigBuffer());
-                pass.texture("Sampler0", source, WLFilter.LINEAR);
+                bind(pass, "Sampler0", source);
                 for (final String sampler : STRATA_SAMPLERS) {
-                    pass.texture(sampler, source, WLFilter.LINEAR);
+                    bind(pass, sampler, source);
                 }
                 for (int i = 0; i < BLUR_SAMPLERS.length; i++) {
                     WLTexture view = null;
@@ -327,7 +330,7 @@ public final class LiquidGlassComposite {
                     if (widgetLevel >= 0 && widgetLevel < radii.size()) {
                         view = runtime.getBlurredViewForRadius(radii.get(widgetLevel));
                     }
-                    pass.texture(BLUR_SAMPLERS[i], view != null ? view : source, WLFilter.LINEAR);
+                    bind(pass, BLUR_SAMPLERS[i], view != null ? view : source);
                 }
                 if (boxes == null) {
                     pass.scissor(0, 0, fbW, fbH);
@@ -357,7 +360,9 @@ public final class LiquidGlassComposite {
             final boolean blurOff = WalksyLibConstants.DEV_BUILD && UiProfiler.isBypassed(UiProfiler.Bypass.BLUR);
             compositeSlots(uniforms, uniforms.getMainSlotCount(), uniforms.getSlotCount(), blurOff, Strata.NONE);
         }
-        WLRenderSystem.contentStratum().flushTop(WLRenderSystem.mainTarget());
+        if (WLRenderSystem.contentStratum().hasTop()) {
+            WLRenderSystem.contentStratum().flushTop(WLRenderSystem.mainTarget());
+        }
         WLRenderSystem.flushTopText();
     }
 
@@ -432,25 +437,29 @@ public final class LiquidGlassComposite {
                 UiProfiler.count(UiProfiler.Counter.RENDER_PASSES, 1L);
             }
             try (final WLPass pass = WLRenderSystem.pass(GLASS_PASS_LABEL, mainTarget)) {
-                pass.pipeline(over ? LiquidGlassPipelines.getGuiOverPipeline() : LiquidGlassPipelines.getGuiPipeline());
+                if (uniforms.slotIsPlain(slot)) {
+                    pass.pipeline(LiquidGlassPipelines.getPlainPipeline(over));
+                } else {
+                    pass.pipeline(over ? LiquidGlassPipelines.getGuiOverPipeline() : LiquidGlassPipelines.getGuiPipeline());
+                }
                 pass.uniform("SamplerInfo", uniforms.getSamplerInfoBuffer());
                 pass.uniform("CustomUniforms", uniforms.getCustomUniformsBuffer(slot));
                 pass.uniform("WidgetInfo", uniforms.getWidgetInfoBuffer(slot));
                 pass.uniform("BgConfig", uniforms.getBgConfigBuffer());
-                pass.texture("Sampler0", fallback, WLFilter.LINEAR);
-                pass.texture("Sampler6", orScene(strata.text(), fallback), WLFilter.LINEAR);
-                pass.texture("Sampler7", orScene(strata.content(), fallback), WLFilter.LINEAR);
-                pass.texture("Sampler8", orScene(strata.contentBlurred(), fallback), WLFilter.LINEAR);
-                pass.texture("Sampler9", orScene(strata.popover(), fallback), WLFilter.LINEAR);
-                pass.texture("Sampler10", orScene(strata.popoverBlurred(), fallback), WLFilter.LINEAR);
-                pass.texture("Sampler11", orScene(strata.textBlurred(), fallback), WLFilter.LINEAR);
+                bind(pass, "Sampler0", fallback);
+                bind(pass, "Sampler6", orScene(strata.text(), fallback));
+                bind(pass, "Sampler7", orScene(strata.content(), fallback));
+                bind(pass, "Sampler8", orScene(strata.contentBlurred(), fallback));
+                bind(pass, "Sampler9", orScene(strata.popover(), fallback));
+                bind(pass, "Sampler10", orScene(strata.popoverBlurred(), fallback));
+                bind(pass, "Sampler11", orScene(strata.textBlurred(), fallback));
                 for (int i = 0; i < BLUR_SAMPLERS.length; i++) {
                     WLTexture view = null;
                     final int widgetLevel = i - 1;
                     if (widgetLevel >= 0 && widgetLevel < radii.size()) {
                         view = runtime.getBlurredViewForRadius(radii.get(widgetLevel));
                     }
-                    pass.texture(BLUR_SAMPLERS[i], view != null ? view : fallback, WLFilter.LINEAR);
+                    bind(pass, BLUR_SAMPLERS[i], view != null ? view : fallback);
                 }
                 if (boxes == null) {
                     pass.noScissor();
@@ -503,6 +512,12 @@ public final class LiquidGlassComposite {
         final int x1 = Math.max(a[0] + a[2], b[0] + b[2]);
         final int y1 = Math.max(a[1] + a[3], b[1] + b[3]);
         return new int[] {x0, y0, x1 - x0, y1 - y0};
+    }
+
+    private static void bind(final WLPass pass, final String sampler, final WLTexture texture) {
+        if (LiquidGlassPipelines.reads(sampler)) {
+            pass.texture(sampler, texture, WLFilter.LINEAR);
+        }
     }
 
     private static WLTexture orScene(@Nullable final WLTexture view, final WLTexture scene) {

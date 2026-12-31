@@ -62,7 +62,7 @@ public final class SidebarActionRow extends WLWidget {
         final float textX = this.getX() + this.iconGap + this.iconSize + this.iconGap;
         final float capHeight = this.textSize * 0.59043f;
         final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, this.label, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, this.textSize), this.textSize, tint);
+        Fonts.REGULAR.extract(graphics, this.label, textX, Fonts.REGULAR.topForBaseline(baseline, this.textSize), this.textSize, tint);
     }
 
     @Override

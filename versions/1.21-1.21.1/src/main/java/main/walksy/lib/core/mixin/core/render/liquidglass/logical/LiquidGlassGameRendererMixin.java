@@ -2,7 +2,6 @@ package main.walksy.lib.core.mixin.core.render.liquidglass.logical;
 
 import main.walksy.lib.core.render.GuiContext;
 import main.walksy.lib.core.render.WLRenderSystem;
-import main.walksy.lib.core.render.perf.OffscreenPanelWarmup;
 import main.walksy.lib.core.render.gpu.WLGpu;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
@@ -24,12 +23,7 @@ public abstract class LiquidGlassGameRendererMixin {
     private void walksylib$endGuiFrame(final DeltaTracker tickCounter, final boolean tick, final CallbackInfo ci) {
         GuiContext.resolveAll();
         WLRenderSystem.flushText();
-        if (OffscreenPanelWarmup.pending()) {
-            WLRenderSystem.renderGlassTop();
-        } else {
-            WLRenderSystem.finishGuiFrame();
-        }
+        WLRenderSystem.finishGuiFrame();
         WLRenderSystem.flushDev();
-        OffscreenPanelWarmup.runIfPending();
     }
 }

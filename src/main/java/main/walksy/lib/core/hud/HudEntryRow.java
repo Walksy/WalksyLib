@@ -68,14 +68,14 @@ final class HudEntryRow extends WLWidget {
         final float ownerSize = textSize * OWNER_RATIO;
         final float textX = this.getX() + TEXT_PAD * this.uiScale;
         final float room = right - ToggleControl.TRACK_W * this.uiScale - TOGGLE_GAP * this.uiScale - textX;
-        final String label = Fonts.SFPRO_DISPLAY.truncate(this.name, textSize, room);
-        final float labelWidth = Fonts.SFPRO_DISPLAY.width(label, textSize);
+        final String label = Fonts.REGULAR.truncate(this.name, textSize, room);
+        final float labelWidth = Fonts.REGULAR.width(label, textSize);
         final float baseline = this.getY() + this.getHeight() / 2f + textSize * 0.59043f * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, label, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(shown ? theme.label() : theme.tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, label, textX, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(shown ? theme.label() : theme.tertiaryLabel(), alpha));
         final float ownerRoom = room - labelWidth - OWNER_GAP * this.uiScale;
         if (!this.owner.isEmpty() && label.equals(this.name) && ownerRoom > ownerSize * 2f) {
-            final String owner = Fonts.SFPRO_DISPLAY.truncate(this.owner, ownerSize, ownerRoom);
-            Fonts.SFPRO_DISPLAY.extract(graphics, owner, textX + labelWidth + OWNER_GAP * this.uiScale, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, ownerSize), ownerSize, ColorUtils.withAlpha(shown ? theme.secondaryLabel() : theme.quaternaryLabel(), alpha));
+            final String owner = Fonts.REGULAR.truncate(this.owner, ownerSize, ownerRoom);
+            Fonts.REGULAR.extract(graphics, owner, textX + labelWidth + OWNER_GAP * this.uiScale, Fonts.REGULAR.topForBaseline(baseline, ownerSize), ownerSize, ColorUtils.withAlpha(shown ? theme.secondaryLabel() : theme.quaternaryLabel(), alpha));
         }
     }
 

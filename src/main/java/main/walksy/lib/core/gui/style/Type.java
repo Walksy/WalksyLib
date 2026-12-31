@@ -46,9 +46,9 @@ public enum Type {
 
     private static MsdfFont resolve(final Face face) {
         return switch (face) {
-            case REGULAR -> Fonts.SFPRO_DISPLAY;
-            case MEDIUM -> Fonts.SFPRO_DISPLAY_MEDIUM;
-            case BOLD -> Fonts.SFPRO_DISPLAY_BOLD;
+            case REGULAR -> Fonts.REGULAR;
+            case MEDIUM -> Fonts.MEDIUM;
+            case BOLD -> Fonts.BOLD;
         };
     }
 

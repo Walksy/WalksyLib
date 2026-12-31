@@ -137,13 +137,13 @@ public final class TextFieldControl {
             final float innerWidth = Math.max(4f, this.getWidth() - inset * 2f);
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * TextFieldControl.this.uiScale, this.getHeight() * TEXT_SIZE_RATIO);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, FIELD_CAP_HEIGHT);
+            final float textTop = Fonts.REGULAR.topForCenter(this.getY() + this.getHeight() / 2f, size, FIELD_CAP_HEIGHT);
             if (!visible.isEmpty()) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+                Fonts.REGULAR.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             } else if (TextFieldControl.this.placeholder != null && !this.isFocused()) {
                 final String hint = TextFieldControl.this.placeholder.get();
                 if (hint != null && !hint.isEmpty()) {
-                    Fonts.SFPRO_DISPLAY.extract(graphics, hint, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+                    Fonts.REGULAR.extract(graphics, hint, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
                 }
             }
             this.extractCaretAndSelection(graphics, "", textStartX, size, alpha, TextFieldControl.this.uiScale);

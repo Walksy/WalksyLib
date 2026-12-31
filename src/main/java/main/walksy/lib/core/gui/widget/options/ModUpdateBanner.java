@@ -90,7 +90,7 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
         if (!UiStyle.old()) {
             return this.s(base);
         }
-        final float needed = Fonts.SFPRO_DISPLAY.width(label, Type.CAPTION1.size() * this.uiScale) + this.s(BUTTON_GAP) * 2f + OldStyle.pixel() * 2f;
+        final float needed = Fonts.REGULAR.width(label, Type.CAPTION1.size() * this.uiScale) + this.s(BUTTON_GAP) * 2f + OldStyle.pixel() * 2f;
         return Math.max(this.s(base), Math.min(needed, this.getWidth() * OLD_BUTTON_SHARE));
     }
 
@@ -195,15 +195,15 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
         final float titleSize = Type.TITLE3.size() * this.uiScale;
         final float eyebrowCenter = top + well * 0.27f;
         final float titleCenter = top + well * 0.68f;
-        final String eyebrow = Fonts.SFPRO_DISPLAY_MEDIUM.truncate(this.eyebrow(), eyebrowSize, right - textX);
-        drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, eyebrow, textX, eyebrowCenter, eyebrowSize, ColorUtils.withAlpha(this.eyebrowColor(), alpha));
+        final String eyebrow = Fonts.MEDIUM.truncate(this.eyebrow(), eyebrowSize, right - textX);
+        drawText(graphics, Fonts.MEDIUM, eyebrow, textX, eyebrowCenter, eyebrowSize, ColorUtils.withAlpha(this.eyebrowColor(), alpha));
         final String status = this.statusText();
-        final float statusX = textX + Fonts.SFPRO_DISPLAY_MEDIUM.width(eyebrow, eyebrowSize) + this.s(META_GAP);
+        final float statusX = textX + Fonts.MEDIUM.width(eyebrow, eyebrowSize) + this.s(META_GAP);
         if (!status.isEmpty() && statusX < right) {
-            drawText(graphics, Fonts.SFPRO_DISPLAY, Fonts.SFPRO_DISPLAY.truncate(status, eyebrowSize, right - statusX), statusX, eyebrowCenter, eyebrowSize, ColorUtils.withAlpha(this.statusColor(), alpha));
+            drawText(graphics, Fonts.REGULAR, Fonts.REGULAR.truncate(status, eyebrowSize, right - statusX), statusX, eyebrowCenter, eyebrowSize, ColorUtils.withAlpha(this.statusColor(), alpha));
         }
-        final String title = Fonts.SFPRO_DISPLAY_BOLD.truncate(this.update.displayName() + " " + this.update.latestVersion(), titleSize, right - textX);
-        drawText(graphics, Fonts.SFPRO_DISPLAY_BOLD, title, textX, titleCenter, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final String title = Fonts.BOLD.truncate(this.update.displayName() + " " + this.update.latestVersion(), titleSize, right - textX);
+        drawText(graphics, Fonts.BOLD, title, textX, titleCenter, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private void extractButtons(final WLGraphics2D graphics, final float left, final float top, final int mouseX, final int mouseY, final float delta, final float alpha) {
@@ -218,14 +218,14 @@ public final class ModUpdateBanner extends WLWidget implements ScrollPanel.Exten
 
     private void extractButtonLabel(final WLGraphics2D graphics, final WLButton button, final String label, final int color, final float alpha) {
         final float size = Type.CAPTION1.size() * this.uiScale;
-        final String text = Fonts.SFPRO_DISPLAY.truncate(label, size, button.getWidth() - this.s(BUTTON_GAP) * 2f);
+        final String text = Fonts.REGULAR.truncate(label, size, button.getWidth() - this.s(BUTTON_GAP) * 2f);
         final float centerX = button.getX() + button.getWidth() / 2f;
         final float centerY = button.getY() + button.getHeight() / 2f;
-        final boolean pixelated = Fonts.SFPRO_DISPLAY.pixelated(size);
-        final float tx = pixelated ? Fonts.SFPRO_DISPLAY.leftForPixelCenter(centerX, text, size) : centerX - Fonts.SFPRO_DISPLAY.width(text, size) / 2f;
-        final float ty = pixelated ? Fonts.SFPRO_DISPLAY.topForPixelCenter(centerY, size) : centerY - BUTTON_BASELINE_CENTER * size;
+        final boolean pixelated = Fonts.REGULAR.pixelated(size);
+        final float tx = pixelated ? Fonts.REGULAR.leftForPixelCenter(centerX, text, size) : centerX - Fonts.REGULAR.width(text, size) / 2f;
+        final float ty = pixelated ? Fonts.REGULAR.topForPixelCenter(centerY, size) : centerY - BUTTON_BASELINE_CENTER * size;
         final float shown = button.active ? alpha : alpha * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, tx, ty, size, ColorUtils.withAlpha(color, shown));
+        Fonts.REGULAR.extract(graphics, text, tx, ty, size, ColorUtils.withAlpha(color, shown));
     }
 
     private void layOut(final WLButton button, final float x, final float y, final float w, final float h, final float alpha) {

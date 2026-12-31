@@ -117,7 +117,7 @@ public class ResetButton extends WLWidget {
     public static int preferredWidth(final String label, final int height) {
         final float uiScale = WLScreen.uiScaleFactor();
         final float textSize = MathUtils.clamp(height * TEXT_SIZE_HEIGHT_RATIO, TEXT_SIZE_MIN * uiScale, TEXT_SIZE_MAX * uiScale);
-        final float textWidth = Fonts.SFPRO_DISPLAY.width(label, textSize);
+        final float textWidth = Fonts.REGULAR.width(label, textSize);
         final float padding = height * HORIZONTAL_PADDING_RATIO;
         return Math.max(height, Math.round(textWidth + padding * 2f));
     }
@@ -176,7 +176,7 @@ public class ResetButton extends WLWidget {
             return;
         }
         if (hovered && !this.label.isEmpty()) {
-            Fonts.SFPRO_DISPLAY.warmStretched(this.textSize);
+            Fonts.REGULAR.warmStretched(this.textSize);
         }
         lift(this.popoverContent, this.popoverContent ? this.style.getLayer() : PopoverHost.PANEL_LAYER, () -> {
             if (this.iconItem != null) {
@@ -219,15 +219,15 @@ public class ResetButton extends WLWidget {
         final float gw = Math.max(1f, this.getWidth() + growX * 2f);
         final float gh = Math.max(1f, this.getHeight() + growY * 2f);
         final float size = this.textSize;
-        final float textWidth = Fonts.SFPRO_DISPLAY.width(this.label, size);
+        final float textWidth = Fonts.REGULAR.width(this.label, size);
         final float cx = this.getX() + this.getWidth() / 2f;
         final float cy = this.getY() + this.getHeight() / 2f;
         final float tx = cx - textWidth / 2f - OPTICAL_CENTER_NUDGE * size;
         final float capHeight = size * CAP_HEIGHT_RATIO;
         final float baseline = cy + capHeight * 0.5f;
-        final float ty = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size) - BASELINE_LIFT * this.uiScale;
+        final float ty = Fonts.REGULAR.topForBaseline(baseline, size) - BASELINE_LIFT * this.uiScale;
         final int color = ColorUtils.withAlpha(this.labelColor(), alpha);
-        ContentStretch.run(ContentStretch.of(graphics.pose(), gx, gy, gw, gh, this.warpX, this.warpY, 1f + grow), () -> Fonts.SFPRO_DISPLAY.extract(graphics, this.label, tx, ty, size, color));
+        ContentStretch.run(ContentStretch.of(graphics.pose(), gx, gy, gw, gh, this.warpX, this.warpY, 1f + grow), () -> Fonts.REGULAR.extract(graphics, this.label, tx, ty, size, color));
     }
 
     @Override

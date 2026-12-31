@@ -169,7 +169,7 @@ public final class OldDescriptionPanel {
     }
 
     private static float lineAdvance(final float size) {
-        return Math.max(size * LINE_SPACING, Fonts.SFPRO_DISPLAY.height(size) + OldStyle.pixel());
+        return Math.max(size * LINE_SPACING, Fonts.REGULAR.height(size) + OldStyle.pixel());
     }
 
     private List<String> wrap(final String text, final float size) {
@@ -180,8 +180,8 @@ public final class OldDescriptionPanel {
                 lines.add("");
                 continue;
             }
-            for (final String line : Fonts.SFPRO_DISPLAY.wrap(paragraph, size, room)) {
-                lines.add(Fonts.SFPRO_DISPLAY.truncate(line, size, room));
+            for (final String line : Fonts.REGULAR.wrap(paragraph, size, room)) {
+                lines.add(Fonts.REGULAR.truncate(line, size, room));
             }
         }
         return lines;

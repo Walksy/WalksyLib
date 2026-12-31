@@ -57,23 +57,23 @@ public class LogOptionWidget extends OptionRowWidget<InternalLog> {
     private void extractChange(final WLGraphics2D graphics, final InternalLog log, final float alpha) {
         final float size = LABEL_SIZE * this.uiScale;
         final float room = this.controlRoom();
-        final float arrowWidth = Fonts.SFPRO_DISPLAY.width(ARROW, size);
+        final float arrowWidth = Fonts.REGULAR.width(ARROW, size);
         if (room <= arrowWidth) {
             return;
         }
         String from = log.from();
         String to = log.to();
-        if (Fonts.SFPRO_DISPLAY.width(from, size) + arrowWidth + Fonts.SFPRO_DISPLAY.width(to, size) > room) {
-            from = Fonts.SFPRO_DISPLAY.truncate(from, size, (room - arrowWidth) * FROM_SHARE);
-            to = Fonts.SFPRO_DISPLAY.truncate(to, size, room - arrowWidth - Fonts.SFPRO_DISPLAY.width(from, size));
+        if (Fonts.REGULAR.width(from, size) + arrowWidth + Fonts.REGULAR.width(to, size) > room) {
+            from = Fonts.REGULAR.truncate(from, size, (room - arrowWidth) * FROM_SHARE);
+            to = Fonts.REGULAR.truncate(to, size, room - arrowWidth - Fonts.REGULAR.width(from, size));
         }
         final float top = this.textTop(size);
-        final float toX = this.getX() + this.getWidth() - PADDING * this.uiScale - Fonts.SFPRO_DISPLAY.width(to, size);
+        final float toX = this.getX() + this.getWidth() - PADDING * this.uiScale - Fonts.REGULAR.width(to, size);
         final float arrowX = toX - arrowWidth;
-        final float fromX = arrowX - Fonts.SFPRO_DISPLAY.width(from, size);
-        Fonts.SFPRO_DISPLAY.extract(graphics, from, fromX, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
-        Fonts.SFPRO_DISPLAY.extract(graphics, ARROW, arrowX, top, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
-        Fonts.SFPRO_DISPLAY.extract(graphics, to, toX, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final float fromX = arrowX - Fonts.REGULAR.width(from, size);
+        Fonts.REGULAR.extract(graphics, from, fromX, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, ARROW, arrowX, top, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, to, toX, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         if (this.ctx != null && this.ctx.sideDescriptions()) {
             this.extractSource(graphics, log, fromX, alpha);
         }
@@ -82,17 +82,17 @@ public class LogOptionWidget extends OptionRowWidget<InternalLog> {
     private void extractSource(final WLGraphics2D graphics, final InternalLog log, final float right, final float alpha) {
         final float size = Type.FOOTNOTE.size() * this.uiScale;
         final float gap = SOURCE_GAP * this.uiScale;
-        final float x = this.getX() + PADDING * this.uiScale + Fonts.SFPRO_DISPLAY.width(this.option.getName(), LABEL_SIZE * this.uiScale) + gap;
+        final float x = this.getX() + PADDING * this.uiScale + Fonts.REGULAR.width(this.option.getName(), LABEL_SIZE * this.uiScale) + gap;
         final String text = log.source() + "  " + log.time();
-        if (x + Fonts.SFPRO_DISPLAY.width(text, size) + gap > right) {
+        if (x + Fonts.REGULAR.width(text, size) + gap > right) {
             return;
         }
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, x, this.textTop(size), size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, text, x, this.textTop(size), size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
     }
 
     private float textTop(final float size) {
         final float baseline = this.getY() + this.rowLabelHeight() / 2f + LABEL_SIZE * this.uiScale * CAP_HEIGHT_RATIO * 0.5f;
-        return Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+        return Fonts.REGULAR.topForBaseline(baseline, size);
     }
 
     @Override

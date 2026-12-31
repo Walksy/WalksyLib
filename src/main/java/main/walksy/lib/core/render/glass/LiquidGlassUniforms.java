@@ -88,6 +88,7 @@ public final class LiquidGlassUniforms {
     private float reuseDebugStep;
     private long reuseFrame = -1L;
     private final boolean[] slotHasFocus = new boolean[MAX_LAYERS];
+    private final boolean[] slotPlain = new boolean[MAX_LAYERS];
     private final WLUniformBuffer bgConfig;
     private int slotCount;
     private int mainSlotCount;
@@ -250,6 +251,7 @@ public final class LiquidGlassUniforms {
     }
 
     public void beginFrame(final double dtSeconds) {
+        SimpleGlass.frame();
         this.fastVariantsUsed = 0;
         if (this.uploaded) {
             if (!this.fadesKept) {
@@ -336,7 +338,7 @@ public final class LiquidGlassUniforms {
 
     private float @org.jetbrains.annotations.Nullable [] layerInlineBlur(final int slot) {
         final List<Integer> radii = this.blurRadiiForSlot(slot);
-        final float[] inline = radii.size() == 1 ? LiquidGlassPrecomputeRuntime.inlineBlur(radii.get(0)) : null;
+        final float[] inline = radii.size() == 1 && !SimpleGlass.active() ? LiquidGlassPrecomputeRuntime.inlineBlur(radii.get(0)) : null;
         this.slotBlurInline[slot] = inline != null;
         return inline;
     }
@@ -839,6 +841,10 @@ public final class LiquidGlassUniforms {
         this.requestGlassPass(graphics);
     }
 
+    public void requestSharedBlur() {
+        this.vanillaBlurWanted = true;
+    }
+
     public boolean wantsVanillaBlur() {
         return this.vanillaBlurWanted;
     }
@@ -863,15 +869,6 @@ public final class LiquidGlassUniforms {
                 this.splitThisFrame = true;
                 this.splitFromHud = WLRenderSystem.inHud();
             }
-        }
-    }
-
-    public boolean claimGlassPass(final WLGraphics2D graphics) {
-        try {
-            this.requestGlassPass(graphics);
-            return this.blurPassRequested;
-        } catch (final IllegalStateException takenThisFrame) {
-            return false;
         }
     }
 
@@ -1033,6 +1030,7 @@ public final class LiquidGlassUniforms {
             {
                 final ByteBuffer raw = staging(this.widgetInfoStaging, slotIdx, this.widgetInfoSize);
                 this.slotHasFocus[slotIdx] = false;
+                this.slotPlain[slotIdx] = slotSize > 0;
                 final Std140Writer b = Std140Writer.into(raw);
                 b.putFloat((float) slotWidgets.size());
                 b.align(16);
@@ -1140,6 +1138,9 @@ public final class LiquidGlassUniforms {
                     fs.focus = this.smoothToward(fs.focus, Math.max(0f, Math.min(1f, w.focus())), this.dtSeconds, 0.18f);
                     if (fs.focus > 0f || w.focus() > 0f) {
                         this.slotHasFocus[slotIdx] = true;
+                    }
+                    if (fs.hover > 0f || fs.focus > 0f || !isPlain(w)) {
+                        this.slotPlain[slotIdx] = false;
                     }
                     final float blurCode = idx >= 0 && s.hasBlurFalloff() ? idx + BLUR_FALLOFF_BIAS : idx;
                     b.putVec4(blurCode, fs.hover, fs.focus, s.getRefractionShift() * scaleY);
@@ -1810,6 +1811,19 @@ public final class LiquidGlassUniforms {
         return depth;
     }
 
+    public boolean slotIsPlain(final int slot) {
+        return slot >= 0 && slot < this.slotCount && this.slotPlain[slot] && !LiquidGlassConstants.PIXELATED_GRID && WLRenderSystem.glassAnim().debugStep() > 1.5f;
+    }
+
+    private static boolean isPlain(final LiquidGlassGuiElementRenderState w) {
+        final GlassStyle s = w.style();
+        final boolean square = w.cornerRadius() <= 0f && w.stretchX() == 0f && w.stretchY() == 0f && s.getSmoothing() == 0f;
+        final boolean unbent = s.getRefThickness() <= 0f && s.getRefractionReach() == 0f && s.getBevelHeight() <= 0f && s.getRefractionShift() == 0f;
+        final boolean unlit = s.getRefFresnelFactor() == 0f && s.getGlareRange() == 0f && s.getGlareHardness() == 0f && (!s.hasDirectionalGlare() || s.getGlareFactor() == 0f) && s.getRimLightIntensity() == 0f && s.getEdgeCode() <= 0f;
+        final boolean unshaded = s.getInnerShadow() == 0f && s.getEdgeDarken() == 0f && (s.getShadowColorAlpha() <= 0f || (s.getShadowExpand() < 0f && s.getShadowFactor() >= 0f));
+        return square && unbent && unlit && unshaded && !s.holdsText() && Math.abs(s.getTextScale() - 1f) <= 0.0001f;
+    }
+
     public boolean slotBlendsOver(final int slot) {
         if (slot < 0 || slot >= this.slotCount || this.slotNeedsScene[slot] || WLRenderSystem.glassAnim().debugStep() <= 1.5f || this.getBlurRadiiForSlot(slot).isEmpty()) {
             return false;
@@ -2116,7 +2130,7 @@ public final class LiquidGlassUniforms {
     }
 
     public List<Integer> getBlurRadiiForSlot(final int slot) {
-        if (slot < 0 || slot >= this.slotCount || slot >= this.blurRadiiBySlot.size()) {
+        if (SimpleGlass.flat() || slot < 0 || slot >= this.slotCount || slot >= this.blurRadiiBySlot.size()) {
             return List.of();
         }
         return this.blurRadiiBySlot.get(slot);

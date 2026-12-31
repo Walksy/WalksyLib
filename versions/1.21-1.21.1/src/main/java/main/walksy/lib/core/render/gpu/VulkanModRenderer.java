@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.vulkanmod.gl.VkGlTexture;
+import net.vulkanmod.vulkan.device.DeviceManager;
 import net.vulkanmod.vulkan.Renderer;
 import net.vulkanmod.vulkan.VRenderSystem;
 import net.vulkanmod.vulkan.util.MappedBuffer;
@@ -103,6 +104,10 @@ final class VulkanModRenderer {
         } else {
             Renderer.setScissor(box[0], box[1], box[2], box[3]);
         }
+    }
+
+    static String deviceName() {
+        return DeviceManager.device == null || DeviceManager.device.deviceName == null ? "" : DeviceManager.device.deviceName;
     }
 
     static int textureWidth(final int id) {

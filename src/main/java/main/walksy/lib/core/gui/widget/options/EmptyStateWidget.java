@@ -38,14 +38,14 @@ public class EmptyStateWidget extends WLWidget {
         final float bodySize = BODY_SIZE * this.uiScale;
         final float cx = this.getX() + this.getWidth() / 2f;
         final float top = this.getY() + TOP_INSET * this.uiScale;
-        final float titleWidth = Fonts.SFPRO_DISPLAY_BOLD.width(this.title, titleSize);
-        Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, this.title, cx - titleWidth / 2f, top, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final float titleWidth = Fonts.BOLD.width(this.title, titleSize);
+        Fonts.BOLD.extract(graphics, this.title, cx - titleWidth / 2f, top, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
         if (this.detail == null || this.detail.isEmpty()) {
             return;
         }
         final float detailTop = top + titleSize + LINE_GAP * this.uiScale;
-        final String detailText = Fonts.SFPRO_DISPLAY.truncate(this.detail, bodySize, this.getWidth());
-        final float detailWidth = Fonts.SFPRO_DISPLAY.width(detailText, bodySize);
-        Fonts.SFPRO_DISPLAY.extract(graphics, detailText, cx - detailWidth / 2f, detailTop, bodySize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        final String detailText = Fonts.REGULAR.truncate(this.detail, bodySize, this.getWidth());
+        final float detailWidth = Fonts.REGULAR.width(detailText, bodySize);
+        Fonts.REGULAR.extract(graphics, detailText, cx - detailWidth / 2f, detailTop, bodySize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
     }
 }

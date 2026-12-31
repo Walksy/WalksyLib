@@ -322,6 +322,10 @@ public final class ContentStratum {
         this.top.add(element);
     }
 
+    public boolean hasTop() {
+        return this.top.hasQueued();
+    }
+
     public void flushTop(final WLTexture target) {
         this.top.flush(new WLTexture[] {target}, null);
     }

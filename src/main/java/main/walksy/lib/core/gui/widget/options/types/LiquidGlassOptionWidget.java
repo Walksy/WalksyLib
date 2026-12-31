@@ -491,7 +491,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
         final float rowRight = this.getX() + this.getWidth() - PADDING * this.uiScale;
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        this.pillW = Fonts.SFPRO_DISPLAY.width(this.editLabel(), pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
+        this.pillW = Fonts.REGULAR.width(this.editLabel(), pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
         this.pillH = this.controlHeight(this.rowLabelHeight() * 0.8f);
         this.pillX0 = rowRight - this.pillW;
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
@@ -513,9 +513,9 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
 
     private void extractPillLabel(final WLGraphics2D graphics, final float alpha) {
         final float size = Type.FOOTNOTE.size() * this.uiScale;
-        final float top = Fonts.SFPRO_DISPLAY.topForBaseline(this.pillY0 + this.pillH / 2f + size * 0.59043f * 0.5f, size);
+        final float top = Fonts.REGULAR.topForBaseline(this.pillY0 + this.pillH / 2f + size * 0.59043f * 0.5f, size);
         final String label = this.editLabel();
-        Fonts.SFPRO_DISPLAY.extract(graphics, label, this.pillX0 + (this.pillW - Fonts.SFPRO_DISPLAY.width(label, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        Fonts.REGULAR.extract(graphics, label, this.pillX0 + (this.pillW - Fonts.REGULAR.width(label, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private boolean isOverControl(final double mouseX, final double mouseY) {
@@ -576,7 +576,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
     private Layout computeLayout(final int panelY) {
         final float s = this.uiScale;
         final float titleSize = LABEL_SIZE * s;
-        final float titleTop = Fonts.SFPRO_DISPLAY_BOLD.topForBaseline(panelY + this.pad() + titleSize * 0.59043f, titleSize);
+        final float titleTop = Fonts.BOLD.topForBaseline(panelY + this.pad() + titleSize * 0.59043f, titleSize);
         final float previewY0 = titleTop + titleSize + this.gap();
         final float previewY1 = previewY0 + PREVIEW_HEIGHT * s;
         final float presetY0 = previewY1 + this.gap();
@@ -763,7 +763,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
             }
             int section = 0;
             float a = Materialize.enter(pose, Materialize.stagger(reveal, section++, SECTIONS), cx, l.titleTop() + l.titleSize() / 2f, s) * shown;
-            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, LiquidGlassOptionWidget.this.option.getName(), x0, l.titleTop(), l.titleSize(), ColorUtils.withAlpha(LABEL_COLOR(), a));
+            Fonts.BOLD.extract(graphics, LiquidGlassOptionWidget.this.option.getName(), x0, l.titleTop(), l.titleSize(), ColorUtils.withAlpha(LABEL_COLOR(), a));
             this.extractTabs(graphics, x1, l.titleTop() + l.titleSize() / 2f, mouseX, mouseY, delta, a);
             Materialize.exit(pose);
             a = Materialize.enter(pose, Materialize.stagger(reveal, section++, SECTIONS), cx, (l.previewY0() + l.previewY1()) / 2f, s) * shown;
@@ -864,7 +864,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
                 return;
             }
             final float size = labelSize * RESET_SIZE_RATIO;
-            final float iconX = x + Fonts.SFPRO_DISPLAY.width(label, labelSize) + RESET_GAP * this.s();
+            final float iconX = x + Fonts.REGULAR.width(label, labelSize) + RESET_GAP * this.s();
             this.extractResetIcon(graphics, iconX, rowY + rowH / 2f, size, action, mouseX, mouseY, alpha);
         }
 
@@ -926,7 +926,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
                     final boolean visible = y + h > this.viewY0 && y < this.viewY1;
                     if (visible && entry.header() != null) {
                         final float baseline = y + h - HEADER_BASELINE_INSET * s;
-                        Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, entry.header().label().toUpperCase(java.util.Locale.ROOT), rowTextX, Fonts.SFPRO_DISPLAY_BOLD.topForBaseline(baseline, headerSize), headerSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
+                        Fonts.BOLD.extract(graphics, entry.header().label().toUpperCase(java.util.Locale.ROOT), rowTextX, Fonts.BOLD.topForBaseline(baseline, headerSize), headerSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
                     } else if (visible) {
                         if (previous != null && previous.header() == null) {
                             graphics.fill(rowTextX, y, rowCtrlX1, y + hair, ColorUtils.withAlpha(Theme.get().separator(), a), null);
@@ -1076,7 +1076,7 @@ public class LiquidGlassOptionWidget extends OptionRowWidget<LiquidGlass> {
         private void extractRowLabel(final WLGraphics2D graphics, final String text, final float x, final float rowY, final float rowH, final float size, final int color, final float alpha) {
             final float cap = size * 0.59043f;
             final float baseline = rowY + rowH / 2f + cap * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, text, x, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(color, alpha));
+            Fonts.REGULAR.extract(graphics, text, x, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(color, alpha));
         }
 
         private void openColorPicker(final Swatch swatch, final int panelX, final int panelW) {

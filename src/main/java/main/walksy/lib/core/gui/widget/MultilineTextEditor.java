@@ -243,7 +243,7 @@ public final class MultilineTextEditor {
         int best = 0;
         float bestDistance = Float.MAX_VALUE;
         for (int i = 0; i <= content.length(); i++) {
-            final float cx = textX + Fonts.SFPRO_DISPLAY.width(content.substring(0, i), this.textSize);
+            final float cx = textX + Fonts.REGULAR.width(content.substring(0, i), this.textSize);
             final float distance = Math.abs(cx - (float) mouseX);
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -399,7 +399,7 @@ public final class MultilineTextEditor {
             this.scrollY = this.scrollTarget;
         }
         final String content = this.lines().get(line);
-        final float caretX = Fonts.SFPRO_DISPLAY.width(content.substring(0, Math.min(this.columnOf(this.caret), content.length())), this.textSize);
+        final float caretX = Fonts.REGULAR.width(content.substring(0, Math.min(this.columnOf(this.caret), content.length())), this.textSize);
         final float viewW = this.w - this.inset() * 2f - this.scrollbarWidth();
         if (caretX < this.scrollX) {
             this.scrollX = caretX;
@@ -444,7 +444,7 @@ public final class MultilineTextEditor {
                 final String content = all.get(line);
                 final float ly = viewTop + line * lineH - shown;
                 this.extractSelection(graphics, content, line, selFrom, selTo, textLeft, ly, lineH, alpha);
-                Fonts.SFPRO_DISPLAY.extract(graphics, content, textLeft, Fonts.SFPRO_DISPLAY.topForBaseline(ly + textSize * 0.8f, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+                Fonts.REGULAR.extract(graphics, content, textLeft, Fonts.REGULAR.topForBaseline(ly + textSize * 0.8f, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }
             this.extractCaret(graphics, textLeft, viewTop, lineH, alpha);
         } finally {
@@ -467,8 +467,8 @@ public final class MultilineTextEditor {
         if (to < from) {
             return;
         }
-        final float x0 = textLeft + Fonts.SFPRO_DISPLAY.width(content.substring(0, from), this.textSize);
-        float x1 = textLeft + Fonts.SFPRO_DISPLAY.width(content.substring(0, to), this.textSize);
+        final float x0 = textLeft + Fonts.REGULAR.width(content.substring(0, from), this.textSize);
+        float x1 = textLeft + Fonts.REGULAR.width(content.substring(0, to), this.textSize);
         if (selTo > end) {
             x1 += this.textSize * 0.4f;
         }
@@ -486,7 +486,7 @@ public final class MultilineTextEditor {
         final float cy = viewTop + line * lineH - ScrollGlide.shown(this.scrollY);
         final int color = ColorUtils.withAlpha(Theme.get().label(), alpha);
         final float width = DevicePixels.snapSizeX(Math.max(0.5f * this.uiScale, this.textSize * CARET_WIDTH_RATIO));
-        final float cx = DevicePixels.snapX(textLeft + Fonts.SFPRO_DISPLAY.width(content.substring(0, column), this.textSize), graphics.pose());
+        final float cx = DevicePixels.snapX(textLeft + Fonts.REGULAR.width(content.substring(0, column), this.textSize), graphics.pose());
         final float inset = lineH * 0.1f;
         graphics.fill(cx, cy + inset, cx + width, cy + lineH - inset, color, null);
     }

@@ -1,11 +1,9 @@
 package main.walksy.lib.core.render.font.msdf;
 
-import main.walksy.lib.core.render.gpu.WLDynamicTexture;
 import main.walksy.lib.core.gui.style.Theme;
 import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.WLRenderSystem;
 import com.google.gson.Gson;
-import com.mojang.blaze3d.platform.NativeImage;
 import main.walksy.lib.core.render.element.WLRect;
 import main.walksy.lib.core.render.gpu.Std140Size;
 import main.walksy.lib.core.render.gpu.WLMapping;
@@ -37,8 +35,10 @@ import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -49,12 +49,6 @@ public final class MsdfFont {
     static final int UBO_SIZE;
     public static final String ASCII_PRINTABLE;
     private static final String ELLIPSIS = "...";
-    private static final int GLYPH_SIZE = 128;
-    private static final int PADDING = 12;
-    private static final int ATLAS_GUTTER = 2;
-    private static final byte ON_EDGE = (byte) 128;
-    private static final float PIXEL_DIST = 255.0f / (2.0f * PADDING);
-    private static final float DISTANCE_RANGE = 255.0f / PIXEL_DIST;
     private static final int BITMAP_MAX_DEVICE_PX = 160;
     private final BitmapFontAtlas[] atlasBySize = new BitmapFontAtlas[BITMAP_MAX_DEVICE_PX + 1];
     private static final int STRETCH_OVERSAMPLE = 3;
@@ -65,17 +59,14 @@ public final class MsdfFont {
         thread.setPriority(Thread.MIN_PRIORITY);
         return thread;
     });
-    private final TextureHandle texture;
-    private final float metricsLineHeight;
-    private final float metricsDescender;
-    private final Map<Integer, MsdfGlyph> glyphs;
-    private final Map<Integer, Map<Integer, Float>> kernings;
+    private static int nextFontId;
+    private final int id = nextFontId++;
+    private final Metrics metrics;
+    private @Nullable Sheet sheet;
     private final float onEdge;
     private final float distanceRange;
     private final boolean isMsdf;
-    private final ByteBuffer ttfBuffer;
-    private final STBTTFontinfo ttfInfo;
-    private final String ttfCharset;
+    private final @Nullable Outlines outlines;
     private final Map<BitmapAtlasKey, BitmapFontAtlas> bitmapAtlases;
     private final Map<BitmapAtlasKey, CompletableFuture<BitmapFontAtlas.Prepared>> pendingAtlases = new ConcurrentHashMap<>();
     private float thickness = 0.0f;
@@ -103,19 +94,20 @@ public final class MsdfFont {
 
     private record BitmapAtlasKey(int physicalSize) {}
 
-    private MsdfFont(final TextureHandle texture, final float lineHeight, final float descender, final Map<Integer, MsdfGlyph> glyphs, final Map<Integer, Map<Integer, Float>> kernings, final float onEdge, final float distanceRange, final boolean isMsdf, final ByteBuffer ttfBuffer, final STBTTFontinfo ttfInfo, final String ttfCharset) {
-        this.texture = texture;
-        this.metricsLineHeight = lineHeight;
-        this.metricsDescender = descender;
-        this.glyphs = glyphs;
-        this.kernings = kernings;
+    private record Metrics(float lineHeight, float descender, Map<Integer, Float> advances, Set<Integer> renderable, Map<Integer, Map<Integer, Float>> kernings) {}
+
+    record Outlines(ByteBuffer data, STBTTFontinfo info, String charset, Map<Integer, Map<Integer, Integer>> kernings) {}
+
+    record Sheet(TextureHandle texture, Map<Integer, MsdfGlyph> glyphs, @Nullable Identifier ownedTexture) {}
+
+    private MsdfFont(final Metrics metrics, @Nullable final Sheet sheet, final float onEdge, final float distanceRange, final boolean isMsdf, @Nullable final Outlines outlines) {
+        this.metrics = metrics;
+        this.sheet = sheet;
         this.onEdge = onEdge;
         this.distanceRange = distanceRange;
         this.isMsdf = isMsdf;
-        this.ttfBuffer = ttfBuffer;
-        this.ttfInfo = ttfInfo;
-        this.ttfCharset = ttfCharset;
-        this.bitmapAtlases = ttfInfo != null ? new ConcurrentHashMap<>() : Map.of();
+        this.outlines = outlines;
+        this.bitmapAtlases = outlines != null ? new ConcurrentHashMap<>() : Map.of();
         this.paramsUbo = WLRenderSystem.uniformBuffer("walksylib msdf params", UBO_SIZE);
         this.uploadParams();
     }
@@ -216,25 +208,61 @@ public final class MsdfFont {
     }
 
     void buildVerticesRaw(final ByteBuffer buf, final Matrix3x2f pose, final String text, final float size, float x, final float y, final int color, @Nullable final OverlayBounds bounds, @Nullable final ContentStretch stretch) {
-        final float baselineY = y + (this.metricsLineHeight + this.metricsDescender) * size;
+        final float baselineY = y + (this.metrics.lineHeight() + this.metrics.descender()) * size;
+        final Map<Integer, MsdfGlyph> glyphs = this.sheet().glyphs();
         int prev = -1;
         for (int i = 0; i < text.length(); i++) {
             final int ch = text.charAt(i);
-            final MsdfGlyph g = this.glyphs.get(ch);
-            if (g == null || !g.isRenderable()) {
+            final Float advance = this.metrics.advances().get(ch);
+            if (advance == null) {
                 continue;
             }
-            final Map<Integer, Float> kern = this.kernings.get(prev);
-            if (kern != null) {
-                x += kern.getOrDefault(ch, 0f) * size;
+            x += this.kerning(prev, ch) * size;
+            final MsdfGlyph g = glyphs.get(ch);
+            if (g != null && g.isRenderable()) {
+                g.emitRaw(buf, pose, size, x, baselineY, color, bounds, stretch);
             }
-            x += g.emitRaw(buf, pose, size, x, baselineY, color, bounds, stretch);
+            x += advance * size;
             prev = ch;
         }
     }
 
     TextureHandle getTexture() {
-        return this.texture;
+        return this.sheet().texture();
+    }
+
+    int countSheetGlyphs(final String text) {
+        final Map<Integer, MsdfGlyph> glyphs = this.sheet().glyphs();
+        int n = 0;
+        for (int i = 0; i < text.length(); i++) {
+            final MsdfGlyph g = glyphs.get((int) text.charAt(i));
+            if (g != null && g.isRenderable()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private Sheet sheet() {
+        if (this.sheet == null) {
+            this.sheet = SdfSheet.build(this.outlines, this.id);
+        }
+        return this.sheet;
+    }
+
+    private float kerning(final int prev, final int ch) {
+        final Map<Integer, Float> kern = this.metrics.kernings().get(prev);
+        return kern == null ? 0f : kern.getOrDefault(ch, 0f);
+    }
+
+    private void close() {
+        this.pendingAtlases.values().forEach(pending -> pending.thenAccept(prepared -> prepared.img().close()));
+        this.pendingAtlases.clear();
+        this.bitmapAtlases.values().forEach(BitmapFontAtlas::release);
+        if (this.sheet != null && this.sheet.ownedTexture() != null) {
+            FontTextures.release(this.sheet.ownedTexture());
+        }
+        this.paramsUbo.close();
     }
 
     WLUniformBuffer getParamsUbo() {
@@ -257,10 +285,6 @@ public final class MsdfFont {
         return new BitmapChoice(normal, 1f);
     }
 
-    public void warm(final float size) {
-        this.getBitmapAtlas(size);
-    }
-
     public void warmStretched(final float size) {
         final BitmapFontAtlas normal = this.getBitmapAtlas(size);
         if (normal != null) {
@@ -269,25 +293,26 @@ public final class MsdfFont {
     }
 
     public void prepareInBackground(final float size) {
-        if (this.ttfInfo == null || size <= 0f) {
-            return;
+        final int physicalSize = this.bitmapPx(size);
+        if (physicalSize > 0) {
+            this.schedule(new BitmapAtlasKey(physicalSize));
         }
-        final int physicalSize = Math.max(1, Math.round(size * DevicePixels.perLogicalY()));
-        if (physicalSize > BITMAP_MAX_DEVICE_PX) {
-            return;
-        }
-        this.schedule(new BitmapAtlasKey(physicalSize));
-        this.schedule(new BitmapAtlasKey(densePx(physicalSize, MOTION_OVERSAMPLE)));
-        this.schedule(new BitmapAtlasKey(densePx(physicalSize, STRETCH_OVERSAMPLE)));
     }
 
-    public void prepareOversampledInBackground() {
-        for (int px = 1; px < this.atlasBySize.length; px++) {
-            if (this.atlasBySize[px] != null) {
-                this.schedule(new BitmapAtlasKey(densePx(px, MOTION_OVERSAMPLE)));
-                this.schedule(new BitmapAtlasKey(densePx(px, STRETCH_OVERSAMPLE)));
-            }
+    public void prepareOversampledInBackground(final float size) {
+        final int physicalSize = this.bitmapPx(size);
+        if (physicalSize > 0) {
+            this.schedule(new BitmapAtlasKey(densePx(physicalSize, MOTION_OVERSAMPLE)));
+            this.schedule(new BitmapAtlasKey(densePx(physicalSize, STRETCH_OVERSAMPLE)));
         }
+    }
+
+    private int bitmapPx(final float size) {
+        if (this.outlines == null || size <= 0f) {
+            return 0;
+        }
+        final int physicalSize = Math.max(1, Math.round(size * DevicePixels.perLogicalY()));
+        return physicalSize > BITMAP_MAX_DEVICE_PX ? 0 : physicalSize;
     }
 
     public boolean finishOneReady() {
@@ -305,11 +330,11 @@ public final class MsdfFont {
     }
 
     private void schedule(final BitmapAtlasKey key) {
-        if (this.ttfInfo == null || this.bitmapAtlases.containsKey(key) || this.pendingAtlases.containsKey(key)) {
+        if (this.outlines == null || this.bitmapAtlases.containsKey(key) || this.pendingAtlases.containsKey(key)) {
             return;
         }
         final int physicalSize = key.physicalSize();
-        this.pendingAtlases.put(key, CompletableFuture.supplyAsync(() -> BitmapFontAtlas.prepare(this.ttfInfo, this.ttfCharset, physicalSize), ATLAS_WORKER));
+        this.pendingAtlases.put(key, CompletableFuture.supplyAsync(() -> BitmapFontAtlas.prepare(this.outlines, this.id, physicalSize), ATLAS_WORKER));
     }
 
     private @Nullable BitmapFontAtlas collect(final BitmapAtlasKey key, final boolean wait) {
@@ -326,7 +351,7 @@ public final class MsdfFont {
         try {
             atlas = BitmapFontAtlas.finish(pending.join());
         } catch (final RuntimeException failed) {
-            atlas = BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, key.physicalSize());
+            atlas = BitmapFontAtlas.create(this.outlines, this.id, key.physicalSize());
         }
         this.bitmapAtlases.put(key, atlas);
         return atlas;
@@ -347,12 +372,9 @@ public final class MsdfFont {
         return new BitmapChoice(dense, normalPx / (float) densePx);
     }
 
-    private BitmapFontAtlas getBitmapAtlas(final float size) {
-        if (this.ttfInfo == null || size <= 0f) {
-            return null;
-        }
-        final int physicalSize = Math.max(1, Math.round(size * DevicePixels.perLogicalY()));
-        if (physicalSize > BITMAP_MAX_DEVICE_PX) {
+    private @Nullable BitmapFontAtlas getBitmapAtlas(final float size) {
+        final int physicalSize = this.bitmapPx(size);
+        if (physicalSize == 0) {
             return null;
         }
         final BitmapFontAtlas known = this.atlasBySize[physicalSize];
@@ -362,7 +384,7 @@ public final class MsdfFont {
         final BitmapAtlasKey key = new BitmapAtlasKey(physicalSize);
         BitmapFontAtlas atlas = this.collect(key, true);
         if (atlas == null) {
-            atlas = BitmapFontAtlas.create(this.ttfInfo, this.ttfCharset, physicalSize);
+            atlas = BitmapFontAtlas.create(this.outlines, this.id, physicalSize);
             this.bitmapAtlases.put(key, atlas);
         }
         this.atlasBySize[physicalSize] = atlas;
@@ -384,15 +406,11 @@ public final class MsdfFont {
         int prev = -1;
         for (int i = 0; i < text.length(); i++) {
             final int ch = text.charAt(i);
-            final MsdfGlyph g = this.glyphs.get(ch);
-            if (g == null) {
+            final Float advance = this.metrics.advances().get(ch);
+            if (advance == null) {
                 continue;
             }
-            final Map<Integer, Float> kern = this.kernings.get(prev);
-            if (kern != null) {
-                w += kern.getOrDefault(ch, 0f) * size;
-            }
-            w += g.getAdvance() * size;
+            w += (this.kerning(prev, ch) + advance) * size;
             prev = ch;
         }
         return w;
@@ -441,7 +459,7 @@ public final class MsdfFont {
         if (UiStyle.minecraft() && PixelFont.atlas() != null) {
             return PixelFont.height(size);
         }
-        return this.metricsLineHeight * size;
+        return this.metrics.lineHeight() * size;
     }
 
     public boolean pixelated(final float size) {
@@ -464,14 +482,13 @@ public final class MsdfFont {
         if (UiStyle.minecraft() && PixelFont.atlas() != null) {
             return baselineY - PixelFont.ascent(size);
         }
-        return baselineY - (this.metricsLineHeight + this.metricsDescender) * size;
+        return baselineY - (this.metrics.lineHeight() + this.metrics.descender()) * size;
     }
 
     int countRenderable(final String text) {
         int n = 0;
         for (int i = 0; i < text.length(); i++) {
-            final MsdfGlyph g = this.glyphs.get((int) text.charAt(i));
-            if (g != null && g.isRenderable()) {
+            if (this.metrics.renderable().contains((int) text.charAt(i))) {
                 n++;
             }
         }
@@ -503,6 +520,7 @@ public final class MsdfFont {
         private Identifier dataId;
         private Identifier atlasId;
         private String charset = ASCII_PRINTABLE;
+        private @Nullable MsdfFont previous;
 
         private Builder() {
         }
@@ -537,6 +555,11 @@ public final class MsdfFont {
             return this;
         }
 
+        public Builder replacing(@Nullable final MsdfFont font) {
+            this.previous = font;
+            return this;
+        }
+
         public MsdfFont build() {
             if (this.fontId != null) {
                 return this.buildFromFont();
@@ -561,97 +584,47 @@ public final class MsdfFont {
             } catch (final IOException e) {
                 throw new RuntimeException("Cannot open font: " + this.fontId, e);
             }
+            if (this.previous != null && this.previous.outlines != null && this.previous.outlines.data().equals(ttfBuf)) {
+                return this.previous;
+            }
             final STBTTFontinfo info = STBTTFontinfo.create();
             if (!STBTruetype.stbtt_InitFont(info, ttfBuf)) {
                 throw new RuntimeException("stbtt_InitFont failed (not a valid TTF/OTF?): " + this.fontId);
             }
-            final float scale = STBTruetype.stbtt_ScaleForPixelHeight(info, GLYPH_SIZE);
-            final IntBuffer ascBuf = BufferUtils.createIntBuffer(1);
-            final IntBuffer dscBuf = BufferUtils.createIntBuffer(1);
-            final IntBuffer gapBuf = BufferUtils.createIntBuffer(1);
-            STBTruetype.stbtt_GetFontVMetrics(info, ascBuf, dscBuf, gapBuf);
-            final float ascender = ascBuf.get(0) * scale / GLYPH_SIZE;
-            final float descender = dscBuf.get(0) * scale / GLYPH_SIZE;
-            final float lineGap = gapBuf.get(0) * scale / GLYPH_SIZE;
-            final float lineHeight = ascender - descender + lineGap;
-            record GlyphBitmap(int code, ByteBuffer pixels, int w, int h, int xoff, int yoff) {}
-            final List<GlyphBitmap> bitmaps = new ArrayList<>(this.charset.length());
-            final IntBuffer wb = BufferUtils.createIntBuffer(1);
-            final IntBuffer hb = BufferUtils.createIntBuffer(1);
-            final IntBuffer xb = BufferUtils.createIntBuffer(1);
-            final IntBuffer yb = BufferUtils.createIntBuffer(1);
+            final float scale = STBTruetype.stbtt_ScaleForPixelHeight(info, 1f);
+            final IntBuffer first = BufferUtils.createIntBuffer(1);
+            final IntBuffer second = BufferUtils.createIntBuffer(1);
+            final IntBuffer third = BufferUtils.createIntBuffer(1);
+            final IntBuffer fourth = BufferUtils.createIntBuffer(1);
+            STBTruetype.stbtt_GetFontVMetrics(info, first, second, third);
+            final float descender = second.get(0) * scale;
+            final float lineHeight = first.get(0) * scale - descender + third.get(0) * scale;
+            final Map<Integer, Float> advances = new HashMap<>();
+            final Set<Integer> renderable = new HashSet<>();
+            final Map<Integer, Map<Integer, Integer>> rawKernings = new HashMap<>();
+            final Map<Integer, Map<Integer, Float>> kernings = new HashMap<>();
             for (int i = 0; i < this.charset.length(); i++) {
                 final int cp = this.charset.charAt(i);
-                final ByteBuffer bm = STBTruetype.stbtt_GetCodepointSDF(info, scale, cp, PADDING, ON_EDGE, PIXEL_DIST, wb, hb, xb, yb);
-                if (bm != null && wb.get(0) > 0 && hb.get(0) > 0) {
-                    bitmaps.add(new GlyphBitmap(cp, bm, wb.get(0), hb.get(0), xb.get(0), yb.get(0)));
+                STBTruetype.stbtt_GetCodepointHMetrics(info, cp, first, second);
+                advances.put(cp, first.get(0) * scale);
+                if (STBTruetype.stbtt_GetCodepointBox(info, cp, first, second, third, fourth) && third.get(0) > first.get(0) && fourth.get(0) > second.get(0)) {
+                    renderable.add(cp);
                 }
-            }
-            final int atlasW = 2048;
-            final int atlasH = 2048;
-            int curX = 0;
-            int curY = 0;
-            int rowH = 0;
-            record PackPos(int u0, int v0) {}
-            final Map<Integer, PackPos> packPos = new HashMap<>(bitmaps.size());
-            for (final GlyphBitmap bm : bitmaps) {
-                final int packedW = bm.w() + ATLAS_GUTTER * 2;
-                final int packedH = bm.h() + ATLAS_GUTTER * 2;
-                if (curX + packedW > atlasW) {
-                    curX = 0;
-                    curY += rowH + 1;
-                    rowH = 0;
-                }
-                if (curY + packedH > atlasH) {
-                    break;
-                }
-                packPos.put(bm.code(), new PackPos(curX + ATLAS_GUTTER, curY + ATLAS_GUTTER));
-                if (packedH > rowH) {
-                    rowH = packedH;
-                }
-                curX += packedW + 1;
-            }
-            final NativeImage img = new NativeImage(NativeImage.Format.RGBA, atlasW, atlasH, true);
-            img.fillRect(0, 0, atlasW, atlasH, 0);
-            for (final GlyphBitmap bm : bitmaps) {
-                final PackPos pos = packPos.get(bm.code());
-                if (pos != null) {
-                    AtlasGlyphWriter.writeGrayscaleGlyphWithGutter(img, bm.pixels(), pos.u0(), pos.v0(), bm.w(), bm.h(), ATLAS_GUTTER);
-                }
-                STBTruetype.stbtt_FreeSDF(bm.pixels());
-            }
-            final String uid = this.fontId.toDebugFileName().replace("/", "_").replace(":", "_");
-            final Identifier texId = Identifier.fromNamespaceAndPath("walksylib", "msdf_atlas/" + uid);
-            final WLDynamicTexture dynTex = WLDynamicTexture.register(texId, img);
-            final IntBuffer advBuf = BufferUtils.createIntBuffer(1);
-            final IntBuffer lsbBuf = BufferUtils.createIntBuffer(1);
-            final Map<Integer, MsdfGlyph> glyphs = new HashMap<>();
-            for (final GlyphBitmap bm : bitmaps) {
-                final PackPos pos = packPos.get(bm.code());
-                if (pos == null) {
-                    continue;
-                }
-                STBTruetype.stbtt_GetCodepointHMetrics(info, bm.code(), advBuf, lsbBuf);
-                final float advance = advBuf.get(0) * scale / GLYPH_SIZE;
-                final float pLeft = bm.xoff() / (float) GLYPH_SIZE;
-                final float pTop = -bm.yoff() / (float) GLYPH_SIZE;
-                final float pRight = pLeft + bm.w() / (float) GLYPH_SIZE;
-                final float pBottom = pTop - bm.h() / (float) GLYPH_SIZE;
-                glyphs.put(bm.code(), MsdfGlyph.fromRaw(bm.code(), advance, pLeft, pTop, pRight, pBottom, pos.u0(), pos.v0(), pos.u0() + bm.w(), pos.v0() + bm.h(), atlasW, atlasH));
-            }
-            final Map<Integer, Map<Integer, Float>> kernings = new HashMap<>();
-            for (int ci = 0; ci < this.charset.length(); ci++) {
-                for (int cj = 0; cj < this.charset.length(); cj++) {
-                    final int a = this.charset.charAt(ci);
-                    final int b = this.charset.charAt(cj);
-                    final int kern = STBTruetype.stbtt_GetCodepointKernAdvance(info, a, b);
+                for (int j = 0; j < this.charset.length(); j++) {
+                    final int next = this.charset.charAt(j);
+                    final int kern = STBTruetype.stbtt_GetCodepointKernAdvance(info, cp, next);
                     if (kern != 0) {
-                        kernings.computeIfAbsent(a, key -> new HashMap<>()).put(b, kern * scale / GLYPH_SIZE);
+                        rawKernings.computeIfAbsent(cp, key -> new HashMap<>()).put(next, kern);
+                        kernings.computeIfAbsent(cp, key -> new HashMap<>()).put(next, kern * scale);
                     }
                 }
             }
-            final float onEdgeNorm = (ON_EDGE & 0xFF) / 255f;
-            return new MsdfFont(dynTex, lineHeight, descender, glyphs, kernings, onEdgeNorm, DISTANCE_RANGE, false, ttfBuf, info, this.charset);
+            final Metrics metrics = new Metrics(lineHeight, descender, advances, renderable, kernings);
+            final MsdfFont font = new MsdfFont(metrics, null, SdfSheet.ON_EDGE_VALUE, SdfSheet.DISTANCE_RANGE, false, new Outlines(ttfBuf, info, this.charset, rawKernings));
+            if (this.previous != null) {
+                this.previous.close();
+            }
+            return font;
         }
 
         private MsdfFont buildFromJson() {
@@ -673,8 +646,15 @@ public final class MsdfFont {
             final float aw = fontData.atlas().width();
             final float ah = fontData.atlas().height();
             final Map<Integer, MsdfGlyph> glyphs = new HashMap<>();
+            final Map<Integer, Float> advances = new HashMap<>();
+            final Set<Integer> renderable = new HashSet<>();
             for (final GlyphData gd : fontData.glyphs()) {
-                glyphs.put(gd.unicode(), new MsdfGlyph(gd, aw, ah));
+                final MsdfGlyph glyph = new MsdfGlyph(gd, aw, ah);
+                glyphs.put(gd.unicode(), glyph);
+                advances.put(gd.unicode(), glyph.getAdvance());
+                if (glyph.isRenderable()) {
+                    renderable.add(gd.unicode());
+                }
             }
             final Map<Integer, Map<Integer, Float>> kernings = new HashMap<>();
             if (fontData.kernings() != null) {
@@ -685,7 +665,7 @@ public final class MsdfFont {
             final float lineHeight = fontData.metrics().lineHeight();
             final float descender = fontData.metrics().descender();
             final float range = fontData.atlas().range();
-            return new MsdfFont(tex, lineHeight, descender, glyphs, kernings, 0.5f, range, true, null, null, null);
+            return new MsdfFont(new Metrics(lineHeight, descender, advances, renderable, kernings), new Sheet(tex, glyphs, null), 0.5f, range, true, null);
         }
 }
 }

@@ -199,11 +199,11 @@ public final class ColorPickerBody {
         final float textSize = OptionRowWidget.LABEL_SIZE * this.uiScale;
         final float capHeight = textSize * 0.59043f;
         final float baseline = y + rowH / 2f + capHeight * 0.5f;
-        final float labelTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize);
+        final float labelTop = Fonts.REGULAR.topForBaseline(baseline, textSize);
         final int[] values = {c.getRed(), c.getGreen(), c.getBlue()};
         for (int i = 0; i < 3; i++) {
             final float gx0 = x0 + i * (groupW + RGB_GROUP_GAP * this.uiScale);
-            Fonts.SFPRO_DISPLAY.extract(graphics, RGB_LABELS[i], gx0, labelTop, textSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+            Fonts.REGULAR.extract(graphics, RGB_LABELS[i], gx0, labelTop, textSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
             final ChannelField field = this.channelFields[i];
             field.setX(Math.round(gx0 + labelW));
             field.setY(Math.round(y));
@@ -327,9 +327,9 @@ public final class ColorPickerBody {
             final float innerWidth = Math.max(4f, this.getWidth() - 8f * ColorPickerBody.this.uiScale);
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * ColorPickerBody.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
+            final float textTop = Fonts.REGULAR.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+                Fonts.REGULAR.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }
             this.extractCaretAndSelection(graphics, "", textStartX, size, alpha, ColorPickerBody.this.uiScale);
         }
@@ -365,9 +365,9 @@ public final class ColorPickerBody {
             final float innerWidth = Math.max(4f, this.getWidth() - 10f * ColorPickerBody.this.uiScale);
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * ColorPickerBody.this.uiScale, this.getHeight() * 0.55f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
+            final float textTop = Fonts.REGULAR.topForCenter(this.getY() + this.getHeight() / 2f, size, 0.7f);
             if (!visible.isEmpty()) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, "#" + visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+                Fonts.REGULAR.extract(graphics, "#" + visible, textStartX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
             }
             this.extractCaretAndSelection(graphics, "#", textStartX, size, alpha, ColorPickerBody.this.uiScale);
         }
@@ -428,7 +428,7 @@ public final class ColorPickerBody {
         final float size = this.metrics.swatchLabelSize() * this.uiScale;
         final float capHeight = size * 0.59043f;
         final float baseline = y + this.metrics.swatchRowLabelHeight() * this.uiScale / 2f + capHeight * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, x0, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(this.metrics.swatchRowLabelColor(), alpha));
+        Fonts.REGULAR.extract(graphics, text, x0, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(this.metrics.swatchRowLabelColor(), alpha));
     }
 
     public void extractFavoritesLabel(final WLGraphics2D graphics, final float x0, final float y, final int mouseX, final int mouseY, final float alpha) {

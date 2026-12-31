@@ -139,14 +139,14 @@ public class SearchBar extends AbstractTextEditWidget {
             final int s = Math.max(this.selStart(), this.displayPos);
             final int e = Math.min(this.selEnd(), visEnd);
             if (e > s) {
-                final float x1 = snapToPhysicalPixel(snappedTextStartX + Fonts.SFPRO_DISPLAY.width(value.substring(this.displayPos, s), size));
-                final float x2 = snapToPhysicalPixel(snappedTextStartX + Fonts.SFPRO_DISPLAY.width(value.substring(this.displayPos, e), size));
+                final float x1 = snapToPhysicalPixel(snappedTextStartX + Fonts.REGULAR.width(value.substring(this.displayPos, s), size));
+                final float x2 = snapToPhysicalPixel(snappedTextStartX + Fonts.REGULAR.width(value.substring(this.displayPos, e), size));
                 graphics.fill(x1, caretTop, x2, caretBottom, ColorUtils.withAlpha(this.accentColor, 0.35f * alpha), null);
             }
         }
         this.extractLabel(graphics, alpha);
         if (focused && this.caret >= this.displayPos && this.caret <= visEnd && this.caretVisible()) {
-            final float cx = snapToPhysicalPixel(snappedTextStartX + Fonts.SFPRO_DISPLAY.width(value.substring(this.displayPos, this.caret), size));
+            final float cx = snapToPhysicalPixel(snappedTextStartX + Fonts.REGULAR.width(value.substring(this.displayPos, this.caret), size));
             graphics.fill(cx, caretTop, cx + caretWidth(this.uiScale), caretBottom, ColorUtils.withAlpha(this.textColor, alpha), null);
         }
     }
@@ -155,13 +155,13 @@ public class SearchBar extends AbstractTextEditWidget {
         final float size = this.textSize;
         final float textStartX = this.textStartX();
         final float baseline = this.getY() + this.getHeight() / 2f + size * CAP_HEIGHT_RATIO * 0.5f;
-        final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size) - 0.5F * this.uiScale;
+        final float textTop = Fonts.REGULAR.topForBaseline(baseline, size) - 0.5F * this.uiScale;
         final String visible = this.layoutText(textStartX, this.innerWidth(), size);
         if (this.text.isEmpty() && !this.isFocused()) {
-            Fonts.SFPRO_DISPLAY.extract(graphics, this.placeholder, textStartX, textTop, size, ColorUtils.withAlpha(this.placeholderColor, (1f - 0.35f * this.focusAnim) * alpha));
+            Fonts.REGULAR.extract(graphics, this.placeholder, textStartX, textTop, size, ColorUtils.withAlpha(this.placeholderColor, (1f - 0.35f * this.focusAnim) * alpha));
         }
         if (!visible.isEmpty()) {
-            Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(this.textColor, alpha));
+            Fonts.REGULAR.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(this.textColor, alpha));
         }
     }
 

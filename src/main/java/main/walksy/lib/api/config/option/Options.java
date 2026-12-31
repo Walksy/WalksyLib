@@ -144,7 +144,7 @@ public final class Options {
     }
 
     public static SimpleOptionBuilder<WLKeyMapping> ofKeybind(final String name, final WLKeyMapping keymapping) {
-        final Consumer<WLKeyMapping> setter = keymapping.isVanilla() ? null : loaded -> keymapping.rebind(loaded.currentKey());
+        final Consumer<WLKeyMapping> setter = keymapping.isVanilla() ? null : keymapping::load;
         return new SimpleOptionBuilder<>(name, () -> keymapping, keymapping, setter, WLKeyMapping.class);
     }
 }

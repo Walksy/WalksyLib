@@ -15,6 +15,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import main.walksy.lib.core.gui.modal.PopoverHost;
 import main.walksy.lib.core.gui.screen.ScreenBridge;
+import main.walksy.lib.core.gui.style.UiStyle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.joml.Matrix3x2fStack;
@@ -44,7 +45,8 @@ public abstract class WLScreen extends ScreenBridge {
     @Override
     protected void init() {
         super.init();
-        Fonts.prepareInBackground(uiScaleFactor());
+        WLRenderSystem.warmGlass(UiStyle.current());
+        Fonts.prepareMenuText(UiStyle.current(), true);
     }
 
     @Override
@@ -121,14 +123,6 @@ public abstract class WLScreen extends ScreenBridge {
         if (warming) {
             WLRenderSystem.discardFrameTime();
         }
-    }
-
-    public final void warmFrame(final WLGraphics2D graphics) {
-        this.prepareWarmFrame();
-        this.renderFrame(graphics, POINTER_AWAY, POINTER_AWAY, 0f);
-    }
-
-    protected void prepareWarmFrame() {
     }
 
     public static float uiScaleFactor() {

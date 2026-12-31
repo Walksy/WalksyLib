@@ -224,8 +224,8 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
         final float ruleLength = OLD_RULE_LENGTH * this.uiScale;
         final float gap = OLD_RULE_GAP * this.uiScale;
         final float arrowRoom = OLD_ARROW_ROOM * this.uiScale;
-        final String label = Fonts.SFPRO_DISPLAY.truncate(this.title, size, Math.max(1f, this.getWidth() - 2f * (ruleLength + gap + arrowRoom * 2f)));
-        final float half = Fonts.SFPRO_DISPLAY.width(label, size) / 2f;
+        final String label = Fonts.REGULAR.truncate(this.title, size, Math.max(1f, this.getWidth() - 2f * (ruleLength + gap + arrowRoom * 2f)));
+        final float half = Fonts.REGULAR.width(label, size) / 2f;
         OldStyle.centeredText(graphics, label, centerX, centerY, size, color);
         final float pixel = OldStyle.pixel();
         for (int side = -1; side <= 1; side += 2) {
@@ -315,7 +315,7 @@ public class OptionGroupHeaderWidget extends WLWidget implements ScrollPanel.Ext
         final float size = TEXT_SIZE * this.uiScale;
         final float capHeight = size * 0.59043f;
         final float baseline = this.getY() + (this.getHeight() - TITLE_GAP * this.uiScale) / 2f + capHeight * 0.5f;
-        final float top = Fonts.SFPRO_DISPLAY_BOLD.topForBaseline(baseline, size);
-        Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, this.title, this.getX(), top, size, ColorUtils.withAlpha(Theme.get().label(), this.headerAlpha));
+        final float top = Fonts.BOLD.topForBaseline(baseline, size);
+        Fonts.BOLD.extract(graphics, this.title, this.getX(), top, size, ColorUtils.withAlpha(Theme.get().label(), this.headerAlpha));
     }
 }

@@ -187,7 +187,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
 
     protected final float controlRoom() {
         final float labelSize = LABEL_SIZE * this.uiScale;
-        return this.getWidth() - PADDING * 2f * this.uiScale - Fonts.SFPRO_DISPLAY.width(this.option.getName(), labelSize) - labelSize * RESET_SIZE_RATIO - RESET_GAP * 2f * this.uiScale;
+        return this.getWidth() - PADDING * 2f * this.uiScale - Fonts.REGULAR.width(this.option.getName(), labelSize) - labelSize * RESET_SIZE_RATIO - RESET_GAP * 2f * this.uiScale;
     }
 
     private float descriptionWidth() {
@@ -207,7 +207,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
             StringBuilder line = new StringBuilder();
             for (final String word : paragraph.split(" ")) {
                 final String candidate = line.isEmpty() ? word : line + " " + word;
-                if (!line.isEmpty() && Fonts.SFPRO_DISPLAY.width(candidate, size) > maxWidth) {
+                if (!line.isEmpty() && Fonts.REGULAR.width(candidate, size) > maxWidth) {
                     lines.add(line.toString());
                     line = new StringBuilder(word);
                 } else {
@@ -248,7 +248,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         for (final String line : this.descriptionLines()) {
             final float lineAlpha = baseAlpha * this.fadeAt(y + lineHeight / 2f);
             if (lineAlpha > 0.001f) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, line, x, Fonts.SFPRO_DISPLAY.topForBaseline(y + size * 0.8f, size), size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), lineAlpha));
+                Fonts.REGULAR.extract(graphics, line, x, Fonts.REGULAR.topForBaseline(y + size * 0.8f, size), size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), lineAlpha));
             }
             y += lineHeight;
         }
@@ -287,10 +287,10 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
             final float labelSize = LABEL_SIZE * this.uiScale;
             final float capHeight = labelSize * 0.59043f;
             final float baseline = this.getY() + this.rowLabelHeight() / 2f + capHeight * 0.5f;
-            final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, labelSize);
+            final float textTop = Fonts.REGULAR.topForBaseline(baseline, labelSize);
             final int labelColor = available ? (this.labelColorOverride == null ? LABEL_COLOR() : this.labelColorOverride) : LABEL_COLOR_DISABLED();
-            Fonts.SFPRO_DISPLAY.extract(graphics, this.option.getName(), this.getX() + PADDING * this.uiScale, textTop, labelSize, ColorUtils.withAlpha(labelColor, this.labelAlpha(alpha)));
-            final float labelRight = this.getX() + PADDING * this.uiScale + Fonts.SFPRO_DISPLAY.width(this.option.getName(), labelSize);
+            Fonts.REGULAR.extract(graphics, this.option.getName(), this.getX() + PADDING * this.uiScale, textTop, labelSize, ColorUtils.withAlpha(labelColor, this.labelAlpha(alpha)));
+            final float labelRight = this.getX() + PADDING * this.uiScale + Fonts.REGULAR.width(this.option.getName(), labelSize);
             this.extractResetMark(graphics, labelRight, baseline - capHeight * 0.5f, labelSize, mouseX, mouseY, dt, alpha, available);
         }
         if (controlAlpha > 0.001f) {
@@ -310,7 +310,7 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         final boolean enabled = this.resetChanged.getAsBoolean();
         this.resetAnim = 1f;
         final float size = Type.CAPTION1.size() * this.uiScale;
-        final float w = Fonts.SFPRO_DISPLAY_MEDIUM.width(this.resetLabel, size) + 11f * this.uiScale;
+        final float w = Fonts.MEDIUM.width(this.resetLabel, size) + 11f * this.uiScale;
         final float h = size * 1.7f;
         final float x1 = this.getX() + this.getWidth() - this.resetRightInset * this.uiScale;
         final float x0 = x1 - w;
@@ -327,8 +327,8 @@ public abstract class OptionRowWidget<T> extends WLWidget implements ScrollPanel
         final int fill = ColorUtils.withAlpha((Math.round(fillAlpha * 255f) << 24) | ink, alpha);
         graphics.fillRoundedGradient(x0, y0, x1, y0 + h, fill, fill, fill, fill, h * 0.34f);
         final int text = ColorUtils.withAlpha(enabled ? Theme.get().label() : Theme.get().tertiaryLabel(), alpha);
-        final float top = Fonts.SFPRO_DISPLAY_MEDIUM.topForBaseline(centerY + size * 0.59043f * 0.5f, size);
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, this.resetLabel, x0 + (w - Fonts.SFPRO_DISPLAY_MEDIUM.width(this.resetLabel, size)) / 2f, top, size, text);
+        final float top = Fonts.MEDIUM.topForBaseline(centerY + size * 0.59043f * 0.5f, size);
+        Fonts.MEDIUM.extract(graphics, this.resetLabel, x0 + (w - Fonts.MEDIUM.width(this.resetLabel, size)) / 2f, top, size, text);
     }
 
     private void extractResetMark(final WLGraphics2D graphics, final float labelRight, final float centerY, final float labelSize, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {

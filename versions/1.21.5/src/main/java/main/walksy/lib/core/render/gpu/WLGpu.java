@@ -73,7 +73,7 @@ public final class WLGpu {
             case INVERT -> builder.withBlend(INVERT);
         }
         final WLPipeline pipeline = new WLPipeline(builder.build(), spec);
-        program(pipeline);
+        pipeline.valid(program(pipeline));
         PIPELINES.put(spec.name(), pipeline);
         return pipeline;
     }
@@ -117,6 +117,11 @@ public final class WLGpu {
         return !VulkanBackend.active();
     }
 
+    public static String deviceName() {
+        final String name = VulkanBackend.active() ? VulkanBackend.deviceName() : RenderSystem.getDevice().getRenderer();
+        return name == null ? "" : name;
+    }
+
     public static WLTexture mainTarget() {
         return new WLTexture(Minecraft.getInstance().getMainRenderTarget().getColorTexture(), null, false);
     }
@@ -144,20 +149,6 @@ public final class WLGpu {
             .copyTextureToTexture(target.getColorTexture(), destination.gpuTexture(), 0, 0, 0, 0, 0, target.width, target.height);
     }
 
-    public static void copyToMain(final WLTexture source) {
-        final RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
-        RenderSystem.getDevice()
-            .createCommandEncoder()
-            .copyTextureToTexture(source.gpuTexture(), target.getColorTexture(), 0, 0, 0, 0, 0, target.width, target.height);
-    }
-
-    public static void clearMainDepth() {
-        final RenderTarget target = Minecraft.getInstance().getMainRenderTarget();
-        if (target.getDepthTexture() != null) {
-            RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(target.getDepthTexture(), 1.0D);
-        }
-    }
-
     public static WLTransform transform(final Matrix4f modelView) {
         if (transformCursor == TRANSFORMS.size()) {
             TRANSFORMS.add(new WLUniformBuffer("walksylib DynamicTransforms " + transformCursor, 64));
@@ -178,13 +169,15 @@ public final class WLGpu {
             .createRenderPass(target.gpuTexture(), OptionalInt.empty()));
     }
 
-    static void program(final WLPipeline pipeline) {
+    static boolean program(final WLPipeline pipeline) {
         if (RenderSystem.getDevice() instanceof final GlDevice device) {
             final GlRenderPipeline compiled = device.getOrCompilePipeline(pipeline.pipeline());
             if (compiled.isValid()) {
                 WLUniformBlocks.configure(compiled.program(), pipeline.uniformBlocks());
             }
+            return compiled.isValid();
         }
+        return true;
     }
 
     static WLUniformBuffer defaultProjection() {

@@ -1,7 +1,9 @@
 package main.walksy.lib.core.mods;
 
 import main.walksy.lib.api.WalksyLibApi;
+import main.walksy.lib.core.WalksyLib;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.ModMetadata;
 
 import java.util.ArrayList;
 
@@ -15,8 +17,13 @@ public final class ModEntryPointList {
     public void retrieve() {
         this.entries.clear();
         FabricLoader.getInstance().getEntrypointContainers("walksylib", WalksyLibApi.class).forEach(entry -> {
-            final WalksyLibApi api = entry.getEntrypoint();
-            this.entries.add(new Mod(entry.getProvider(), api.getConfig()));
+            try {
+                final WalksyLibApi api = entry.getEntrypoint();
+                this.entries.add(new Mod(entry.getProvider(), api.getConfig()));
+            } catch (final LinkageError | RuntimeException e) {
+                final ModMetadata mod = entry.getProvider().getMetadata();
+                WalksyLib.getLogger().err(mod.getName() + " " + mod.getVersion().getFriendlyString() + " does not work with this version of Walksy Lib, so its settings were left out: " + e);
+            }
         });
     }
 

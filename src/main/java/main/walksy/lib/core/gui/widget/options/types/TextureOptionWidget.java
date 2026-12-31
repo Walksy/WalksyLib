@@ -184,7 +184,7 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
         final float previewSize = this.controlHeight(this.rowLabelHeight() * 0.8f);
         final float rowRight = this.getX() + this.getWidth() - PADDING * this.uiScale;
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        final float pillTextWidth = Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, pillTextSize);
+        final float pillTextWidth = Fonts.REGULAR.width(EDIT_LABEL, pillTextSize);
         final float pillW = pillTextWidth + EDIT_PILL_H_PADDING * 2f * this.uiScale;
         final float pillH = previewSize;
         final float pillX1 = rowRight;
@@ -232,20 +232,20 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
             final float size = 8f * this.uiScale;
             final float capHeight = size * 0.59043f;
             final float baseline = y0 + previewSize / 2f + capHeight * 0.5f;
-            final float top = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+            final float top = Fonts.REGULAR.topForBaseline(baseline, size);
             final String hint = "?";
-            final float textWidth = Fonts.SFPRO_DISPLAY.width(hint, size);
-            Fonts.SFPRO_DISPLAY.extract(graphics, hint, x0 + (previewSize - textWidth) / 2f, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+            final float textWidth = Fonts.REGULAR.width(hint, size);
+            Fonts.REGULAR.extract(graphics, hint, x0 + (previewSize - textWidth) / 2f, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
         }
     }
 
     private void extractPillLabel(final WLGraphics2D graphics, final float pillX0, final float pillY0, final float pillW, final float pillH, final float alpha) {
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        final float pillTextWidth = Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, pillTextSize);
+        final float pillTextWidth = Fonts.REGULAR.width(EDIT_LABEL, pillTextSize);
         final float pillCapHeight = pillTextSize * 0.59043f;
         final float pillBaseline = pillY0 + pillH / 2f + pillCapHeight * 0.5f;
-        final float pillTextTop = Fonts.SFPRO_DISPLAY.topForBaseline(pillBaseline, pillTextSize);
-        Fonts.SFPRO_DISPLAY.extract(graphics, EDIT_LABEL, pillX0 + (pillW - pillTextWidth) / 2f, pillTextTop, pillTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final float pillTextTop = Fonts.REGULAR.topForBaseline(pillBaseline, pillTextSize);
+        Fonts.REGULAR.extract(graphics, EDIT_LABEL, pillX0 + (pillW - pillTextWidth) / 2f, pillTextTop, pillTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private static void extractFitted(final WLGraphics2D graphics, final Identifier identifier, final int imgW, final int imgH, final int contentX, final int contentY, final int contentW, final int contentH, final float boxX, final float boxY, final float boxW, final float boxH, final float cornerRadius, final float alpha) {
@@ -362,7 +362,7 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
                 return List.of();
             }
             final float padding = 14f * uiScale;
-            return Fonts.SFPRO_DISPLAY.wrap(text, DESCRIPTION_SIZE * uiScale, panelWidth - padding * 2f);
+            return Fonts.REGULAR.wrap(text, DESCRIPTION_SIZE * uiScale, panelWidth - padding * 2f);
         }
 
         private float descriptionLineHeight(final float uiScale) {
@@ -380,9 +380,9 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
             float a;
             final float titleSize = LABEL_SIZE * uiScale;
             final float capHeight = titleSize * 0.59043f;
-            final float titleTop = Fonts.SFPRO_DISPLAY.topForBaseline(panelY + padding + capHeight, titleSize);
+            final float titleTop = Fonts.REGULAR.topForBaseline(panelY + padding + capHeight, titleSize);
             a = Materialize.enter(graphics.pose(), Materialize.stagger(reveal, section++, sections), cx, titleTop + titleSize / 2f, uiScale);
-            Fonts.SFPRO_DISPLAY.extract(graphics, TextureOptionWidget.this.option.getName(), panelX + padding, titleTop, titleSize, ColorUtils.withAlpha(LABEL_COLOR(), a));
+            Fonts.REGULAR.extract(graphics, TextureOptionWidget.this.option.getName(), panelX + padding, titleTop, titleSize, ColorUtils.withAlpha(LABEL_COLOR(), a));
             Materialize.exit(graphics.pose());
             float contentTop = titleTop + titleSize + 6f * uiScale;
             if (!descLines.isEmpty()) {
@@ -391,17 +391,17 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
                 final float descCy = contentTop + (descLines.size() * descLineHeight) / 2f;
                 a = Materialize.enter(graphics.pose(), Materialize.stagger(reveal, section++, sections), cx, descCy, uiScale);
                 for (int i = 0; i < descLines.size(); i++) {
-                    final float lineTop = Fonts.SFPRO_DISPLAY.topForBaseline(contentTop + i * descLineHeight + descSize * 0.59043f, descSize);
-                    Fonts.SFPRO_DISPLAY.extract(graphics, descLines.get(i), panelX + padding, lineTop, descSize, ColorUtils.withAlpha(Theme.get().label(), a));
+                    final float lineTop = Fonts.REGULAR.topForBaseline(contentTop + i * descLineHeight + descSize * 0.59043f, descSize);
+                    Fonts.REGULAR.extract(graphics, descLines.get(i), panelX + padding, lineTop, descSize, ColorUtils.withAlpha(Theme.get().label(), a));
                 }
                 Materialize.exit(graphics.pose());
                 contentTop += descLines.size() * descLineHeight;
             }
             final String hint = "Drop an image anywhere here, or click to browse";
             final float hintSize = titleSize * 0.85f;
-            final float hintWidth = Fonts.SFPRO_DISPLAY.width(hint, hintSize);
+            final float hintWidth = Fonts.REGULAR.width(hint, hintSize);
             final float hintBaseline = panelY + panelH - padding;
-            final float hintTop = Fonts.SFPRO_DISPLAY.topForBaseline(hintBaseline, hintSize);
+            final float hintTop = Fonts.REGULAR.topForBaseline(hintBaseline, hintSize);
             final float previewY0 = contentTop + 10f * uiScale;
             final float previewY1 = hintTop - 10f * uiScale;
             final float previewX0 = panelX + padding;
@@ -414,13 +414,13 @@ public class TextureOptionWidget extends OptionRowWidget<Identifier> {
             } else {
                 final String empty = "No image set";
                 final float emptySize = hintSize;
-                final float emptyWidth = Fonts.SFPRO_DISPLAY.width(empty, emptySize);
+                final float emptyWidth = Fonts.REGULAR.width(empty, emptySize);
                 final float emptyBaseline = previewY0 + (previewY1 - previewY0) / 2f + emptySize * 0.59043f * 0.5f;
-                Fonts.SFPRO_DISPLAY.extract(graphics, empty, panelX + (panelW - emptyWidth) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(emptyBaseline, emptySize), emptySize, ColorUtils.withAlpha(Theme.get().label(), a));
+                Fonts.REGULAR.extract(graphics, empty, panelX + (panelW - emptyWidth) / 2f, Fonts.REGULAR.topForBaseline(emptyBaseline, emptySize), emptySize, ColorUtils.withAlpha(Theme.get().label(), a));
             }
             Materialize.exit(graphics.pose());
             a = Materialize.enter(graphics.pose(), Materialize.stagger(reveal, section++, sections), cx, hintTop + hintSize / 2f, uiScale);
-            Fonts.SFPRO_DISPLAY.extract(graphics, hint, panelX + (panelW - hintWidth) / 2f, hintTop, hintSize, ColorUtils.withAlpha(Theme.get().label(), a));
+            Fonts.REGULAR.extract(graphics, hint, panelX + (panelW - hintWidth) / 2f, hintTop, hintSize, ColorUtils.withAlpha(Theme.get().label(), a));
             Materialize.exit(graphics.pose());
         }
 

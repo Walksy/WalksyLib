@@ -23,7 +23,7 @@ import main.walksy.lib.core.network.ServerOptOuts;
 import main.walksy.lib.api.config.value.WLKeyMapping;
 import main.walksy.lib.core.gui.widget.options.types.CroppedTextureOptionWidget;
 import main.walksy.lib.core.gui.widget.options.types.TextureOptionWidget;
-import main.walksy.lib.core.gui.WLScreen;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.font.Fonts;
 import main.walksy.lib.core.render.texture.Icons;
 import main.walksy.lib.core.teams.GlobalTeams;
@@ -34,7 +34,6 @@ import main.walksy.lib.api.config.option.OptionChangeLogger;
 import main.walksy.lib.api.config.value.OfflineRegistries;
 import main.walksy.lib.core.config.serialization.FavoriteColors;
 import main.walksy.lib.api.render.PreviewEntities;
-import main.walksy.lib.core.render.perf.PanelWarmup;
 import main.walksy.lib.core.mods.remote.SuggestedMods;
 import main.walksy.lib.core.config.internal.ChangelogConfig;
 import main.walksy.lib.core.config.internal.LogsConfig;
@@ -59,7 +58,6 @@ public final class WalksyLib {
     private final OfflineRegistries offlineRegistries;
     private final FavoriteColors favoriteColors;
     private final PreviewEntities previewEntities;
-    private final PanelWarmup panelWarmup;
     private final Changelog changelog;
     private final SuggestedMods suggestedMods;
     private final ChangelogConfig changelogPage;
@@ -88,7 +86,6 @@ public final class WalksyLib {
         this.offlineRegistries = new OfflineRegistries();
         this.favoriteColors = new FavoriteColors();
         this.previewEntities = new PreviewEntities();
-        this.panelWarmup = new PanelWarmup();
         this.changelog = new Changelog();
         this.suggestedMods = new SuggestedMods();
         this.changelogPage = new ChangelogConfig();
@@ -121,7 +118,7 @@ public final class WalksyLib {
 
     public void onClientReady() {
         Fonts.load();
-        Fonts.warm(WLScreen.uiScaleFactor());
+        Fonts.prepareMenuText(UiStyle.current(), false);
     }
 
     public void onClientTickEnd(final Minecraft minecraft) {
@@ -314,10 +311,6 @@ public final class WalksyLib {
 
     public PreviewEntities getPreviewEntities() {
         return this.previewEntities;
-    }
-
-    public PanelWarmup getPanelWarmup() {
-        return this.panelWarmup;
     }
 
     public Changelog getChangelog() {

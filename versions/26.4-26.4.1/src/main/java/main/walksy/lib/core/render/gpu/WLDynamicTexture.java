@@ -45,6 +45,10 @@ public final class WLDynamicTexture implements TextureHandle {
         return this.pixels;
     }
 
+    public void discardPixels() {
+        this.pixels.close();
+    }
+
     public GpuTexture getTexture() {
         return this.resources.texture();
     }

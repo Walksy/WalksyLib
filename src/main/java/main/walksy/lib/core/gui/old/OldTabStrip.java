@@ -55,7 +55,7 @@ public final class OldTabStrip extends WLWidget {
         float cursor = 0f;
         for (int i = 0; i < categories.size(); i++) {
             this.tabX[i] = cursor;
-            this.tabW[i] = Math.max(MIN_TAB_WIDTH * this.uiScale, Fonts.SFPRO_DISPLAY.width(categories.get(i).name(), size) + TAB_PADDING * 2f * this.uiScale);
+            this.tabW[i] = Math.max(MIN_TAB_WIDTH * this.uiScale, Fonts.REGULAR.width(categories.get(i).name(), size) + TAB_PADDING * 2f * this.uiScale);
             cursor += this.tabW[i] + TAB_GAP * this.uiScale;
         }
         this.total = Math.max(0f, cursor - TAB_GAP * this.uiScale);

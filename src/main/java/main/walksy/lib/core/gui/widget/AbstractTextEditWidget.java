@@ -102,14 +102,14 @@ public abstract class AbstractTextEditWidget extends WLWidget {
             final int s = Math.max(this.selStart(), this.displayPos);
             final int e = Math.min(this.selEnd(), this.lastVisibleEnd);
             if (e > s) {
-                final float x1 = snapToPhysicalPixel(snappedTextStartX + Fonts.SFPRO_DISPLAY.width(prefix + value.substring(this.displayPos, s), size));
-                final float x2 = snapToPhysicalPixel(snappedTextStartX + Fonts.SFPRO_DISPLAY.width(prefix + value.substring(this.displayPos, e), size));
+                final float x1 = snapToPhysicalPixel(snappedTextStartX + Fonts.REGULAR.width(prefix + value.substring(this.displayPos, s), size));
+                final float x2 = snapToPhysicalPixel(snappedTextStartX + Fonts.REGULAR.width(prefix + value.substring(this.displayPos, e), size));
                 graphics.fill(x1, top, x2, bottom, ColorUtils.withAlpha(SELECTION_COLOR(), 0.35f * alpha), null);
             }
         }
         if (focused && this.caret >= this.displayPos && this.caret <= this.lastVisibleEnd && this.caretVisible()) {
             final String upToCaret = prefix + value.substring(this.displayPos, this.caret);
-            final float cx = snapToPhysicalPixel(snappedTextStartX + Fonts.SFPRO_DISPLAY.width(upToCaret, size));
+            final float cx = snapToPhysicalPixel(snappedTextStartX + Fonts.REGULAR.width(upToCaret, size));
             graphics.fill(cx, top, cx + caretWidth(uiScale), bottom, ColorUtils.withAlpha(Theme.get().label(), alpha), null);
         }
     }
@@ -128,12 +128,12 @@ public abstract class AbstractTextEditWidget extends WLWidget {
         if (this.caret < this.displayPos) {
             this.displayPos = this.caret;
         }
-        while (this.displayPos < this.caret && Fonts.SFPRO_DISPLAY.width(value.substring(this.displayPos, this.caret), size) > innerWidth) {
+        while (this.displayPos < this.caret && Fonts.REGULAR.width(value.substring(this.displayPos, this.caret), size) > innerWidth) {
             this.displayPos++;
         }
         this.displayPos = Math.max(0, Math.min(this.displayPos, value.length()));
         int visEnd = this.displayPos;
-        while (visEnd < value.length() && Fonts.SFPRO_DISPLAY.width(value.substring(this.displayPos, visEnd + 1), size) <= innerWidth) {
+        while (visEnd < value.length() && Fonts.REGULAR.width(value.substring(this.displayPos, visEnd + 1), size) <= innerWidth) {
             visEnd++;
         }
         this.lastTextStartX = textStartX;
@@ -417,8 +417,8 @@ public abstract class AbstractTextEditWidget extends WLWidget {
             return pos;
         }
         for (int i = pos; i < value.length(); i++) {
-            final float wPrev = Fonts.SFPRO_DISPLAY.width(value.substring(pos, i), this.lastSize);
-            final float wFull = Fonts.SFPRO_DISPLAY.width(value.substring(pos, i + 1), this.lastSize);
+            final float wPrev = Fonts.REGULAR.width(value.substring(pos, i), this.lastSize);
+            final float wFull = Fonts.REGULAR.width(value.substring(pos, i + 1), this.lastSize);
             if (local < (wPrev + wFull) / 2f) {
                 return i;
             }

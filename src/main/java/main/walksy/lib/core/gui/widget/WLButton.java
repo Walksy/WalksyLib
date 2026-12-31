@@ -142,21 +142,21 @@ public class WLButton extends WLWidget {
             return;
         }
         final float size = this.textSize;
-        final float textWidth = Fonts.SFPRO_DISPLAY.width(this.label, size);
+        final float textWidth = Fonts.REGULAR.width(this.label, size);
         if (hovered) {
-            Fonts.SFPRO_DISPLAY.warmStretched(size);
+            Fonts.REGULAR.warmStretched(size);
         }
         final float centerX = this.getX() + this.getWidth() / 2f;
         final float centerY = this.getY() + this.getHeight() / 2f;
-        final boolean pixelated = Fonts.SFPRO_DISPLAY.pixelated(size);
-        final float tx = pixelated ? Fonts.SFPRO_DISPLAY.leftForPixelCenter(centerX, this.label, size) : centerX - textWidth / 2f;
-        final float ty = pixelated ? Fonts.SFPRO_DISPLAY.topForPixelCenter(centerY, size) : centerY - BASELINE_CENTER * size;
+        final boolean pixelated = Fonts.REGULAR.pixelated(size);
+        final float tx = pixelated ? Fonts.REGULAR.leftForPixelCenter(centerX, this.label, size) : centerX - textWidth / 2f;
+        final float ty = pixelated ? Fonts.REGULAR.topForPixelCenter(centerY, size) : centerY - BASELINE_CENTER * size;
         int color = ColorUtils.lerpColor(this.textColor, this.textColorHovered, this.hoverAnim);
         if (!this.active) {
             color = ColorUtils.withAlpha(color, 0.5f);
         }
         final int labelColor = ColorUtils.withAlpha(color, alpha);
-        ResetButton.lift(this.style.getLayer() > PopoverHost.PANEL_LAYER, this.style.getLayer(), () -> this.stretchContent(() -> Fonts.SFPRO_DISPLAY.extract(graphics, this.label, tx, ty, size, labelColor)));
+        ResetButton.lift(this.style.getLayer() > PopoverHost.PANEL_LAYER, this.style.getLayer(), () -> this.stretchContent(() -> Fonts.REGULAR.extract(graphics, this.label, tx, ty, size, labelColor)));
     }
 
     @Override

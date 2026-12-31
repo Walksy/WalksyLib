@@ -170,17 +170,17 @@ public class ModWidget extends WLWidget {
         }
         final float maxWidth = Math.max(0f, this.getX() + this.getWidth() - this.iconGap - textX);
         final String full = this.label != null ? this.label : this.mod.getDisplayName();
-        final float fullWidth = Fonts.SFPRO_DISPLAY.width(full, this.textSize);
+        final float fullWidth = Fonts.REGULAR.width(full, this.textSize);
         final boolean scrolling = fullWidth > maxWidth + 0.5f && (hovered || selected);
         this.marqueeClock = scrolling ? this.marqueeClock + dt : 0f;
         final float capHeight = this.textSize * 0.59043f;
         final float baseline = this.getY() + this.getHeight() / 2f + capHeight * 0.5f;
-        final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, this.textSize);
+        final float textTop = Fonts.REGULAR.topForBaseline(baseline, this.textSize);
         final int color = ColorUtils.withAlpha(this.labelColor.getAsInt(), alpha);
         if (scrolling) {
             this.extractMarquee(graphics, full, fullWidth, textX, maxWidth, textTop, color);
         } else {
-            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(full, this.textSize, maxWidth), textX, textTop, this.textSize, color);
+            Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(full, this.textSize, maxWidth), textX, textTop, this.textSize, color);
         }
     }
 
@@ -197,10 +197,10 @@ public class ModWidget extends WLWidget {
             WLRenderSystem.beginMotion();
         }
         try {
-            Fonts.SFPRO_DISPLAY.extract(graphics, text, x - offset, top, this.textSize, color);
+            Fonts.REGULAR.extract(graphics, text, x - offset, top, this.textSize, color);
             final float trailing = x - offset + travel;
             if (trailing < right) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, text, trailing, top, this.textSize, color);
+                Fonts.REGULAR.extract(graphics, text, trailing, top, this.textSize, color);
             }
         } finally {
             if (moving) {

@@ -94,6 +94,11 @@ public final class WLGpu {
         return true;
     }
 
+    public static String deviceName() {
+        final String name = RenderSystem.getDevice().getDeviceInfo().name();
+        return name == null ? "" : name;
+    }
+
     public static WLTexture mainTarget() {
         final RenderTarget target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         return new WLTexture(target.getColorTexture(), target.getColorTextureView(), null, false);

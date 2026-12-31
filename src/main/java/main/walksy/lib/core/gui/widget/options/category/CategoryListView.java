@@ -63,9 +63,9 @@ final class CategoryListView {
     float preferredWidth() {
         float widest = 0f;
         for (final Category category : this.categories) {
-            widest = Math.max(widest, Fonts.SFPRO_DISPLAY.width(category.name(), this.textSize()));
+            widest = Math.max(widest, Fonts.REGULAR.width(category.name(), this.textSize()));
         }
-        return Math.min(widest, Fonts.SFPRO_DISPLAY.width(WIDTH_REFERENCE, this.textSize())) + TEXT_INSET * this.uiScale * 2f;
+        return Math.min(widest, Fonts.REGULAR.width(WIDTH_REFERENCE, this.textSize())) + TEXT_INSET * this.uiScale * 2f;
     }
 
     float preferredHeight() {
@@ -124,7 +124,7 @@ final class CategoryListView {
             final float baseline = ry0 + rowH / 2f + capHeight * 0.5f;
             final float brightness = Math.max(this.hoverAnim[i], current ? 1f : 0f);
             final float colorAlpha = DIM_ALPHA + (1f - DIM_ALPHA) * brightness;
-            final var font = current ? Fonts.SFPRO_DISPLAY_MEDIUM : Fonts.SFPRO_DISPLAY;
+            final var font = current ? Fonts.MEDIUM : Fonts.REGULAR;
             final String label = this.marquee(category.name(), w - TEXT_INSET * this.uiScale * 2f, font, size);
             font.extract(graphics, label, x + TEXT_INSET * this.uiScale, font.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().label(), reveal * colorAlpha));
         }
@@ -134,7 +134,7 @@ final class CategoryListView {
             final float noticeSize = this.textSize() * 0.9f;
             final String text = hidden + " more";
             final float baseline = ry0 + rowH / 2f + noticeSize * 0.59043f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, text, x + TEXT_INSET * this.uiScale, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, noticeSize), noticeSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), reveal));
+            Fonts.REGULAR.extract(graphics, text, x + TEXT_INSET * this.uiScale, Fonts.REGULAR.topForBaseline(baseline, noticeSize), noticeSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), reveal));
         }
     }
 

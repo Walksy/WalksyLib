@@ -61,8 +61,8 @@ public final class WLGpu {
         final RenderPipeline built = builder.withVertexFormat(vertexFormat(spec.format()), VertexFormat.Mode.QUADS)
             .withColorTargetState(colorTarget(spec.blend()))
             .build();
-        RenderSystem.getDevice().precompilePipeline(built);
-        final WLPipeline pipeline = new WLPipeline(built);
+        final boolean valid = RenderSystem.getDevice().precompilePipeline(built).isValid();
+        final WLPipeline pipeline = new WLPipeline(built, valid);
         PIPELINES.put(spec.name(), pipeline);
         return pipeline;
     }
@@ -94,6 +94,11 @@ public final class WLGpu {
 
     public static boolean renderTargetsBottomUp() {
         return !VULKANMOD;
+    }
+
+    public static String deviceName() {
+        final String name = RenderSystem.getDevice().getRenderer();
+        return name == null ? "" : name;
     }
 
     public static WLTexture mainTarget() {

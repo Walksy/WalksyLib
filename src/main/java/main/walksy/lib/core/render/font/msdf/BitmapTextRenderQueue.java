@@ -181,15 +181,15 @@ public final class BitmapTextRenderQueue {
     }
 
     public static void flushEarly(final WLTexture target) {
-        render(EARLY, new WLTexture[] {target}, true, EARLY_VERTS, WLRenderSystem.earlyTextBounds());
+        render(EARLY, target, true, EARLY_VERTS, WLRenderSystem.earlyTextBounds());
     }
 
     public static void flushContent(final WLTexture overlay) {
-        render(CONTENT, new WLTexture[] {overlay}, true, CONTENT_VERTS, WLRenderSystem.contentBounds());
+        render(CONTENT, overlay, true, CONTENT_VERTS, WLRenderSystem.contentBounds());
     }
 
     public static void flushPopoverContent(final WLTexture overlay) {
-        render(POPOVER, new WLTexture[] {overlay}, true, POPOVER_VERTS, WLRenderSystem.popoverContentBounds());
+        render(POPOVER, overlay, true, POPOVER_VERTS, WLRenderSystem.popoverContentBounds());
     }
 
     public static void flush() {
@@ -205,18 +205,18 @@ public final class BitmapTextRenderQueue {
             QUEUE.addAll(0, POPOVER);
             POPOVER.clear();
         }
-        render(QUEUE, new WLTexture[] {WLRenderSystem.mainTarget()}, true, TAIL_VERTS, null);
+        render(QUEUE, null, true, TAIL_VERTS, null);
     }
 
     public static void flushDev() {
-        render(DEV, new WLTexture[] {WLRenderSystem.mainTarget()}, true, DEV_VERTS, null);
+        render(DEV, null, true, DEV_VERTS, null);
     }
 
     public static void flushTop() {
-        render(TOP, new WLTexture[] {WLRenderSystem.mainTarget()}, true, TOP_VERTS, null);
+        render(TOP, null, true, TOP_VERTS, null);
     }
 
-    private static void render(final List<Item> queue, final WLTexture[] targets, final boolean ownProjection, final WLVertexBuffer vertexSlot, @Nullable final OverlayBounds bounds) {
+    private static void render(final List<Item> queue, @Nullable final WLTexture overlay, final boolean ownProjection, final WLVertexBuffer vertexSlot, @Nullable final OverlayBounds bounds) {
         if (queue.isEmpty()) {
             return;
         }
@@ -284,34 +284,33 @@ public final class BitmapTextRenderQueue {
         }
         final int targetHeightPx = WLRenderSystem.targetHeight();
         final WLUniformBuffer projection = ownProjection ? MsdfRenderQueue.guiProjection() : null;
-        for (final WLTexture target : targets) {
-            if (WalksyLibConstants.DEV_BUILD) {
-                UiProfiler.count(UiProfiler.Counter.RENDER_PASSES, 1L);
-            }
-            try (final WLPass pass = WLRenderSystem.pass(PASS_LABEL, target)) {
-                for (final Group group : groups) {
-                    int[] rect = null;
-                    if (group.scissor() != null) {
-                        rect = DevicePixels.scissorToRenderPass(group.scissor(), targetHeightPx);
-                        if (rect == null) {
-                            continue;
-                        }
+        final WLTexture target = overlay != null ? overlay : WLRenderSystem.mainTarget();
+        if (WalksyLibConstants.DEV_BUILD) {
+            UiProfiler.count(UiProfiler.Counter.RENDER_PASSES, 1L);
+        }
+        try (final WLPass pass = WLRenderSystem.pass(PASS_LABEL, target)) {
+            for (final Group group : groups) {
+                int[] rect = null;
+                if (group.scissor() != null) {
+                    rect = DevicePixels.scissorToRenderPass(group.scissor(), targetHeightPx);
+                    if (rect == null) {
+                        continue;
                     }
-                    pass.pipeline(group.atlas().pixelArt() ? BitmapTextPipeline.pixel() : group.stretched() ? BitmapTextPipeline.stretched() : BitmapTextPipeline.get());
-                    if (ownProjection) {
-                        pass.uniform("Projection", projection);
-                    } else {
-                        pass.defaultUniforms();
-                    }
-                    pass.transforms(transform);
-                    pass.texture("Sampler0", WLRenderSystem.texture(group.atlas().texture()), group.smooth() || !group.atlas().pixelArt() && group.stretched() ? WLFilter.LINEAR : WLFilter.NEAREST);
-                    if (rect != null) {
-                        pass.scissor(rect[0], rect[1], rect[2], rect[3]);
-                    } else {
-                        pass.noScissor();
-                    }
-                    pass.drawQuads(vertexSlot, group.byteOffset(), group.byteLength(), group.totalGlyphs() * 4);
                 }
+                pass.pipeline(group.atlas().pixelArt() ? BitmapTextPipeline.pixel() : group.stretched() ? BitmapTextPipeline.stretched() : BitmapTextPipeline.get());
+                if (ownProjection) {
+                    pass.uniform("Projection", projection);
+                } else {
+                    pass.defaultUniforms();
+                }
+                pass.transforms(transform);
+                pass.texture("Sampler0", WLRenderSystem.texture(group.atlas().texture()), group.smooth() || !group.atlas().pixelArt() && group.stretched() ? WLFilter.LINEAR : WLFilter.NEAREST);
+                if (rect != null) {
+                    pass.scissor(rect[0], rect[1], rect[2], rect[3]);
+                } else {
+                    pass.noScissor();
+                }
+                pass.drawQuads(vertexSlot, group.byteOffset(), group.byteLength(), group.totalGlyphs() * 4);
             }
         }
         queue.clear();

@@ -96,11 +96,11 @@ public class OptionPageWidget extends WLWidget {
         final float labelRight = rightX - LABEL_GAP * this.uiScale;
         final float room = Math.max(4f, labelRight - labelLeft);
         final float size = Math.min(LABEL_SIZE * this.uiScale, h * 0.55f);
-        final String label = Fonts.SFPRO_DISPLAY.truncate(current == null ? "" : current, size, room);
-        final float textWidth = Fonts.SFPRO_DISPLAY.width(label, size);
+        final String label = Fonts.REGULAR.truncate(current == null ? "" : current, size, room);
+        final float textWidth = Fonts.REGULAR.width(label, size);
         final float textX = labelLeft + (room - textWidth) / 2f;
         final float baseline = this.getY() + h / 2f + size * 0.59043f * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, label, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(available ? LABEL_COLOR() : LABEL_COLOR_DISABLED(), alpha));
+        Fonts.REGULAR.extract(graphics, label, textX, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(available ? LABEL_COLOR() : LABEL_COLOR_DISABLED(), alpha));
     }
 
     private void extractArrow(final WLGraphics2D graphics, final WLButton button, final float rotationDegrees, final float x, final float y, final float size, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available, final boolean hoverEnabled) {

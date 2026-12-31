@@ -42,16 +42,16 @@ public class HiddenOptionsWidget extends WLWidget {
         final float x = this.getX();
         Icons.INFO.extractCentered(graphics, x + iconSize / 2f, cy, iconSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha), 0f);
         final float textX = x + iconSize + ICON_GAP * this.uiScale;
-        final float top = Fonts.SFPRO_DISPLAY.topForBaseline(cy + size * CAP_HEIGHT_RATIO * 0.5f, size);
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, this.title, textX, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        final float top = Fonts.REGULAR.topForBaseline(cy + size * CAP_HEIGHT_RATIO * 0.5f, size);
+        Fonts.MEDIUM.extract(graphics, this.title, textX, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
         if (this.detail == null || this.detail.isEmpty()) {
             return;
         }
-        final float detailX = textX + Fonts.SFPRO_DISPLAY_MEDIUM.width(this.title, size) + ICON_GAP * this.uiScale;
+        final float detailX = textX + Fonts.MEDIUM.width(this.title, size) + ICON_GAP * this.uiScale;
         final float room = this.getX() + this.getWidth() - detailX;
         if (room <= 0f) {
             return;
         }
-        Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(this.detail, size, room), detailX, top, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+        Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(this.detail, size, room), detailX, top, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
     }
 }

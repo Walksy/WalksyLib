@@ -21,6 +21,10 @@ final class VulkanModRenderer {
     static void makeReadable(final int id) {
     }
 
+    static String deviceName() {
+        return "";
+    }
+
     static int textureWidth(final int id) {
         return 0;
     }

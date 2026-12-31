@@ -8,6 +8,8 @@ import main.walksy.lib.core.render.font.msdf.MsdfRenderQueue;
 import main.walksy.lib.core.render.glass.LiquidGlassComposite;
 import main.walksy.lib.core.render.glass.LiquidGlassPrecomputeRuntime;
 import main.walksy.lib.core.render.glass.LiquidGlassUniforms;
+import main.walksy.lib.core.gui.style.UiStyle;
+import main.walksy.lib.core.render.glass.SimpleGlass;
 import main.walksy.lib.core.render.glass.runtime.LiquidGlassAnim;
 import main.walksy.lib.core.render.gpu.WLFilter;
 import main.walksy.lib.core.render.gpu.WLGpu;
@@ -44,11 +46,13 @@ public final class WLRenderSystem {
     private static float frameDeltaSeconds;
     private static long lastFrameNanos = -1L;
     private static int motionDepth;
+    private static boolean glassWarmed;
     private static final List<WLElement> HUD_TEXT = new ArrayList<>();
     private static GuiContext hudTextContext;
     private static long frameId;
     private static boolean presentHookSeen;
     private static boolean frameEndHookSeen;
+    private static boolean glassRendered;
     private static boolean topDeferred;
 
     private WLRenderSystem() {
@@ -130,13 +134,25 @@ public final class WLRenderSystem {
         CURSORS.apply(graphics);
     }
 
-    public static void warmGlass() {
+    public static void warmGlass(final UiStyle style) {
+        if (style == UiStyle.OLD || glassWarmed || !SimpleGlass.canWarmUp()) {
+            return;
+        }
+        glassWarmed = true;
         LiquidGlassComposite.requestWarmup();
         CONTENT_STRATUM.warmPipelines();
     }
 
     public static void renderGlass() {
+        glassRendered = true;
         LiquidGlassComposite.renderMain();
+    }
+
+    public static void renderSkippedGlass() {
+        if (!glassRendered) {
+            LiquidGlassComposite.renderMain();
+        }
+        glassRendered = false;
     }
 
     public static void renderGlassTop() {
@@ -329,6 +345,10 @@ public final class WLRenderSystem {
         return WLGpu.withFilter(texture, filter);
     }
 
+    public static String deviceName() {
+        return WLGpu.deviceName();
+    }
+
     public static WLTexture mainTarget() {
         return WLGpu.mainTarget();
     }
@@ -347,10 +367,6 @@ public final class WLRenderSystem {
 
     public static void copyMainTo(final WLTexture destination) {
         WLGpu.copyMainTo(destination);
-    }
-
-    public static boolean supportsTextureCopy() {
-        return !VULKANMOD;
     }
 
     public static boolean vulkanMod() {

@@ -9,6 +9,10 @@ public final class WLPipeline {
         this.pipeline = pipeline;
     }
 
+    public boolean valid() {
+        return true;
+    }
+
     public RenderPipeline pipeline() {
         return this.pipeline;
     }

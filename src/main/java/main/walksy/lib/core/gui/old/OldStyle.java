@@ -155,15 +155,15 @@ public final class OldStyle {
     }
 
     public static void centeredText(final WLGraphics2D graphics, final String text, final float centerX, final float centerY, final float size, final int color) {
-        final float x = Fonts.SFPRO_DISPLAY.pixelated(size) ? Fonts.SFPRO_DISPLAY.leftForPixelCenter(centerX, text, size) : centerX - Fonts.SFPRO_DISPLAY.width(text, size) / 2f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, x, textTop(centerY, size), size, color);
+        final float x = Fonts.REGULAR.pixelated(size) ? Fonts.REGULAR.leftForPixelCenter(centerX, text, size) : centerX - Fonts.REGULAR.width(text, size) / 2f;
+        Fonts.REGULAR.extract(graphics, text, x, textTop(centerY, size), size, color);
     }
 
     public static float textTop(final float centerY, final float size) {
-        if (Fonts.SFPRO_DISPLAY.pixelated(size)) {
-            return Fonts.SFPRO_DISPLAY.topForPixelCenter(centerY, size);
+        if (Fonts.REGULAR.pixelated(size)) {
+            return Fonts.REGULAR.topForPixelCenter(centerY, size);
         }
-        return Fonts.SFPRO_DISPLAY.topForBaseline(centerY + size * CAP_HEIGHT_RATIO * 0.5f, size);
+        return Fonts.REGULAR.topForBaseline(centerY + size * CAP_HEIGHT_RATIO * 0.5f, size);
     }
 
     public static void arrow(final WLGraphics2D graphics, final float centerX, final float centerY, final boolean right, final int color) {

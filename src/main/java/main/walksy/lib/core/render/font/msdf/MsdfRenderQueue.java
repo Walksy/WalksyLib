@@ -120,15 +120,15 @@ public final class MsdfRenderQueue {
     }
 
     public static void flushEarly(final WLTexture target) {
-        render(EARLY, new WLTexture[] {target}, true, EARLY_VERTS, WLRenderSystem.earlyTextBounds());
+        render(EARLY, target, true, EARLY_VERTS, WLRenderSystem.earlyTextBounds());
     }
 
     public static void flushContent(final WLTexture overlay) {
-        render(CONTENT, new WLTexture[] {overlay}, true, CONTENT_VERTS, WLRenderSystem.contentBounds());
+        render(CONTENT, overlay, true, CONTENT_VERTS, WLRenderSystem.contentBounds());
     }
 
     public static void flushPopoverContent(final WLTexture overlay) {
-        render(POPOVER, new WLTexture[] {overlay}, true, POPOVER_VERTS, WLRenderSystem.popoverContentBounds());
+        render(POPOVER, overlay, true, POPOVER_VERTS, WLRenderSystem.popoverContentBounds());
     }
 
     public static void flush() {
@@ -144,15 +144,15 @@ public final class MsdfRenderQueue {
             QUEUE.addAll(0, POPOVER);
             POPOVER.clear();
         }
-        render(QUEUE, new WLTexture[] {WLRenderSystem.mainTarget()}, true, TAIL_VERTS, null);
+        render(QUEUE, null, true, TAIL_VERTS, null);
     }
 
     public static void flushDev() {
-        render(DEV, new WLTexture[] {WLRenderSystem.mainTarget()}, true, DEV_VERTS, null);
+        render(DEV, null, true, DEV_VERTS, null);
     }
 
     public static void flushTop() {
-        render(TOP, new WLTexture[] {WLRenderSystem.mainTarget()}, true, TOP_VERTS, null);
+        render(TOP, null, true, TOP_VERTS, null);
     }
 
     static WLUniformBuffer guiProjection() {
@@ -166,7 +166,7 @@ public final class MsdfRenderQueue {
         return projectionUbo;
     }
 
-    private static void render(final List<Item> queue, final WLTexture[] targets, final boolean ownProjection, final WLVertexBuffer vertexSlot, @Nullable final OverlayBounds bounds) {
+    private static void render(final List<Item> queue, @Nullable final WLTexture overlay, final boolean ownProjection, final WLVertexBuffer vertexSlot, @Nullable final OverlayBounds bounds) {
         if (queue.isEmpty()) {
             return;
         }
@@ -191,7 +191,7 @@ public final class MsdfRenderQueue {
             final List<Item> items = entry.getValue();
             int totalGlyphs = 0;
             for (final Item it : items) {
-                totalGlyphs += font.countRenderable(it.text());
+                totalGlyphs += font.countSheetGlyphs(it.text());
             }
             if (totalGlyphs == 0) {
                 continue;
@@ -219,35 +219,34 @@ public final class MsdfRenderQueue {
         }
         final int targetHeightPx = WLRenderSystem.targetHeight();
         final WLUniformBuffer projection = ownProjection ? guiProjection() : null;
-        for (final WLTexture target : targets) {
-            if (WalksyLibConstants.DEV_BUILD) {
-                UiProfiler.count(UiProfiler.Counter.RENDER_PASSES, 1L);
-            }
-            try (final WLPass pass = WLRenderSystem.pass(PASS_LABEL, target)) {
-                for (final Group group : groups) {
-                    int[] rect = null;
-                    if (group.scissor() != null) {
-                        rect = DevicePixels.scissorToRenderPass(group.scissor(), targetHeightPx);
-                        if (rect == null) {
-                            continue;
-                        }
+        final WLTexture target = overlay != null ? overlay : WLRenderSystem.mainTarget();
+        if (WalksyLibConstants.DEV_BUILD) {
+            UiProfiler.count(UiProfiler.Counter.RENDER_PASSES, 1L);
+        }
+        try (final WLPass pass = WLRenderSystem.pass(PASS_LABEL, target)) {
+            for (final Group group : groups) {
+                int[] rect = null;
+                if (group.scissor() != null) {
+                    rect = DevicePixels.scissorToRenderPass(group.scissor(), targetHeightPx);
+                    if (rect == null) {
+                        continue;
                     }
-                    pass.pipeline(MsdfPipeline.get());
-                    if (ownProjection) {
-                        pass.uniform("Projection", projection);
-                    } else {
-                        pass.defaultUniforms();
-                    }
-                    pass.transforms(transform);
-                    pass.uniform("MsdfParams", group.font().getParamsUbo());
-                    pass.texture("Sampler0", WLRenderSystem.texture(group.font().getTexture()), WLFilter.LINEAR);
-                    if (rect != null) {
-                        pass.scissor(rect[0], rect[1], rect[2], rect[3]);
-                    } else {
-                        pass.noScissor();
-                    }
-                    pass.drawQuads(vertexSlot, group.byteOffset(), group.byteLength(), group.totalGlyphs() * 4);
                 }
+                pass.pipeline(MsdfPipeline.get());
+                if (ownProjection) {
+                    pass.uniform("Projection", projection);
+                } else {
+                    pass.defaultUniforms();
+                }
+                pass.transforms(transform);
+                pass.uniform("MsdfParams", group.font().getParamsUbo());
+                pass.texture("Sampler0", WLRenderSystem.texture(group.font().getTexture()), WLFilter.LINEAR);
+                if (rect != null) {
+                    pass.scissor(rect[0], rect[1], rect[2], rect[3]);
+                } else {
+                    pass.noScissor();
+                }
+                pass.drawQuads(vertexSlot, group.byteOffset(), group.byteLength(), group.totalGlyphs() * 4);
             }
         }
         queue.clear();

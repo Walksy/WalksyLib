@@ -303,7 +303,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         final float previewSize = this.controlHeight(this.rowLabelHeight() * 0.8f);
         final float rowRight = this.getX() + this.getWidth() - PADDING * this.uiScale;
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        final float pillTextWidth = Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, pillTextSize);
+        final float pillTextWidth = Fonts.REGULAR.width(EDIT_LABEL, pillTextSize);
         final float pillW = pillTextWidth + EDIT_PILL_H_PADDING * 2f * this.uiScale;
         final float pillH = previewSize;
         final float pillX1 = rowRight;
@@ -315,7 +315,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         this.pillH = pillH;
         float hudW = 0f;
         if (this.hasHudSpace()) {
-            hudW = Fonts.SFPRO_DISPLAY.width(HUD_LABEL, pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
+            hudW = Fonts.REGULAR.width(HUD_LABEL, pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
         }
         this.hudPillW = hudW;
         this.hudPillX0 = pillX0 - EDIT_PILL_GAP * this.uiScale - hudW;
@@ -362,10 +362,10 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
             .hover(this.hudHoverAnim)
             .extract();
         final float hudTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        final float hudTextWidth = Fonts.SFPRO_DISPLAY.width(HUD_LABEL, hudTextSize);
+        final float hudTextWidth = Fonts.REGULAR.width(HUD_LABEL, hudTextSize);
         final float capHeight = hudTextSize * 0.59043f;
         final float baseline = pillY0 + pillH / 2f + capHeight * 0.5f;
-        this.hudFeel.content(graphics, () -> Fonts.SFPRO_DISPLAY.extract(graphics, HUD_LABEL, this.hudPillX0 + (this.hudPillW - hudTextWidth) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, hudTextSize), hudTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha)));
+        this.hudFeel.content(graphics, () -> Fonts.REGULAR.extract(graphics, HUD_LABEL, this.hudPillX0 + (this.hudPillW - hudTextWidth) / 2f, Fonts.REGULAR.topForBaseline(baseline, hudTextSize), hudTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha)));
     }
 
     private boolean hasHudSpace() {
@@ -378,11 +378,11 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
 
     private void extractEditPillLabel(final WLGraphics2D graphics, final float alpha) {
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        final float pillTextWidth = Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, pillTextSize);
+        final float pillTextWidth = Fonts.REGULAR.width(EDIT_LABEL, pillTextSize);
         final float capHeight = pillTextSize * 0.59043f;
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
-        final float pillTextTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, pillTextSize);
-        Fonts.SFPRO_DISPLAY.extract(graphics, EDIT_LABEL, this.pillX0 + (this.pillW - pillTextWidth) / 2f, pillTextTop, pillTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final float pillTextTop = Fonts.REGULAR.topForBaseline(baseline, pillTextSize);
+        Fonts.REGULAR.extract(graphics, EDIT_LABEL, this.pillX0 + (this.pillW - pillTextWidth) / 2f, pillTextTop, pillTextSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private static void extractAnimationFitted(final WLGraphics2D graphics, final PixelGridAnimation anim, final float boxX, final float boxY, final float boxW, final float boxH) {
@@ -538,7 +538,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         if (text == null || text.isEmpty()) {
             return List.of();
         }
-        return Fonts.SFPRO_DISPLAY.wrap(text, DESCRIPTION_SIZE * this.uiScale, panelWidth - this.pad() * 2f);
+        return Fonts.REGULAR.wrap(text, DESCRIPTION_SIZE * this.uiScale, panelWidth - this.pad() * 2f);
     }
 
     private float pickerSwatchSize(final int panelW) {
@@ -594,7 +594,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         final float previewY0 = panelY + this.pad();
         final float titleSize = Type.HEADLINE.size() * scale;
         final float capHeight = titleSize * 0.59043f;
-        final float titleTop = Fonts.SFPRO_DISPLAY_BOLD.topForBaseline(previewY0 + capHeight, titleSize);
+        final float titleTop = Fonts.BOLD.topForBaseline(previewY0 + capHeight, titleSize);
         final float descTop = titleTop + titleSize + 4f * scale;
         final List<String> descLines = this.descriptionLines(Math.round(panelW - previewSize - this.gap()));
         final float descLineHeight = Type.FOOTNOTE.lineHeight() * scale;
@@ -771,11 +771,11 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
             float a;
             final float headerCy = l.previewY0() + l.previewSize() / 2f;
             a = Materialize.enter(pose, Materialize.stagger(reveal, section++, sections), cx, headerCy, PixelGridAnimationOptionWidget.this.uiScale);
-            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, PixelGridAnimationOptionWidget.this.option.getName(), x0, l.titleTop(), l.titleSize(), ColorUtils.withAlpha(LABEL_COLOR(), a));
+            Fonts.BOLD.extract(graphics, PixelGridAnimationOptionWidget.this.option.getName(), x0, l.titleTop(), l.titleSize(), ColorUtils.withAlpha(LABEL_COLOR(), a));
             final float descSize = Type.FOOTNOTE.size() * PixelGridAnimationOptionWidget.this.uiScale;
             for (int i = 0; i < l.descLines().size(); i++) {
-                final float lineTop = Fonts.SFPRO_DISPLAY.topForBaseline(l.descTop() + i * l.descLineHeight() + descSize * 0.59043f, descSize);
-                Fonts.SFPRO_DISPLAY.extract(graphics, l.descLines().get(i), x0, lineTop, descSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
+                final float lineTop = Fonts.REGULAR.topForBaseline(l.descTop() + i * l.descLineHeight() + descSize * 0.59043f, descSize);
+                Fonts.REGULAR.extract(graphics, l.descLines().get(i), x0, lineTop, descSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
             }
             final float previewX = panelX + l.previewX0();
             graphics.glass()
@@ -829,9 +829,9 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
             this.extractFrameButtonIcon(graphics, Icons.PASTE, PixelGridAnimationOptionWidget.this.pasteFrameButton, a * (frameClipboard != null ? 1f : DISABLED_ICON_ALPHA), 0f, OUTLINE_ICON_RATIO);
             final String frameLabel = "Frame " + (PixelGridAnimationOptionWidget.this.selectedFrame + 1) + " of " + frames.size();
             final float counterSize = Type.CAPTION1.size() * PixelGridAnimationOptionWidget.this.uiScale;
-            final float counterW = Fonts.SFPRO_DISPLAY.width(frameLabel, counterSize);
+            final float counterW = Fonts.REGULAR.width(frameLabel, counterSize);
             final float counterBaseline = l.actionY0() + actionH / 2f + counterSize * 0.59043f / 2f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, frameLabel, cx - counterW / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(counterBaseline, counterSize), counterSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
+            Fonts.REGULAR.extract(graphics, frameLabel, cx - counterW / 2f, Fonts.REGULAR.topForBaseline(counterBaseline, counterSize), counterSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
             Materialize.exit(pose);
             final float thumbSize = l.stripThumb();
             final float buttonsReserve = FRAME_BUTTONS_RESERVE * PixelGridAnimationOptionWidget.this.uiScale;
@@ -962,7 +962,7 @@ public class PixelGridAnimationOptionWidget extends OptionRowWidget<PixelGridAni
         private void extractCardRowLabel(final WLGraphics2D graphics, final String text, final float x, final float rowY, final float rowH, final float size, final float alpha) {
             final float cap = size * 0.59043f;
             final float baseline = rowY + rowH / 2f + cap * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, text, x, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+            Fonts.REGULAR.extract(graphics, text, x, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         }
 
         @Override

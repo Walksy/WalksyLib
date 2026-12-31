@@ -257,7 +257,7 @@ public class CategoryTabBar extends WLWidget {
         final float size = TEXT_SIZE * uiScale;
         float total = OUTER_PADDING_X * uiScale * 2f;
         for (final Category category : categories) {
-            total += Fonts.SFPRO_DISPLAY_MEDIUM.width(category.name(), size) + SEGMENT_PADDING_X * 2f * uiScale;
+            total += Fonts.MEDIUM.width(category.name(), size) + SEGMENT_PADDING_X * 2f * uiScale;
         }
         return total;
     }
@@ -276,7 +276,7 @@ public class CategoryTabBar extends WLWidget {
         final float size = TEXT_SIZE * this.uiScale;
         float cursor = this.getX() + OUTER_PADDING_X * this.uiScale;
         for (int i = 0; i < this.categories.size(); i++) {
-            final float textWidth = Fonts.SFPRO_DISPLAY_MEDIUM.width(this.categories.get(i).name(), size);
+            final float textWidth = Fonts.MEDIUM.width(this.categories.get(i).name(), size);
             final float segW = textWidth + SEGMENT_PADDING_X * 2f * this.uiScale;
             this.segmentX[i] = cursor;
             this.segmentW[i] = segW;
@@ -469,14 +469,14 @@ public class CategoryTabBar extends WLWidget {
         final float size = TEXT_SIZE * this.uiScale;
         final float capHeight = size * CAP_HEIGHT_RATIO;
         final float centerY = this.getY() + this.getHeight() / 2f;
-        final float top = Fonts.SFPRO_DISPLAY_MEDIUM.topForBaseline(centerY + capHeight * 0.5f, size);
+        final float top = Fonts.MEDIUM.topForBaseline(centerY + capHeight * 0.5f, size);
         final int selected = this.solidAccent ? this.selectedIndex() : -1;
         for (int i = 0; i < this.categories.size(); i++) {
             final String name = this.categories.get(i).name();
-            final float textWidth = Fonts.SFPRO_DISPLAY_MEDIUM.width(name, size);
+            final float textWidth = Fonts.MEDIUM.width(name, size);
             final float textX = this.segmentX[i] + (this.segmentW[i] - textWidth) / 2f;
             final int color = i == selected ? Theme.get().accent() : LABEL_COLOR();
-            Fonts.SFPRO_DISPLAY_MEDIUM.extractUnshadowed(graphics, name, textX, top, size, ColorUtils.withAlpha(color, alpha));
+            Fonts.MEDIUM.extractUnshadowed(graphics, name, textX, top, size, ColorUtils.withAlpha(color, alpha));
         }
     }
 

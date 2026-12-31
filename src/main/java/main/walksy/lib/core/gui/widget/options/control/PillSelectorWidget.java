@@ -111,7 +111,7 @@ public final class PillSelectorWidget<T> {
     private float widestValueWidth(final float textSize) {
         float widest = 0f;
         for (final T v : this.values) {
-            widest = Math.max(widest, Fonts.SFPRO_DISPLAY.width(this.label.apply(v), textSize));
+            widest = Math.max(widest, Fonts.REGULAR.width(this.label.apply(v), textSize));
         }
         return widest;
     }
@@ -168,11 +168,11 @@ public final class PillSelectorWidget<T> {
     private void extractPillLabel(final WLGraphics2D graphics, final String name, final float size, final float chevronSize, final float alpha) {
         final float capHeight = size * 0.59043f;
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
-        final float textTop = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size);
+        final float textTop = Fonts.REGULAR.topForBaseline(baseline, size);
         final float textX = this.pillX0 + TEXT_INSET * this.uiScale;
         final float chevronX = this.pillX0 + this.pillW - 8f * this.uiScale - chevronSize;
-        final String shown = this.pillW < this.preferredWidth() ? Fonts.SFPRO_DISPLAY_MEDIUM.truncate(name, size, chevronX - textX) : name;
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, shown, textX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final String shown = this.pillW < this.preferredWidth() ? Fonts.MEDIUM.truncate(name, size, chevronX - textX) : name;
+        Fonts.MEDIUM.extract(graphics, shown, textX, textTop, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         final float chevronY = this.pillY0 + (this.pillH - chevronSize) / 2f;
         Icons.CHEVRON.extractRotated(graphics, chevronX, chevronY, chevronSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha), 90f);
     }
@@ -431,10 +431,10 @@ public final class PillSelectorWidget<T> {
                     ModWidget.extractHighlight(graphics, rowsX + rowInsetX, ry0 + rowInsetY, panelW - rowInsetX * 2f, this.rowHeight - rowInsetY * 2f, rowRadius, reveal * this.hoverAnim[i] * ROW_HOVER_HIGHLIGHT);
                 }
                 final float baseline = ry0 + this.rowHeight / 2f + capHeight * 0.5f;
-                final float top = Fonts.SFPRO_DISPLAY.topForBaseline(baseline, this.textSize);
+                final float top = Fonts.REGULAR.topForBaseline(baseline, this.textSize);
                 final float brightness = Math.max(this.hoverAnim[i], current ? 1f : 0f);
                 final float colorAlpha = DIM_ALPHA + (1f - DIM_ALPHA) * brightness;
-                final var font = current ? Fonts.SFPRO_DISPLAY_MEDIUM : Fonts.SFPRO_DISPLAY;
+                final var font = current ? Fonts.MEDIUM : Fonts.REGULAR;
                 font.extract(graphics, pill.label.apply(this.constants.get(i)), rowsX + TEXT_INSET * uiScale, top, this.textSize, ColorUtils.withAlpha(Theme.get().label(), reveal * colorAlpha));
             }
             this.hoverAnim[hero] = 0f;
@@ -450,8 +450,8 @@ public final class PillSelectorWidget<T> {
                 pose.translate(pivotX, heroCenterY);
                 pose.scale(heroScale, heroScale);
                 pose.translate(-pivotX, -heroCenterY);
-                final float top = Fonts.SFPRO_DISPLAY.topForBaseline(heroCenterY + capHeight * 0.5f, this.textSize);
-                Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, pill.label.apply(this.constants.get(hero)), heroX + TEXT_INSET * uiScale, top, this.textSize, ColorUtils.withAlpha(Theme.get().label(), this.hostAlpha));
+                final float top = Fonts.REGULAR.topForBaseline(heroCenterY + capHeight * 0.5f, this.textSize);
+                Fonts.MEDIUM.extract(graphics, pill.label.apply(this.constants.get(hero)), heroX + TEXT_INSET * uiScale, top, this.textSize, ColorUtils.withAlpha(Theme.get().label(), this.hostAlpha));
                 final float chevronSize = this.textSize * 0.7f;
                 final float chevronX = heroX + pill.listWidth() - 8f * uiScale - chevronSize;
                 final float chevronY = heroCenterY - chevronSize / 2f;

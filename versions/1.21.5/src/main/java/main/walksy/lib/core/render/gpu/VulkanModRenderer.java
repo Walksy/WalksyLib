@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.vulkanmod.vulkan.device.DeviceManager;
 import net.vulkanmod.vulkan.Renderer;
 import net.vulkanmod.vulkan.VRenderSystem;
 import net.vulkanmod.vulkan.shader.GraphicsPipeline;
@@ -111,6 +112,10 @@ final class VulkanModRenderer {
         }
         Renderer.getInstance().endRenderPass();
         image.readOnlyLayout();
+    }
+
+    static String deviceName() {
+        return DeviceManager.device == null || DeviceManager.device.deviceName == null ? "" : DeviceManager.device.deviceName;
     }
 
     static int textureWidth(final int id) {

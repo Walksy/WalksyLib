@@ -104,18 +104,18 @@ public final class AllModsPaneWidget extends WLWidget {
             graphics.blitRounded(icon, x + pad, y + pad, 0f, 0f, iconSize, iconSize, (int) iconSize, (int) iconSize, (int) iconSize, (int) iconSize, ColorUtils.withAlpha(0xFFFFFFFF, alpha), 5f * this.uiScale);
             textX = x + pad + iconSize + pad * 0.6f;
         }
-        final float nameTop = Fonts.SFPRO_DISPLAY.topForBaseline(y + pad + nameSize, nameSize);
+        final float nameTop = Fonts.REGULAR.topForBaseline(y + pad + nameSize, nameSize);
         final float room = Math.max(4f, x + this.cardW - pad - textX);
-        Fonts.SFPRO_DISPLAY_MEDIUM.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(mod.getDisplayName(), nameSize, room), textX, nameTop, nameSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
-        Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(version(mod), bodySize, room), textX, Fonts.SFPRO_DISPLAY.topForBaseline(y + pad + nameSize + bodySize * 1.5f, bodySize), bodySize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+        Fonts.MEDIUM.extract(graphics, Fonts.REGULAR.truncate(mod.getDisplayName(), nameSize, room), textX, nameTop, nameSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(version(mod), bodySize, room), textX, Fonts.REGULAR.topForBaseline(y + pad + nameSize + bodySize * 1.5f, bodySize), bodySize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
         final String description = description(mod);
         if (!description.isEmpty()) {
             final float descRoom = this.cardW - pad * 2f;
-            final float descTop = Fonts.SFPRO_DISPLAY.topForBaseline(y + this.cardH - pad, bodySize);
-            final float descWidth = Fonts.SFPRO_DISPLAY.width(description, bodySize);
+            final float descTop = Fonts.REGULAR.topForBaseline(y + this.cardH - pad, bodySize);
+            final float descWidth = Fonts.REGULAR.width(description, bodySize);
             final int descColor = ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha);
             if (descWidth <= descRoom) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, description, x + pad, descTop, bodySize, descColor);
+                Fonts.REGULAR.extract(graphics, description, x + pad, descTop, bodySize, descColor);
             } else {
                 this.extractMarquee(graphics, description, descWidth, x + pad, x, y, descTop, bodySize, descColor);
             }
@@ -135,10 +135,10 @@ public final class AllModsPaneWidget extends WLWidget {
             WLRenderSystem.beginMotion();
         }
         try {
-            Fonts.SFPRO_DISPLAY.extract(graphics, text, x - offset, top, size, color);
+            Fonts.REGULAR.extract(graphics, text, x - offset, top, size, color);
             final float trailing = x - offset + travel;
             if (trailing < cardRight) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, text, trailing, top, size, color);
+                Fonts.REGULAR.extract(graphics, text, trailing, top, size, color);
             }
         } finally {
             if (moving) {

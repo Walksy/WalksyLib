@@ -273,7 +273,7 @@ public final class SliderControl {
             return reserve;
         }
         final float size = this.fieldTextSize(fieldHeight);
-        final float widest = Math.max(Fonts.SFPRO_DISPLAY.width(this.formatter.apply(this.min), size), Fonts.SFPRO_DISPLAY.width(this.formatter.apply(this.max), size));
+        final float widest = Math.max(Fonts.REGULAR.width(this.formatter.apply(this.min), size), Fonts.REGULAR.width(this.formatter.apply(this.max), size));
         return Math.max(reserve, this.metrics.valueGap() * this.uiScale + widest + OldStyle.pixel() * FIELD_EDGE_PIXELS);
     }
 
@@ -336,13 +336,13 @@ public final class SliderControl {
             this.extractFieldGlass(graphics, SliderControl.this.fieldStyle, alpha, SliderControl.this.uiScale, dt);
             final float size = SliderControl.this.fieldTextSize(this.getHeight());
             final float roomyInset = SliderControl.this.metrics.fieldTextInset() * SliderControl.this.uiScale;
-            final float inset = MathUtils.clamp((this.getWidth() - Fonts.SFPRO_DISPLAY.width(this.getValue(), size)) / 2f, OldStyle.pixel(), roomyInset);
+            final float inset = MathUtils.clamp((this.getWidth() - Fonts.REGULAR.width(this.getValue(), size)) / 2f, OldStyle.pixel(), roomyInset);
             final float textStartX = this.getX() + inset;
             final float innerWidth = Math.max(4f, this.getWidth() - inset * 2f);
             final String visible = this.layoutText(textStartX, innerWidth, size);
-            final float textTop = Fonts.SFPRO_DISPLAY.topForCenter(this.getY() + this.getHeight() / 2f, size, SliderControl.this.metrics.fieldCapHeight());
+            final float textTop = Fonts.REGULAR.topForCenter(this.getY() + this.getHeight() / 2f, size, SliderControl.this.metrics.fieldCapHeight());
             if (!visible.isEmpty()) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(SliderControl.this.metrics.textColor(), alpha));
+                Fonts.REGULAR.extract(graphics, visible, textStartX, textTop, size, ColorUtils.withAlpha(SliderControl.this.metrics.textColor(), alpha));
             }
             this.extractCaretAndSelection(graphics, "", textStartX, size, alpha, SliderControl.this.uiScale);
         }

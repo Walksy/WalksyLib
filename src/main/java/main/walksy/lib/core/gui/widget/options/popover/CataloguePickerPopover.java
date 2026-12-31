@@ -229,7 +229,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
 
     private float titleTop(final int panelY) {
         final float titleSize = OptionRowWidget.LABEL_SIZE * this.s();
-        return Fonts.SFPRO_DISPLAY.topForBaseline(panelY + PAD * this.s() + titleSize * 0.59043f, titleSize);
+        return Fonts.REGULAR.topForBaseline(panelY + PAD * this.s() + titleSize * 0.59043f, titleSize);
     }
 
     private float searchY(final int panelY) {
@@ -277,7 +277,7 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
         final float titleSize = OptionRowWidget.LABEL_SIZE * s;
         final float titleTop = this.titleTop(panelY);
         float a = Materialize.enter(pose, Materialize.stagger(reveal, 0, SECTIONS), cx, titleTop + titleSize / 2f, s);
-        Fonts.SFPRO_DISPLAY.extract(graphics, this.title, x0, titleTop, titleSize, ColorUtils.withAlpha(this.style().title(), a));
+        Fonts.REGULAR.extract(graphics, this.title, x0, titleTop, titleSize, ColorUtils.withAlpha(this.style().title(), a));
         Materialize.exit(pose);
         final float searchY = this.searchY(panelY);
         a = Materialize.enter(pose, Materialize.stagger(reveal, 1, SECTIONS), cx, searchY + SEARCH_H * s / 2f, s);
@@ -364,9 +364,9 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
     private void extractEmptyState(final WLGraphics2D graphics, final int panelX, final int panelW, final float top, final float bottom, final float reveal) {
         final float size = EMPTY_TEXT_SIZE * this.s();
         final String text = this.entries.values().isEmpty() ? this.entries.emptyMessage() : "No matches";
-        final float w = Fonts.SFPRO_DISPLAY.width(text, size);
+        final float w = Fonts.REGULAR.width(text, size);
         final float baseline = top + (bottom - top) / 2f + size * 0.59043f * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, panelX + (panelW - w) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(this.style().emptyMessage(), reveal));
+        Fonts.REGULAR.extract(graphics, text, panelX + (panelW - w) / 2f, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(this.style().emptyMessage(), reveal));
     }
 
     private void extractRow(final WLGraphics2D graphics, final String value, final float x, final float y, final float w, final float h, final float reveal, final boolean hovered) {
@@ -397,14 +397,14 @@ public final class CataloguePickerPopover implements PopoverHost.PopoverContent 
         final String trailing = this.entries.trailing(value);
         if (trailing != null && !trailing.isEmpty()) {
             final float trailingSize = size * 0.85f;
-            final float trailingW = Fonts.SFPRO_DISPLAY.width(trailing, trailingSize);
+            final float trailingW = Fonts.REGULAR.width(trailing, trailingSize);
             final float baseline = y + h / 2f + trailingSize * 0.7f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, trailing, rightEdge - trailingW, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, trailingSize), trailingSize, ColorUtils.withAlpha(this.style().tertiaryLabel(), reveal));
+            Fonts.REGULAR.extract(graphics, trailing, rightEdge - trailingW, Fonts.REGULAR.topForBaseline(baseline, trailingSize), trailingSize, ColorUtils.withAlpha(this.style().tertiaryLabel(), reveal));
             rightEdge -= trailingW + 6f * s;
         }
-        final String label = Fonts.SFPRO_DISPLAY.truncate(this.entries.label(value), size, Math.max(4f, rightEdge - textX));
+        final String label = Fonts.REGULAR.truncate(this.entries.label(value), size, Math.max(4f, rightEdge - textX));
         final float baseline = y + h / 2f + size * 0.7f * 0.5f;
-        Fonts.SFPRO_DISPLAY.extract(graphics, label, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(isSelected ? this.style().selectedLabel() : this.style().label(), reveal));
+        Fonts.REGULAR.extract(graphics, label, textX, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(isSelected ? this.style().selectedLabel() : this.style().label(), reveal));
         final Icons.Icon mark = isSelected && !this.closeOnPick ? Icons.MINUS : Icons.PLUS;
         mark.extract(graphics, x + w - 6f * s - markSize, y + (h - markSize) / 2f, markSize, ColorUtils.withAlpha(isSelected ? this.style().selectedLabel() : this.style().tertiaryLabel(), reveal));
     }

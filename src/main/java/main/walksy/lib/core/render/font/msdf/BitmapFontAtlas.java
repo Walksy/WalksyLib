@@ -8,9 +8,7 @@ import main.walksy.lib.core.render.WLRenderSystem;
 import main.walksy.lib.core.render.element.WLVertexSink;
 import main.walksy.lib.core.render.gpu.WLFilter;
 import main.walksy.lib.core.render.gpu.WLTexture;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
@@ -37,13 +35,15 @@ final class BitmapFontAtlas {
     private final float[] asciiKerning = new float[ASCII * ASCII];
     private final float baselinePx;
     private final int physicalSize;
+    private final @Nullable Identifier ownedTexture;
     private boolean pixelArt;
     private BitmapFontAtlas batch = this;
     private @Nullable WLTexture linearTexture;
     private @Nullable WLTexture nearestTexture;
 
-    private BitmapFontAtlas(final AbstractTexture texture, final Map<Integer, Glyph> glyphs, final Map<Integer, Map<Integer, Float>> kernings, final float baselinePx, final int physicalSize) {
+    private BitmapFontAtlas(final AbstractTexture texture, final Map<Integer, Glyph> glyphs, final Map<Integer, Map<Integer, Float>> kernings, final float baselinePx, final int physicalSize, @Nullable final Identifier ownedTexture) {
         this.texture = texture;
+        this.ownedTexture = ownedTexture;
         this.glyphs = glyphs;
         this.kernings = kernings;
         for (final Map.Entry<Integer, Glyph> entry : glyphs.entrySet()) {
@@ -92,7 +92,7 @@ final class BitmapFontAtlas {
             final int frameY = top + (code / 16) * stride;
             glyphs.put(code, new Glyph(advance, -1, -ascent - 1, width + extra + 2, cell + extra + 2, frameX / (float) textureWidth, frameY / (float) textureHeight, (frameX + width + extra + 2) / (float) textureWidth, (frameY + cell + extra + 2) / (float) textureHeight));
         }
-        final BitmapFontAtlas atlas = new BitmapFontAtlas(texture, glyphs, Map.of(), ascent, cell + 1);
+        final BitmapFontAtlas atlas = new BitmapFontAtlas(texture, glyphs, Map.of(), ascent, cell + 1, null);
         atlas.pixelArt = true;
         return atlas;
     }
@@ -123,11 +123,13 @@ final class BitmapFontAtlas {
 
     record Prepared(NativeImage img, Map<Integer, Glyph> glyphs, Map<Integer, Map<Integer, Float>> kernings, float baselinePx, int physicalSize, int fontId) {}
 
-    static BitmapFontAtlas create(final STBTTFontinfo info, final String charset, final int physicalSize) {
-        return finish(prepare(info, charset, physicalSize));
+    static BitmapFontAtlas create(final MsdfFont.Outlines outlines, final int fontId, final int physicalSize) {
+        return finish(prepare(outlines, fontId, physicalSize));
     }
 
-    static Prepared prepare(final STBTTFontinfo info, final String charset, final int physicalSize) {
+    static Prepared prepare(final MsdfFont.Outlines outlines, final int fontId, final int physicalSize) {
+        final STBTTFontinfo info = outlines.info();
+        final String charset = outlines.charset();
         final float scale = STBTruetype.stbtt_ScaleForPixelHeight(info, physicalSize);
         final IntBuffer ascBuf = BufferUtils.createIntBuffer(1);
         final IntBuffer dscBuf = BufferUtils.createIntBuffer(1);
@@ -198,26 +200,25 @@ final class BitmapFontAtlas {
             curX += packedW + 1;
         }
         final Map<Integer, Map<Integer, Float>> kernings = new HashMap<>();
-        for (int ci = 0; ci < charset.length(); ci++) {
-            for (int cj = 0; cj < charset.length(); cj++) {
-                final int a = charset.charAt(ci);
-                final int b = charset.charAt(cj);
-                final int kern = STBTruetype.stbtt_GetCodepointKernAdvance(info, a, b);
-                if (kern != 0) {
-                    kernings.computeIfAbsent(a, key -> new HashMap<>()).put(b, kern * scale);
-                }
-            }
-        }
-        return new Prepared(img, glyphs, kernings, baselinePx, physicalSize, System.identityHashCode(info));
+        outlines.kernings().forEach((first, row) -> {
+            final Map<Integer, Float> scaled = new HashMap<>();
+            row.forEach((second, kern) -> scaled.put(second, kern * scale));
+            kernings.put(first, scaled);
+        });
+        return new Prepared(img, glyphs, kernings, baselinePx, physicalSize, fontId);
     }
 
     static BitmapFontAtlas finish(final Prepared prepared) {
         final NativeImage img = prepared.img();
         final int physicalSize = prepared.physicalSize();
-        final DynamicTexture dynTex = new DynamicTexture(img::toString, img);
         final Identifier texId = Identifier.fromNamespaceAndPath("walksylib", "bitmap_font_atlas/" + physicalSize + "x_" + prepared.fontId());
-        Minecraft.getInstance().getTextureManager().register(texId, dynTex);
-        return new BitmapFontAtlas(dynTex, prepared.glyphs(), prepared.kernings(), prepared.baselinePx(), physicalSize);
+        return new BitmapFontAtlas(FontTextures.upload(texId, img), prepared.glyphs(), prepared.kernings(), prepared.baselinePx(), physicalSize, texId);
+    }
+
+    void release() {
+        if (this.ownedTexture != null) {
+            FontTextures.release(this.ownedTexture);
+        }
     }
 
     AbstractTexture texture() {

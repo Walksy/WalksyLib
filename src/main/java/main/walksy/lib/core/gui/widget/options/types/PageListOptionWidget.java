@@ -301,7 +301,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
         final float addY = this.getY() + (this.headerHeight() - size) / 2f;
         if (this.readOnly) {
             final float labelSize = MathUtils.clamp(size * 0.5f, Type.CAPTION1.size() * this.uiScale, Type.TITLE2.size() * this.uiScale);
-            final float buttonW = Fonts.SFPRO_DISPLAY.width(EDIT_GLOBAL_LABEL, labelSize) + size;
+            final float buttonW = Fonts.REGULAR.width(EDIT_GLOBAL_LABEL, labelSize) + size;
             this.layoutTextButton(graphics, this.editGlobalButton, this.contentRight() - buttonW, addY, buttonW, size, mouseX, mouseY, dt, alpha, available, hoverEnabled);
         } else if (!this.pickerActive) {
             this.extractIconButton(graphics, this.addButton, Icons.PLUS, 0f, this.contentRight() - size, addY, size, mouseX, mouseY, dt, alpha, available, hoverEnabled, Theme.get().label());
@@ -309,7 +309,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
         if (this.entries.isEmpty()) {
             final float textSize = EMPTY_TEXT_SIZE * this.uiScale;
             final float baseline = this.entryY(0) + size / 2f + textSize * 0.59043f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, EMPTY_TEXT, this.contentLeft(), Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+            Fonts.REGULAR.extract(graphics, EMPTY_TEXT, this.contentLeft(), Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
             return;
         }
         final String openId = this.option.getActivePageId();
@@ -526,7 +526,7 @@ public class PageListOptionWidget extends OptionRowWidget<List<String>> {
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * s, h * 0.55f);
             final float inset = 5f * s;
             final float baseline = y + h / 2f + size * 0.7f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, PageListOptionWidget.this.option.pageLabel(this.id), x + inset, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(available ? Theme.get().label() : Theme.get().tertiaryLabel(), alpha));
+            Fonts.REGULAR.extract(graphics, PageListOptionWidget.this.option.pageLabel(this.id), x + inset, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(available ? Theme.get().label() : Theme.get().tertiaryLabel(), alpha));
         }
 }
 }

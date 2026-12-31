@@ -1,73 +1,69 @@
 package main.walksy.lib.core.render.font;
 
 import main.walksy.lib.core.WalksyLibConstants;
+import main.walksy.lib.core.gui.WLScreen;
 import main.walksy.lib.core.gui.style.Type;
-import main.walksy.lib.core.render.WLRenderSystem;
+import main.walksy.lib.core.gui.style.UiStyle;
 import main.walksy.lib.core.render.font.msdf.MsdfFont;
 import net.minecraft.resources.Identifier;
 
 public final class Fonts {
     public static final float PIXEL_SIZE_PER_PIXEL = 12f;
+    public static MsdfFont REGULAR;
+    public static MsdfFont MEDIUM;
+    public static MsdfFont BOLD;
+    @Deprecated
     public static MsdfFont SFPRO_DISPLAY;
+    @Deprecated
     public static MsdfFont SFPRO_DISPLAY_MEDIUM;
+    @Deprecated
     public static MsdfFont SFPRO_DISPLAY_BOLD;
 
     private Fonts() {
     }
 
     public static void load() {
-        SFPRO_DISPLAY = MsdfFont.builder().otf(getOtf("sfpro_display")).build();
-        SFPRO_DISPLAY_MEDIUM = MsdfFont.builder().otf(getOtf("sfpro_display_medium")).build();
-        SFPRO_DISPLAY_BOLD = MsdfFont.builder().otf(getOtf("sfpro_display_bold")).build();
+        REGULAR = load(REGULAR, "inter_display");
+        MEDIUM = load(MEDIUM, "inter_display_medium");
+        BOLD = load(BOLD, "inter_display_bold");
+        SFPRO_DISPLAY = REGULAR;
+        SFPRO_DISPLAY_MEDIUM = MEDIUM;
+        SFPRO_DISPLAY_BOLD = BOLD;
     }
 
-    public static void warm(final float uiScale) {
-        if (WLRenderSystem.vulkanMod()) {
-            prepareInBackground(uiScale);
-            prepareOversampledInBackground();
+    public static void prepareMenuText(final UiStyle style, final boolean animated) {
+        if (REGULAR == null || style.pixelated()) {
+            return;
+        }
+        final float uiScale = WLScreen.uiScaleFactor();
+        for (final Type type : Type.values()) {
+            final float size = type.size() * uiScale;
+            REGULAR.prepareInBackground(size);
+            MEDIUM.prepareInBackground(size);
+            BOLD.prepareInBackground(size);
+        }
+        if (!animated) {
             return;
         }
         for (final Type type : Type.values()) {
             final float size = type.size() * uiScale;
-            SFPRO_DISPLAY.warm(size);
-            SFPRO_DISPLAY_MEDIUM.warm(size);
-            SFPRO_DISPLAY_BOLD.warm(size);
-        }
-        prepareOversampledInBackground();
-    }
-
-    public static void prepareInBackground(final float uiScale) {
-        if (SFPRO_DISPLAY == null) {
-            return;
-        }
-        for (final Type type : Type.values()) {
-            final float size = type.size() * uiScale;
-            SFPRO_DISPLAY.prepareInBackground(size);
-            SFPRO_DISPLAY_MEDIUM.prepareInBackground(size);
-            SFPRO_DISPLAY_BOLD.prepareInBackground(size);
+            REGULAR.prepareOversampledInBackground(size);
+            MEDIUM.prepareOversampledInBackground(size);
+            BOLD.prepareOversampledInBackground(size);
         }
     }
 
     public static void finishReadyAtlas() {
-        if (SFPRO_DISPLAY == null) {
+        if (REGULAR == null) {
             return;
         }
-        if (SFPRO_DISPLAY.finishOneReady() || SFPRO_DISPLAY_MEDIUM.finishOneReady()) {
+        if (REGULAR.finishOneReady() || MEDIUM.finishOneReady()) {
             return;
         }
-        SFPRO_DISPLAY_BOLD.finishOneReady();
+        BOLD.finishOneReady();
     }
 
-    public static void prepareOversampledInBackground() {
-        if (SFPRO_DISPLAY == null) {
-            return;
-        }
-        SFPRO_DISPLAY.prepareOversampledInBackground();
-        SFPRO_DISPLAY_MEDIUM.prepareOversampledInBackground();
-        SFPRO_DISPLAY_BOLD.prepareOversampledInBackground();
-    }
-
-    private static Identifier getOtf(final String font) {
-        return Identifier.fromNamespaceAndPath(WalksyLibConstants.NAMESPACE, "fonts/" + font + ".otf");
+    private static MsdfFont load(final MsdfFont current, final String font) {
+        return MsdfFont.builder().ttf(Identifier.fromNamespaceAndPath(WalksyLibConstants.NAMESPACE, "fonts/" + font + ".ttf")).replacing(current).build();
     }
 }

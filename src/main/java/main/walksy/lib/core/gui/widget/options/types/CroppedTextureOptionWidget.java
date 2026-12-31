@@ -81,7 +81,7 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
         final float previewW = this.aspect() > 0f ? previewH * Math.min(1f, this.aspect()) : previewH;
         final float rowRight = this.getX() + this.getWidth() - PADDING * this.uiScale;
         final float pillTextSize = Type.FOOTNOTE.size() * this.uiScale;
-        this.pillW = Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
+        this.pillW = Fonts.REGULAR.width(EDIT_LABEL, pillTextSize) + EDIT_PILL_H_PADDING * 2f * this.uiScale;
         this.pillH = previewH;
         this.pillX0 = rowRight - this.pillW;
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
@@ -122,14 +122,14 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
         }
         final float size = 8f * this.uiScale;
         final String hint = "?";
-        final float top = Fonts.SFPRO_DISPLAY.topForBaseline(y0 + h / 2f + size * 0.59043f * 0.5f, size);
-        Fonts.SFPRO_DISPLAY.extract(graphics, hint, x0 + (w - Fonts.SFPRO_DISPLAY.width(hint, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        final float top = Fonts.REGULAR.topForBaseline(y0 + h / 2f + size * 0.59043f * 0.5f, size);
+        Fonts.REGULAR.extract(graphics, hint, x0 + (w - Fonts.REGULAR.width(hint, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
     }
 
     private void extractPillLabel(final WLGraphics2D graphics, final float alpha) {
         final float size = Type.FOOTNOTE.size() * this.uiScale;
-        final float top = Fonts.SFPRO_DISPLAY.topForBaseline(this.pillY0 + this.pillH / 2f + size * 0.59043f * 0.5f, size);
-        Fonts.SFPRO_DISPLAY.extract(graphics, EDIT_LABEL, this.pillX0 + (this.pillW - Fonts.SFPRO_DISPLAY.width(EDIT_LABEL, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        final float top = Fonts.REGULAR.topForBaseline(this.pillY0 + this.pillH / 2f + size * 0.59043f * 0.5f, size);
+        Fonts.REGULAR.extract(graphics, EDIT_LABEL, this.pillX0 + (this.pillW - Fonts.REGULAR.width(EDIT_LABEL, size)) / 2f, top, size, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private boolean isOverControl(final double mouseX, final double mouseY) {
@@ -262,9 +262,9 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
             final float cx = panelX + panelW / 2f;
             int section = 0;
             final float titleSize = TITLE_SIZE * s;
-            final float titleTop = Fonts.SFPRO_DISPLAY.topForBaseline(panelY + pad + titleSize * 0.59043f, titleSize);
+            final float titleTop = Fonts.REGULAR.topForBaseline(panelY + pad + titleSize * 0.59043f, titleSize);
             float a = Materialize.enter(graphics.pose(), Materialize.stagger(reveal, section++, SECTIONS), cx, titleTop + titleSize / 2f, s);
-            Fonts.SFPRO_DISPLAY.extract(graphics, CroppedTextureOptionWidget.this.option.getName(), panelX + pad, titleTop, titleSize, ColorUtils.withAlpha(LABEL_COLOR(), a));
+            Fonts.REGULAR.extract(graphics, CroppedTextureOptionWidget.this.option.getName(), panelX + pad, titleTop, titleSize, ColorUtils.withAlpha(LABEL_COLOR(), a));
             Materialize.exit(graphics.pose());
             final float buttonH = BUTTON_H * s;
             final float buttonY = panelY + panelH - pad - buttonH;
@@ -278,9 +278,9 @@ public class CroppedTextureOptionWidget extends OptionRowWidget<CroppedTexture> 
             this.extractEditor(graphics, editorX0, editorTop, editorX1 - editorX0, editorBottom - editorTop, mouseX, mouseY, a);
             Materialize.exit(graphics.pose());
             final String hint = this.hasImage() ? "Drag to move, drag a corner to resize, scroll to zoom" : "Drop an image here, or choose one below";
-            final String fitted = Fonts.SFPRO_DISPLAY.truncate(hint, hintSize, panelW - pad * 2f);
+            final String fitted = Fonts.REGULAR.truncate(hint, hintSize, panelW - pad * 2f);
             a = Materialize.enter(graphics.pose(), Materialize.stagger(reveal, section++, SECTIONS), cx, hintTop + hintSize / 2f, s);
-            Fonts.SFPRO_DISPLAY.extract(graphics, fitted, cx - Fonts.SFPRO_DISPLAY.width(fitted, hintSize) / 2f, hintTop, hintSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
+            Fonts.REGULAR.extract(graphics, fitted, cx - Fonts.REGULAR.width(fitted, hintSize) / 2f, hintTop, hintSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), a));
             Materialize.exit(graphics.pose());
             final float buttonW = (panelW - pad * 2f - GAP * s * 2f) / 3f;
             final float buttonAlpha = Materialize.stagger(reveal, section, SECTIONS);

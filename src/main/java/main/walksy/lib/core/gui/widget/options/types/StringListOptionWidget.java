@@ -266,7 +266,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
         if (this.entries.isEmpty()) {
             final float textSize = EMPTY_TEXT_SIZE * this.uiScale;
             final float baseline = this.entryY(0) + size / 2f + textSize * 0.59043f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, EMPTY_TEXT, this.contentLeft(), Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+            Fonts.REGULAR.extract(graphics, EMPTY_TEXT, this.contentLeft(), Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
             return;
         }
         this.updateEntryPositions(dt);
@@ -539,9 +539,9 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             }
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * s, h * 0.55f);
             final float room = Math.max(4f, this.chipX + this.chipW - CHIP_INSET * s - textX);
-            final String label = Fonts.SFPRO_DISPLAY.truncate(StringListOptionWidget.this.catalogue.label(this.value()), size, room);
+            final String label = Fonts.REGULAR.truncate(StringListOptionWidget.this.catalogue.label(this.value()), size, room);
             final float baseline = y + h / 2f + size * 0.7f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, label, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().label(), alpha));
+            Fonts.REGULAR.extract(graphics, label, textX, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().label(), alpha));
         }
 
         boolean isOverGrip(final double mouseX, final double mouseY) {
@@ -668,7 +668,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
 
         private float titleTop(final int panelY) {
             final float titleSize = OptionRowWidget.LABEL_SIZE * this.s();
-            return Fonts.SFPRO_DISPLAY.topForBaseline(panelY + PAD * this.s() + titleSize * 0.59043f, titleSize);
+            return Fonts.REGULAR.topForBaseline(panelY + PAD * this.s() + titleSize * 0.59043f, titleSize);
         }
 
         private float searchY(final int panelY) {
@@ -716,7 +716,7 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             final float titleSize = OptionRowWidget.LABEL_SIZE * s;
             final float titleTop = this.titleTop(panelY);
             float a = Materialize.enter(pose, Materialize.stagger(reveal, 0, SECTIONS), cx, titleTop + titleSize / 2f, s);
-            Fonts.SFPRO_DISPLAY.extract(graphics, this.option().getName(), x0, titleTop, titleSize, ColorUtils.withAlpha(OptionRowWidget.LABEL_COLOR(), a));
+            Fonts.REGULAR.extract(graphics, this.option().getName(), x0, titleTop, titleSize, ColorUtils.withAlpha(OptionRowWidget.LABEL_COLOR(), a));
             Materialize.exit(pose);
             final float searchY = this.searchY(panelY);
             a = Materialize.enter(pose, Materialize.stagger(reveal, 1, SECTIONS), cx, searchY + SEARCH_H * s / 2f, s);
@@ -761,9 +761,9 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
                 if (this.filtered.isEmpty()) {
                     final float size = EMPTY_TEXT_SIZE * s;
                     final String text = "No matches";
-                    final float w = Fonts.SFPRO_DISPLAY.width(text, size);
+                    final float w = Fonts.REGULAR.width(text, size);
                     final float baseline = restY + (bottom - restY) / 2f + size * 0.59043f * 0.5f;
-                    Fonts.SFPRO_DISPLAY.extract(graphics, text, panelX + (panelW - w) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), reveal));
+                    Fonts.REGULAR.extract(graphics, text, panelX + (panelW - w) / 2f, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), reveal));
                     return;
                 }
                 final float rowH = ROW_H * s;
@@ -865,9 +865,9 @@ public class StringListOptionWidget extends OptionRowWidget<List<String>> {
             final float size = Math.min(OptionRowWidget.LABEL_SIZE * s, h * 0.55f);
             final float markSize = size * 0.75f;
             final float room = Math.max(4f, x + w - 6f * s - markSize - 5f * s - textX);
-            final String label = Fonts.SFPRO_DISPLAY.truncate(StringListOptionWidget.this.catalogue.label(value), size, room);
+            final String label = Fonts.REGULAR.truncate(StringListOptionWidget.this.catalogue.label(value), size, room);
             final float baseline = y + h / 2f + size * 0.7f * 0.5f;
-            Fonts.SFPRO_DISPLAY.extract(graphics, label, textX, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, size), size, ColorUtils.withAlpha(selected ? Theme.get().accent() : Theme.get().label(), reveal));
+            Fonts.REGULAR.extract(graphics, label, textX, Fonts.REGULAR.topForBaseline(baseline, size), size, ColorUtils.withAlpha(selected ? Theme.get().accent() : Theme.get().label(), reveal));
             final Icons.Icon mark = selected ? Icons.MINUS : Icons.PLUS;
             mark.extract(graphics, x + w - 6f * s - markSize, y + (h - markSize) / 2f, markSize, ColorUtils.withAlpha(selected ? Theme.get().accent() : Theme.get().tertiaryLabel(), reveal));
         }

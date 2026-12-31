@@ -31,7 +31,7 @@ public final class SuggestionPaneWidget extends WLWidget {
     public SuggestionPaneWidget(final ModSuggestion suggestion, final int x, final int y, final int width) {
         super(x, y, width, 1);
         this.suggestion = suggestion;
-        this.summaryLines = Fonts.SFPRO_DISPLAY.wrap(suggestion.summary(), BODY_SIZE * this.uiScale, width);
+        this.summaryLines = Fonts.REGULAR.wrap(suggestion.summary(), BODY_SIZE * this.uiScale, width);
         this.downloadButton = suggestion.isAvailable() ? new WLButton(0, 0, 1, 1, "Download " + suggestion.versionNumber(), b -> WalksyLib.getInstance().getSuggestedMods().install(suggestion)) : null;
         if (this.downloadButton != null) {
             this.downloadButton.style().layer(ControlLayers.KNOB);
@@ -52,12 +52,12 @@ public final class SuggestionPaneWidget extends WLWidget {
         final float body = BODY_SIZE * this.uiScale;
         float y = this.getY() + TOP_INSET * this.uiScale;
         for (final String line : this.summaryLines) {
-            Fonts.SFPRO_DISPLAY.extract(graphics, line, this.getX(), Fonts.SFPRO_DISPLAY.topForBaseline(y + body, body), body, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+            Fonts.REGULAR.extract(graphics, line, this.getX(), Fonts.REGULAR.topForBaseline(y + body, body), body, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
             y += this.lineHeight();
         }
         y += BLOCK_GAP * this.uiScale;
         final String status = this.statusLine();
-        Fonts.SFPRO_DISPLAY.extract(graphics, status, this.getX(), Fonts.SFPRO_DISPLAY.topForBaseline(y + body, body), body, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        Fonts.REGULAR.extract(graphics, status, this.getX(), Fonts.REGULAR.topForBaseline(y + body, body), body, ColorUtils.withAlpha(Theme.get().label(), alpha));
         y += this.lineHeight();
         if (this.downloadButton == null) {
             return;

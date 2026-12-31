@@ -16,6 +16,7 @@ public final class MsdfGlyph {
     private final float minV;
     private final float maxV;
     private final float advance;
+    private final float leftPosition;
     private final float topPosition;
     private final float width;
     private final float height;
@@ -36,9 +37,10 @@ public final class MsdfGlyph {
         if (plane != null) {
             this.width = plane.right() - plane.left();
             this.height = plane.top() - plane.bottom();
+            this.leftPosition = plane.left();
             this.topPosition = plane.top();
         } else {
-            this.width = this.height = this.topPosition = 0.0f;
+            this.width = this.height = this.leftPosition = this.topPosition = 0.0f;
         }
     }
 
@@ -51,6 +53,7 @@ public final class MsdfGlyph {
         this.advance = advance;
         this.width = pRight - pLeft;
         this.height = pTop - pBottom;
+        this.leftPosition = pLeft;
         this.topPosition = pTop;
         this.minU = ax0 / atlasWidth;
         this.maxU = ax1 / atlasWidth;
@@ -58,8 +61,8 @@ public final class MsdfGlyph {
         this.maxV = ay1 / atlasHeight;
     }
 
-    float emitRaw(final ByteBuffer buf, final Matrix3x2f pose, final float size, final float x, final float y, final int color, @Nullable final OverlayBounds bounds, @Nullable final ContentStretch stretch) {
-        final float x0 = x;
+    void emitRaw(final ByteBuffer buf, final Matrix3x2f pose, final float size, final float x, final float y, final int color, @Nullable final OverlayBounds bounds, @Nullable final ContentStretch stretch) {
+        final float x0 = x + this.leftPosition * size;
         final float y0 = y - this.topPosition * size;
         final float x1 = x0 + this.width * size;
         final float y1 = y0 + this.height * size;
@@ -67,7 +70,6 @@ public final class MsdfGlyph {
         writeVertex(buf, pose, x0, y1, this.minU, this.maxV, color, bounds, stretch);
         writeVertex(buf, pose, x1, y1, this.maxU, this.maxV, color, bounds, stretch);
         writeVertex(buf, pose, x1, y0, this.maxU, this.minV, color, bounds, stretch);
-        return this.advance * size;
     }
 
     static void writeVertex(final ByteBuffer buf, final Matrix3x2f pose, final float x, final float y, final float u, final float v, final int argb, @Nullable final OverlayBounds bounds, @Nullable final ContentStretch stretch) {

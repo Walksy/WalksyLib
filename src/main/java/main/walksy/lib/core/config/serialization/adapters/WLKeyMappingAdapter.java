@@ -15,6 +15,9 @@ import java.lang.reflect.Type;
 public final class WLKeyMappingAdapter implements JsonSerializer<WLKeyMapping>, JsonDeserializer<WLKeyMapping> {
     @Override
     public JsonElement serialize(final WLKeyMapping src, final Type typeOfSrc, final JsonSerializationContext context) {
+        if (src.unsupportedKey() != null) {
+            return src.unsupportedKey().deepCopy();
+        }
         final InputConstants.Key key = src.currentKey();
         final JsonObject object = new JsonObject();
         object.addProperty("type", key.getType().name());
@@ -25,8 +28,7 @@ public final class WLKeyMappingAdapter implements JsonSerializer<WLKeyMapping>, 
     @Override
     public WLKeyMapping deserialize(final JsonElement json, final Type typeOfT, final JsonDeserializationContext context) throws JsonParseException {
         final JsonObject object = json.getAsJsonObject();
-        final InputConstants.Type type = InputConstants.Type.valueOf(object.get("type").getAsString());
-        final int value = object.get("value").getAsInt();
-        return WLKeyMapping.detached(type.getOrCreate(value));
+        final InputConstants.Key key = SavedKeys.resolve(object.get("type").getAsString(), object.get("value").getAsInt());
+        return key == null ? WLKeyMapping.unsupported(object.deepCopy()) : WLKeyMapping.detached(key);
     }
 }

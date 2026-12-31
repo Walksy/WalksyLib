@@ -48,7 +48,7 @@ public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
     protected void extractControl(final WLGraphics2D graphics, final int mouseX, final int mouseY, final float dt, final float alpha, final boolean available) {
         final float textSize = Type.FOOTNOTE.size() * this.uiScale;
         this.pillH = this.controlHeight(this.rowLabelHeight() * PILL_HEIGHT_RATIO);
-        this.pillW = Fonts.SFPRO_DISPLAY.width(LABEL, textSize) + PILL_H_PADDING * 2f * this.uiScale;
+        this.pillW = Fonts.REGULAR.width(LABEL, textSize) + PILL_H_PADDING * 2f * this.uiScale;
         this.pillX0 = this.getX() + this.getWidth() - PADDING * this.uiScale - this.pillW;
         this.pillY0 = this.getY() + (this.rowLabelHeight() - this.pillH) / 2f;
         final boolean hovered = available && this.isOverPill(mouseX, mouseY) && !this.coveredByOverlay(mouseX, mouseY);
@@ -61,7 +61,7 @@ public final class HudSpaceOptionWidget extends OptionRowWidget<Runnable> {
             .extract();
         final float capHeight = textSize * 0.59043f;
         final float baseline = this.pillY0 + this.pillH / 2f + capHeight * 0.5f;
-        this.feel.content(graphics, () -> Fonts.SFPRO_DISPLAY.extract(graphics, LABEL, this.pillX0 + (this.pillW - Fonts.SFPRO_DISPLAY.width(LABEL, textSize)) / 2f, Fonts.SFPRO_DISPLAY.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), alpha)));
+        this.feel.content(graphics, () -> Fonts.REGULAR.extract(graphics, LABEL, this.pillX0 + (this.pillW - Fonts.REGULAR.width(LABEL, textSize)) / 2f, Fonts.REGULAR.topForBaseline(baseline, textSize), textSize, ColorUtils.withAlpha(Theme.get().label(), alpha)));
     }
 
     private boolean isOverPill(final double mouseX, final double mouseY) {

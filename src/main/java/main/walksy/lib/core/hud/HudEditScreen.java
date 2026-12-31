@@ -242,7 +242,7 @@ public final class HudEditScreen extends WLScreen {
         this.listFullW = Math.round(LIST_WIDTH * this.uiScale);
         this.listW = this.listFullW;
         final int pad = Math.round(PANEL_PADDING * this.uiScale);
-        this.listSubtitle = Fonts.SFPRO_DISPLAY.wrap(LIST_SUBTITLE, Type.FOOTNOTE.size() * this.uiScale, this.listFullW - pad * 2f);
+        this.listSubtitle = Fonts.REGULAR.wrap(LIST_SUBTITLE, Type.FOOTNOTE.size() * this.uiScale, this.listFullW - pad * 2f);
         final int rowH = Math.round(LIST_ROW_HEIGHT * this.uiScale);
         final ScrollPanel scroll = new ScrollPanel(0, 0, this.listFullW - pad * 2, 1);
         final int edge = this.cardEdgeRoom();
@@ -310,7 +310,7 @@ public final class HudEditScreen extends WLScreen {
         WLInput.setVisible(scroll, !listMinimized);
         WLInput.setVisible(showAll, !listMinimized);
         if (listMinimized) {
-            this.listW = Math.min(this.listFullW, Math.round(pad * 2 + Fonts.SFPRO_DISPLAY_BOLD.width(LIST_TITLE, Type.HEADLINE.size() * s) + gap + minimize.getWidth()));
+            this.listW = Math.min(this.listFullW, Math.round(pad * 2 + Fonts.BOLD.width(LIST_TITLE, Type.HEADLINE.size() * s) + gap + minimize.getWidth()));
             this.listH = header;
         } else {
             final int edge = this.cardEdgeRoom();
@@ -682,8 +682,8 @@ public final class HudEditScreen extends WLScreen {
         WLRenderSystem.contentStratum().begin();
         try {
             this.extractGrabber(graphics, this.panelX, this.panelY, this.panelW, grabbing);
-            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, Fonts.SFPRO_DISPLAY_BOLD.truncate(space.name(), titleSize, titleRoom), left, top, titleSize, theme.label());
-            Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(subtitle, subtitleSize, this.panelW - pad * 2f), left, top + titleSize + TITLE_GAP * s, subtitleSize, theme.secondaryLabel());
+            Fonts.BOLD.extract(graphics, Fonts.BOLD.truncate(space.name(), titleSize, titleRoom), left, top, titleSize, theme.label());
+            Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(subtitle, subtitleSize, this.panelW - pad * 2f), left, top + titleSize + TITLE_GAP * s, subtitleSize, theme.secondaryLabel());
         } finally {
             WLRenderSystem.contentStratum().end();
             WLRenderSystem.markContentText(textMark);
@@ -709,7 +709,7 @@ public final class HudEditScreen extends WLScreen {
         final float subtitleSize = Type.FOOTNOTE.size() * s;
         final float lineHeight = Type.FOOTNOTE.lineHeight() * s;
         final float titleCenter = this.listY + this.headerTop() + this.listTitleRow() / 2f;
-        final float titleTop = Fonts.SFPRO_DISPLAY_BOLD.pixelated(titleSize) ? Fonts.SFPRO_DISPLAY_BOLD.topForPixelCenter(titleCenter, titleSize) : titleCenter - titleSize / 2f;
+        final float titleTop = Fonts.BOLD.pixelated(titleSize) ? Fonts.BOLD.topForPixelCenter(titleCenter, titleSize) : titleCenter - titleSize / 2f;
         final float subtitleTop = this.listY + this.listSubtitleTop();
         final AbstractWidget rightmost = listMinimized ? this.minimizeButton : this.showAllButton;
         final float titleRoom = (rightmost == null ? this.listX + this.listW - pad : rightmost.getX() - RESET_GAP * s) - left;
@@ -717,9 +717,9 @@ public final class HudEditScreen extends WLScreen {
         WLRenderSystem.contentStratum().begin();
         try {
             this.extractGrabber(graphics, this.listX, this.listY, this.listW, grabbing);
-            Fonts.SFPRO_DISPLAY_BOLD.extract(graphics, Fonts.SFPRO_DISPLAY_BOLD.truncate(LIST_TITLE, titleSize, titleRoom + 1f), left, titleTop, titleSize, theme.label());
+            Fonts.BOLD.extract(graphics, Fonts.BOLD.truncate(LIST_TITLE, titleSize, titleRoom + 1f), left, titleTop, titleSize, theme.label());
             for (int i = 0; !listMinimized && i < this.listSubtitle.size(); i++) {
-                Fonts.SFPRO_DISPLAY.extract(graphics, this.listSubtitle.get(i), left, subtitleTop + i * lineHeight, subtitleSize, theme.secondaryLabel());
+                Fonts.REGULAR.extract(graphics, this.listSubtitle.get(i), left, subtitleTop + i * lineHeight, subtitleSize, theme.secondaryLabel());
             }
         } finally {
             WLRenderSystem.contentStratum().end();
@@ -739,7 +739,7 @@ public final class HudEditScreen extends WLScreen {
     private void chipText(final WLGraphics2D graphics, final String text, final float cx, final float top, final float size) {
         final float padX = CHIP_PAD_X * this.uiScale;
         final float padY = CHIP_PAD_Y * this.uiScale;
-        final float chipW = Fonts.SFPRO_DISPLAY.width(text, size) + padX * 2f;
+        final float chipW = Fonts.REGULAR.width(text, size) + padX * 2f;
         final float chipH = size + padY * 2f;
         final float x0 = cx - chipW / 2f;
         graphics.glass()
@@ -747,7 +747,7 @@ public final class HudEditScreen extends WLScreen {
             .cornerRadius(chipH / 2f)
             .style(this.chipStyle.scaled(this.uiScale))
             .extract();
-        Fonts.SFPRO_DISPLAY.extract(graphics, text, x0 + padX, top + padY, size, CHIP_TEXT_DIM);
+        Fonts.REGULAR.extract(graphics, text, x0 + padX, top + padY, size, CHIP_TEXT_DIM);
     }
 
     private void extractAlignmentGuides(final WLGraphics2D graphics) {

@@ -74,7 +74,7 @@ public final class UpdateHeroWidget extends WLWidget {
         if (!UiStyle.old()) {
             return this.s(base);
         }
-        final float needed = Fonts.SFPRO_DISPLAY.width(label, Type.CAPTION1.size() * this.uiScale) + this.s(BUTTON_GAP) * 2f + OldStyle.pixel() * 2f;
+        final float needed = Fonts.REGULAR.width(label, Type.CAPTION1.size() * this.uiScale) + this.s(BUTTON_GAP) * 2f + OldStyle.pixel() * 2f;
         return Math.max(this.s(base), Math.min(needed, this.getWidth() * OLD_BUTTON_SHARE));
     }
 
@@ -135,7 +135,7 @@ public final class UpdateHeroWidget extends WLWidget {
         this.extractButtons(graphics, left, buttonTop, mouseX, mouseY, delta, alpha);
         final float labelSize = this.sectionLabelSize();
         final float labelCenter = y + cardH + this.s(SECTION_GAP) + labelSize / 2f;
-        drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, "WHAT'S NEW", x, labelCenter, labelSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
+        drawText(graphics, Fonts.MEDIUM, "WHAT'S NEW", x, labelCenter, labelSize, ColorUtils.withAlpha(Theme.get().secondaryLabel(), alpha));
     }
 
     private void extractHeading(final WLGraphics2D graphics, final float left, final float right, final float top, final float alpha) {
@@ -149,9 +149,9 @@ public final class UpdateHeroWidget extends WLWidget {
         final float titleSize = this.titleSize();
         final float eyebrowCenter = top + well * 0.27f;
         final float titleCenter = top + well * 0.68f;
-        drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, this.eyebrow(), textX, eyebrowCenter, eyebrowSize, ColorUtils.withAlpha(this.eyebrowColor(), alpha));
-        final String title = Fonts.SFPRO_DISPLAY_BOLD.truncate(this.update.displayName() + " " + this.update.latestVersion(), titleSize, right - textX);
-        drawText(graphics, Fonts.SFPRO_DISPLAY_BOLD, title, textX, titleCenter, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
+        drawText(graphics, Fonts.MEDIUM, this.eyebrow(), textX, eyebrowCenter, eyebrowSize, ColorUtils.withAlpha(this.eyebrowColor(), alpha));
+        final String title = Fonts.BOLD.truncate(this.update.displayName() + " " + this.update.latestVersion(), titleSize, right - textX);
+        drawText(graphics, Fonts.BOLD, title, textX, titleCenter, titleSize, ColorUtils.withAlpha(Theme.get().label(), alpha));
     }
 
     private void extractVersionJump(final WLGraphics2D graphics, final float left, final float right, final float centerY, final float alpha) {
@@ -166,7 +166,7 @@ public final class UpdateHeroWidget extends WLWidget {
         final String meta = "for Minecraft " + ModrinthApi.gameVersion();
         final float metaX = x + this.s(META_GAP);
         if (metaX < right) {
-            drawText(graphics, Fonts.SFPRO_DISPLAY, Fonts.SFPRO_DISPLAY.truncate(meta, size, right - metaX), metaX, centerY, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
+            drawText(graphics, Fonts.REGULAR, Fonts.REGULAR.truncate(meta, size, right - metaX), metaX, centerY, size, ColorUtils.withAlpha(Theme.get().tertiaryLabel(), alpha));
         }
     }
 
@@ -176,7 +176,7 @@ public final class UpdateHeroWidget extends WLWidget {
             return;
         }
         final float size = this.metaSize();
-        drawText(graphics, Fonts.SFPRO_DISPLAY, Fonts.SFPRO_DISPLAY.truncate(status, size, right - left), left, centerY, size, ColorUtils.withAlpha(this.statusColor(), alpha));
+        drawText(graphics, Fonts.REGULAR, Fonts.REGULAR.truncate(status, size, right - left), left, centerY, size, ColorUtils.withAlpha(this.statusColor(), alpha));
     }
 
     private void extractButtons(final WLGraphics2D graphics, final float left, final float top, final int mouseX, final int mouseY, final float delta, final float alpha) {
@@ -200,11 +200,11 @@ public final class UpdateHeroWidget extends WLWidget {
     }
 
     private float pill(final WLGraphics2D graphics, final String text, final float x, final float centerY, final float size, final int color, final float alpha) {
-        final float w = Fonts.SFPRO_DISPLAY_MEDIUM.width(text, size) + this.s(PILL_PAD_X) * 2f;
+        final float w = Fonts.MEDIUM.width(text, size) + this.s(PILL_PAD_X) * 2f;
         final float h = this.pillHeight();
         final int fill = ColorUtils.withAlpha(ColorUtils.withAlpha(color, PILL_FILL_ALPHA), alpha);
         graphics.fillRoundedGradient(x, centerY - h / 2f, x + w, centerY + h / 2f, fill, fill, fill, fill, h / 2f);
-        drawText(graphics, Fonts.SFPRO_DISPLAY_MEDIUM, text, x + this.s(PILL_PAD_X), centerY, size, ColorUtils.withAlpha(color, alpha));
+        drawText(graphics, Fonts.MEDIUM, text, x + this.s(PILL_PAD_X), centerY, size, ColorUtils.withAlpha(color, alpha));
         return w;
     }
 

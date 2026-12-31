@@ -304,7 +304,7 @@ public class InventoryOptionWidget extends OptionRowWidget<ItemInventory> {
         final float h = ACTION_PILL_H * s;
         final float y = this.getY() + (this.rowLabelHeight() - h) / 2f;
         final float textSize = Type.CAPTION2.size() * s;
-        final float clearW = Fonts.SFPRO_DISPLAY.width(this.clearButton.getLabel(), textSize) + ACTION_PILL_PADDING * 2f * s;
+        final float clearW = Fonts.REGULAR.width(this.clearButton.getLabel(), textSize) + ACTION_PILL_PADDING * 2f * s;
         final float clearX = this.getX() + this.getWidth() - PADDING * s - clearW;
         this.layoutPill(this.clearButton, clearX, y, clearW, h, alpha, textSize);
         this.clearButton.active = available && this.filledCount(this.value()) > 0;
@@ -409,7 +409,7 @@ public class InventoryOptionWidget extends OptionRowWidget<ItemInventory> {
             color = Theme.get().tertiaryLabel();
         }
         final float maxWidth = this.getWidth() - PADDING * 2f * s;
-        Fonts.SFPRO_DISPLAY.extract(graphics, Fonts.SFPRO_DISPLAY.truncate(text, size, maxWidth), this.getX() + PADDING * s, Fonts.SFPRO_DISPLAY.topForBaseline(y + size, size), size, ColorUtils.withAlpha(color, alpha));
+        Fonts.REGULAR.extract(graphics, Fonts.REGULAR.truncate(text, size, maxWidth), this.getX() + PADDING * s, Fonts.REGULAR.topForBaseline(y + size, size), size, ColorUtils.withAlpha(color, alpha));
     }
 
     private static String describe(final ItemSpec spec) {
